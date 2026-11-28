@@ -4,9 +4,10 @@
 // Tách từ quiz-library-controller.js — logic giữ nguyên, chỉ đổi truy cập trạng thái sang S.xxx.
 
 import { db } from '../../../core/firebase-init.js';
-import { doc, getDoc, updateDoc } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+import { doc, updateDoc } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { showToast, showConfirm } from '../../../core/utils.js';
-import { isOfflineSavedSync, saveOfflineQuiz, deleteOfflineQuiz, extractQuizImageUrls, offlineAllowed, offlineAllowedSync, quizOfflineOk } from '../quiz-offline-store.js';
+import { isOfflineSavedSync, saveOfflineQuiz, deleteOfflineQuiz, extractQuizImageUrls, offlineAllowed, offlineAllowedSync, quizOfflineOk,
+    offlineErrorText, storageNote } from '../quiz-offline-store.js';
 
 // Tải đề về máy cần admin mở "Làm offline" (core/features.js) — chưa mở thì báo khoá, không tải
 async function offlineGate() {
@@ -14,7 +15,7 @@ async function offlineGate() {
     (await import('../../../core/features.js')).showLocked('offline');
     return false;
 }
-import { fetchQuizFull } from '../quiz-fresh.js';
+import { syncOneOffline, fetchQuizForOffline, pool, syncState } from '../offline-sync.js';
 import { S } from './library-state.js';
 import { untilMsOf, publicAlive } from '../share-access.js';
 
@@ -911,28 +912,11 @@ function canOffline(q) { return !q.userId || quizOfflineOk(q); }
 // Tải đầy đủ doc (kèm mảng `questions`) từ Firestore và lưu vào IndexedDB,
 // để sau này mở bài làm được kể cả khi không có mạng.
 
-// Bản ĐỦ từ máy chủ (null = không có). REST fetchQuizFull thay getDoc: SDK tưởng mình offline thì trả bản cache cũ → cất về máy
-// thiếu câu / ảnh mới thêm. Kèm dấu máy chủ (_srvStamp) để lần mở sau chỉ hỏi dấu, khỏi tải lại cả bộ. Bộ kiểu cũ tách ruột → quiz_payloads.
-async function fetchQuizForOffline(quizId) {
-    const full = await fetchQuizFull(quizId);
-    if (!full) return null;
-    const quizData = { ...full.data, id: quizId };
-    if (full.stamp) quizData._srvStamp = full.stamp;
-    if (!Array.isArray(quizData.questions) || quizData.questions.length === 0) {
-        try {
-            const p = await getDoc(doc(db, 'quiz_payloads', quizId));
-            if (p.exists() && Array.isArray(p.data().questions)) quizData.questions = p.data().questions;
-        } catch (pErr) {
-            console.warn('Không tải được payload questions từ quiz_payloads:', pErr);
-        }
-    }
-    return quizData;
-}
 
 async function handleDownloadOffline(quizId, quizTitle, btnEl) {
     if (!await offlineGate()) return;
     if (!navigator.onLine) {
-        showToast('Cần có mạng để tải bộ đề về máy lần đầu.', 'warning');
+        showToast('Cần có mạng để tải.', 'warning');
         return;
     }
     const originalHTML = btnEl ? btnEl.innerHTML : '';
@@ -963,61 +947,79 @@ async function handleDownloadOffline(quizId, quizTitle, btnEl) {
             }
         });
 
-        const imgMsg = saved.imgFailed ? ` (${saved.imgFailed}/${imgUrls.length} ảnh chưa tải được, mở bộ đề rồi bấm Đã tải offline để tải nốt)` : imgUrls.length > 0 ? ` (kèm ${imgUrls.length} ảnh minh họa)` : '';
-        showToast(`Đã tải "${quizTitle}"${imgMsg} về máy. Làm được khi không có mạng!`, saved.imgFailed ? 'warning' : 'success');
+        const n = quizData.questions?.length || 0;
+        const imgMsg = saved.imgFailed ? ` ${saved.imgFailed}/${imgUrls.length} ảnh chưa tải được — mở bộ đề, bấm "Đã tải offline" để tải nốt.` : imgUrls.length ? ` Kèm ${imgUrls.length} ảnh.` : '';
+        showToast(`Đã tải "${quizTitle}" (${n} câu) về máy.${imgMsg}${await storageNote()}`, saved.imgFailed ? 'warning' : 'success', saved.imgFailed ? 7000 : 4000);
         rerenderCurrentView();
     } catch (e) {
         console.error('Lỗi tải bộ đề offline:', e);
-        showToast('Lỗi khi tải bộ đề: ' + (e && e.message ? e.message : e), 'error');
+        showToast('Chưa tải được: ' + offlineErrorText(e), 'error', 6000);
         if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = originalHTML; }
     }
 }
 
 /**
  * Tải HÀNG LOẠT bộ đề về máy để làm offline (vd: trước khi lên máy bay / vào ca trực).
- * Dùng chung cho "tải cả thư mục" và "tải cả thư viện".
- * Tải tuần tự cho nhẹ máy và đếm được tiến độ; bộ đề đã có sẵn thì bỏ qua.
+ * Dùng chung cho "tải cả thư mục" và "tải cả thư viện". Bấm lại lần nữa = cập nhật bộ đã đổi + tải nốt ảnh thiếu.
+ * 3 bộ cùng lúc (mỗi bộ 6 luồng ảnh); mất mạng / hết chỗ giữa chừng thì dừng và báo đúng số còn thiếu.
  * @param {(q:object)=>boolean} pick  lọc bộ đề nào cần tải
  * @param {{scope:string, title:string}} label  chữ hiển thị trong hộp thoại/thông báo
  */
 export async function downloadQuizzesOffline(pick, label) {
+    if (syncState.bulk) { showToast('Đang tải dở, chờ xong nhé.', 'info'); return; }
     if (!await offlineGate()) return;
-    if (!navigator.onLine) {
-        showToast('Cần có mạng để tải bộ đề về máy lần đầu.', 'warning');
-        return;
-    }
+    if (!navigator.onLine) { showToast('Cần có mạng để tải.', 'warning'); return; }
     if (!S.isLibraryFullyLoaded) await ensureFullLibraryLoaded();
     const quizzes = S.userQuizSets.filter(pick).filter(canOffline);     // bỏ đề người khác chưa cho offline
-    const pending = quizzes.filter(q => !isOfflineSavedSync(q.id));
-
     if (!quizzes.length) { showToast(`${label.scope} đang trống.`, 'info'); return; }
-    if (!pending.length) { showToast(`Cả ${quizzes.length} bộ đề của ${label.scope} đã có sẵn trên máy.`, 'info'); return; }
 
-    const ok = await showConfirm(
-        `Sẽ tải ${pending.length} bộ đề của ${label.scope} về máy để làm được khi không có mạng.`,
-        { title: label.title, confirmText: 'Tải về', cancelText: 'Hủy' }
-    );
-    if (!ok) return;
-
-    let done = 0, failed = 0, imgFailed = 0;
-    showToast(`Đang tải ${pending.length} bộ đề…`, 'info');
-    for (const q of pending) {
-        try {
-            const quizData = await fetchQuizForOffline(q.id);
-            if (!quizData) { failed++; continue; }
-            const saved = await saveOfflineQuiz(q.id, quizData, { auto: false, cacheImages: true });
-            imgFailed += saved.imgFailed || 0;
-            done++;
-        } catch (e) {
-            console.error('Lỗi tải bộ đề offline:', q.id, e);
-            failed++;
-        }
+    const fresh = quizzes.filter(q => !isOfflineSavedSync(q.id)).length;
+    const have = quizzes.length - fresh;
+    if (fresh) {
+        const msg = have ? `Tải ${fresh} bộ mới, kiểm tra cập nhật ${have} bộ đã có.` : `Tải ${fresh} bộ đề của ${label.scope}.`;
+        if (!await showConfirm(msg, { title: label.title, confirmText: 'Tải về', cancelText: 'Hủy' })) return;
     }
-    // Ảnh hỏng trước đây bị nuốt: báo "tải xong" mà vào offline thấy khung trống
-    const imgNote = imgFailed ? ` ${imgFailed} ảnh chưa tải được — mở bộ đề rồi bấm Đã tải offline để tải nốt.` : '';
-    showToast((failed
-        ? `Đã tải ${done}/${pending.length} bộ đề, ${failed} bộ lỗi.`
-        : `Đã tải xong ${done} bộ đề của ${label.scope} về máy.`) + imgNote, failed || imgFailed ? 'warning' : 'success');
+
+    syncState.bulk = true;
+    const st = { added: 0, updated: 0, same: 0, gone: 0, failed: 0, skipped: 0, imgFailed: 0 };
+    let done = 0, imgs = 0, lastErr = null, stop = false;
+    const toast = showToast(fresh ? 'Đang tải…' : 'Đang kiểm tra cập nhật…', 'info', 0);
+    const paint = () => toast.update(`${fresh ? 'Đang tải' : 'Đang kiểm tra'} ${done}/${quizzes.length} bộ đề${imgs ? ` · ${imgs} ảnh` : ''}…`);
+    const holdPage = (e) => { e.preventDefault(); e.returnValue = ''; };   // đóng tab giữa chừng → trình duyệt hỏi lại
+    window.addEventListener('beforeunload', holdPage);
+    try {
+        await pool(quizzes, 3, async (q) => {
+            if (stop || !navigator.onLine) { stop = true; st.skipped++; return; }
+            try {
+                const r = await syncOneOffline(q.id, { onProgress: () => { imgs++; paint(); } });
+                st[r.kind]++;
+                st.imgFailed += r.imgFailed || 0;
+            } catch (e) {
+                console.error('Lỗi tải bộ đề offline:', q.id, e);
+                st.failed++;
+                lastErr = e;
+                if (e && e.name === 'QuotaExceededError') stop = true;      // hết chỗ: bộ sau cũng sẽ hỏng
+            }
+            done++;
+            paint();
+        });
+    } finally {
+        syncState.bulk = false;
+        window.removeEventListener('beforeunload', holdPage);
+        toast.close();
+    }
+
+    const got = [st.added && `tải ${st.added} bộ mới`, st.updated && `cập nhật ${st.updated} bộ`, st.same && `${st.same} bộ đã có sẵn`].filter(Boolean);
+    const miss = [
+        st.failed && `${st.failed} bộ lỗi`,
+        st.skipped && `${st.skipped} bộ chưa tải`,
+        st.gone && `${st.gone} bộ không còn trên máy chủ hoặc hết quyền xem`,
+        st.imgFailed && `${st.imgFailed} ảnh chưa tải được`,
+    ].filter(Boolean);
+    const tail = st.failed || st.skipped ? offlineErrorText(lastErr) : st.imgFailed ? 'Bấm tải lại để tải nốt.' : '';
+    const head = got.length ? `${label.scope[0].toUpperCase()}${label.scope.slice(1)}: ${got.join(', ')}.` : '';
+    showToast([head, miss.length ? `Còn ${miss.join(', ')}.` : '', tail, await storageNote()].join(' ').trim(),
+        !miss.length ? 'success' : got.length ? 'warning' : 'error', miss.length ? 8000 : 5000);
     rerenderCurrentView();
 }
 

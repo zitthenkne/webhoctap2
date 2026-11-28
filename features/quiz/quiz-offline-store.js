@@ -179,9 +179,11 @@ export function extractQuizImageUrls(questions) {
 
 /**
  * Tải 1 ảnh vào kho cache. Thử CORS trước; host không có CORS thì thử no-cors (ảnh đục).
- * Mỗi lần thử có hạn riêng 60 giây (proxy lần đầu kéo ảnh từ catbox có khi mất ~40 giây) (gồm cả đọc hết thân ảnh). Trả true nếu đã cất được.
+ * Mỗi lần thử có hạn riêng 60 giây (proxy lần đầu kéo ảnh từ catbox có khi mất ~40 giây) (gồm cả đọc hết thân ảnh).
+ * Trả true = đã cất; 'net' = lỗi mạng (đáng thử lại); false = hỏng thật / quá giờ (thử lại vô ích).
  */
 async function fetchToCache(cache, url) {
+    let out = false;
     for (const mode of ['cors', 'no-cors']) {
         const ctl = new AbortController();
         const timer = setTimeout(() => ctl.abort(), 60000);
@@ -192,11 +194,13 @@ async function fetchToCache(cache, url) {
             return true;
         } catch (e) {
             if (ctl.signal.aborted) return false;                 // quá giờ: khỏi thử lại
+            if (e && e.name === 'QuotaExceededError') throw e;    // máy hết chỗ: báo lên, đừng đếm như ảnh lỗi
+            out = 'net';
         } finally {
             clearTimeout(timer);
         }
     }
-    return false;
+    return out;
 }
 
 // Mở một bộ đề chạy HAI lượt tải ảnh gần như cùng lúc (từ bản trong máy, rồi từ bản vừa hỏi Firestore): lượt sau thấy
@@ -231,31 +235,43 @@ export async function cacheQuizImages(questions, { onProgress } = {}) {
 
     let done = 0;
     let failed = 0;
-    const poolLimit = 4;
-    const queue = [...urls];
+    const poolLimit = 6;
+    const retry = [];       // lỗi mạng chập chờn: thử lại MỘT lần sau lượt chính (lúc đó băng thông đã rảnh)
 
-    async function worker() {
-        while (queue.length > 0) {
-            const url = queue.shift();
-            try {
-                const zid = idFromUrl(url);
-                // ảnh Firestore: đã có trong kho thì thôi (khỏi đọc cả ảnh ra chỉ để biết là có); chưa có thì lấy qua REST rồi cất (core/zimg.js)
-                if (zid) { if (!(zcache && await zcache.match(url))) await loadZimg(zid); }
-                else {
-                    const have = cache && await cache.match(url);
-                    if (!have && !(await fetchToCacheOnce(cache, url))) failed++;
-                }
-            } catch (err) {
-                failed++;
-                console.warn('Không tải được ảnh offline:', url, err);
-            }
-            done++;
-            if (onProgress) onProgress(done, urls.length, url);
+    // Một ảnh → true (đã có / vừa cất) | 'net' | false
+    async function one(url) {
+        const zid = idFromUrl(url);
+        // ảnh Firestore: đã có trong kho thì thôi (khỏi đọc cả ảnh ra chỉ để biết là có); chưa có thì lấy qua REST rồi cất (core/zimg.js)
+        if (zid) {
+            if (zcache && await zcache.match(url)) return true;
+            try { await loadZimg(zid); return true; } catch (e) { return /404|rỗng|không hợp lệ/.test(e && e.message) ? false : 'net'; }
         }
+        if (cache && await cache.match(url)) return true;
+        return fetchToCacheOnce(cache, url);
     }
 
-    const workers = Array.from({ length: Math.min(poolLimit, urls.length) }, () => worker());
-    await Promise.all(workers);
+    async function run(list, isRetry) {
+        const queue = [...list];
+        const worker = async () => {
+            while (queue.length > 0) {
+                const url = queue.shift();
+                let r = false;
+                try { r = await one(url); }
+                catch (err) {
+                    if (err && err.name === 'QuotaExceededError') throw err;
+                    console.warn('Không tải được ảnh offline:', url, err);
+                }
+                if (r === 'net' && !isRetry) { retry.push(url); continue; }
+                if (r !== true) failed++;
+                done++;
+                if (onProgress) onProgress(done, urls.length, url);
+            }
+        };
+        await Promise.all(Array.from({ length: Math.min(poolLimit, queue.length) }, worker));
+    }
+
+    await run(urls, false);
+    if (retry.length) await run(retry, true);
 
     return { total: urls.length, cached: urls.length - failed, failed };
 }
@@ -286,17 +302,47 @@ export async function saveOfflineQuiz(id, data, { auto = false, cacheImages = tr
     const ids = readIds();
     ids.push(id);
     writeIds(ids);
+    if (!auto) askPersist();
 
     // Tải và lưu trước toàn bộ hình ảnh vào CacheStorage
     if (cacheImages && Array.isArray(data.questions) && data.questions.length > 0) {
         try {
-            record.imgFailed = (await cacheQuizImages(data.questions, { onProgress })).failed;
+            const r = await cacheQuizImages(data.questions, { onProgress });
+            record.imgFailed = r.failed;
+            record.imgTotal = r.total;
         } catch (imgErr) {
+            if (imgErr && imgErr.name === 'QuotaExceededError') throw imgErr;
             console.warn('Lỗi khi nạp ảnh offline:', imgErr);
         }
     }
 
     return record;
+}
+
+// Xin trình duyệt giữ kho offline lâu dài: không có thì Safari / Chrome tự dọn khi máy chật hoặc lâu không mở → tưởng đã tải mà mất. Hỏi một lần mỗi trang.
+let _persistAsked = false;
+function askPersist() {
+    if (_persistAsked) return;
+    _persistAsked = true;
+    try { navigator.storage?.persist?.().catch(() => {}); } catch (e) { /* trình duyệt cũ */ }
+}
+
+/** Lỗi tải offline → câu ngắn cho người dùng. */
+export function offlineErrorText(e) {
+    if (e && (e.name === 'QuotaExceededError' || /quota/i.test(e.message || ''))) return 'Máy hết dung lượng — xóa bớt bản offline cũ rồi tải lại.';
+    if (e && (e.code === 'offline-locked' || e.code === 'offline-not-owner')) return e.message;
+    if (e && e.code === 'permission-denied') return 'Không còn quyền xem bộ đề này.';
+    if (navigator.onLine === false) return 'Mất mạng giữa chừng — có mạng lại thì tải tiếp.';
+    return 'Mạng chập chờn — bấm tải lại để tải nốt.';
+}
+
+/** Máy sắp đầy kho (≥ 90%) → câu nhắc, không thì ''. */
+export async function storageNote() {
+    try {
+        const { usage, quota } = await navigator.storage.estimate();
+        if (quota && usage / quota >= 0.9) return ` Bộ nhớ trình duyệt đã dùng ${Math.round(usage / quota * 100)}%.`;
+    } catch (e) { /* không hỗ trợ */ }
+    return '';
 }
 
 /** Lấy bộ đề đã lưu offline theo id. Trả về dữ liệu doc (hoặc null nếu chưa có). */

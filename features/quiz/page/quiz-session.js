@@ -8,7 +8,7 @@ import { whenAuthReady, refreshEmailVerified, sessionUser } from '../../../core/
 import { doc, getDoc, updateDoc } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { showToast } from '../../../core/utils.js';
 import { applyLocalQuestionEdits } from '../quiz-editor.js';
-import { getOfflineQuiz, autoCacheQuiz, isOfflineSavedSync, saveOfflineQuiz, extractQuizImageUrls, cacheQuizImages, touchOfflineQuiz, deleteOfflineQuiz, offlineAllowed, offlineAllowedSync, quizOfflineOk } from '../quiz-offline-store.js';
+import { getOfflineQuiz, autoCacheQuiz, isOfflineSavedSync, saveOfflineQuiz, extractQuizImageUrls, cacheQuizImages, touchOfflineQuiz, deleteOfflineQuiz, offlineAllowed, offlineAllowedSync, quizOfflineOk, offlineErrorText } from '../quiz-offline-store.js';
 import { LOCAL_FRESH_MS, checkLocal, revokeLocal, fetchQuizFull, stampOf, requestPublish } from '../quiz-fresh.js';
 import { state, saveQuizState, clearQuizState, saveQuizResult, updateQuizResultScore, markQuizStateFinished, newAttemptId, sealAttempt } from '../quiz-state.js';
 import { shuffleArray, shuffleQuestionOptions, isAnswerCorrect, sessionScore } from '../quiz-helpers.js';
@@ -213,7 +213,7 @@ function setupOfflineDownloadBtn(quizId) {
             console.error('Lỗi lưu offline:', e);
             btn.disabled = false;
             updateStatus();
-            showToast('Không thể lưu offline: ' + (e.message || 'Lỗi bộ nhớ'), 'error');
+            showToast('Chưa lưu được: ' + offlineErrorText(e), 'error', 6000);
         }
     };
 }
@@ -228,6 +228,8 @@ export async function loadQuizData() {
     }
 
     setupOfflineDownloadBtn(quizId);
+    // Các bộ offline KHÁC: tự lấy bản mới khi có mạng lại (bộ đang mở tự kiểm tra ở dưới)
+    import('../offline-sync.js').then(m => m.initOfflineAutoRefresh({ skip: quizId })).catch(() => {});
     rememberLinkToken(quizId);       // mở từ link riêng / nhóm → nộp bài sẽ báo điểm cho chủ link (link-progress.js)
 
     // Dùng bộ đề (từ IndexedDB hoặc Firestore) để nạp vào state và hiển thị trang chờ

@@ -3901,7 +3901,7 @@ html.theme-dark ::-webkit-scrollbar-thumb:hover {
     display: none;
 }
 
-@media (max-width: 1023px) {
+@media (max-width: 1023px), (min-width: 768px) and (orientation: portrait) {
     #quiz-mobile-nav.show {
         display: flex;
         flex-direction: column;

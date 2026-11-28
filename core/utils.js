@@ -4,8 +4,8 @@ export function showToast(message, type = 'info', duration = 3000) {
     const toastContainer = document.getElementById('toast-container');
     if (!toastContainer) {
         console.error('Toast container not found!');
-        alert(message); // Fallback to alert if container is missing
-        return;
+        if (duration > 0) alert(message); // Fallback to alert if container is missing
+        return { update() {}, close() {} };
     }
 
     const toast = document.createElement('div');
@@ -37,6 +37,14 @@ export function showToast(message, type = 'info', duration = 3000) {
 
     toast.classList.add(bgColor, textColor);
     toast.innerHTML = `${icon}<span>${message}</span>`;
+    // duration <= 0: thông báo đứng yên (tiến độ tải…) — nơi gọi tự update() rồi close()
+    const close = () => {
+        toast.classList.remove('translate-x-0', 'opacity-100');
+        toast.classList.add('translate-x-full', 'opacity-0');
+        toast.addEventListener('transitionend', () => toast.remove());
+        setTimeout(() => toast.remove(), 600);
+    };
+    const handle = { update: (msg) => { toast.querySelector('span').innerHTML = msg; }, close };
 
     toastContainer.appendChild(toast);
 
@@ -46,12 +54,8 @@ export function showToast(message, type = 'info', duration = 3000) {
         toast.classList.add('translate-x-0', 'opacity-100');
     }, 100); // Small delay to ensure transition works
 
-    // Animate out and remove
-    setTimeout(() => {
-        toast.classList.remove('translate-x-0', 'opacity-100');
-        toast.classList.add('translate-x-full', 'opacity-0');
-        toast.addEventListener('transitionend', () => toast.remove());
-    }, duration);
+    if (duration > 0) setTimeout(close, duration);
+    return handle;
 }
 
 window.showToast = showToast;

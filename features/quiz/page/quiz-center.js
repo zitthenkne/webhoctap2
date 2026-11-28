@@ -13,6 +13,7 @@ let watcher = null, settled = true, timer = 0;
 
 // Điện thoại (<768px): KHÔNG canh giữa, giữ cách cũ (thẻ bắt đầu từ đầu trang) — người dùng bảo cứ để như bình thường
 const isPhone = () => window.innerWidth < 768;
+const isPortrait = () => window.matchMedia && window.matchMedia('(orientation: portrait)').matches;
 
 // Vị trí tuyệt đối theo offsetTop (không bị transform của hoạt ảnh vào khung làm sai)
 const absTop = (el) => { let y = 0; for (let e = el; e; e = e.offsetParent) y += e.offsetTop; return y; };
@@ -21,10 +22,10 @@ function insets() {
     let top = 0, bottom = 0;
     const bar = document.querySelector('.nb-topbar');
     if (bar && bar.offsetHeight && /fixed|sticky/.test(getComputedStyle(bar).position)) top = bar.offsetHeight;
-    // iPad dọc (768–1023): bảng số câu DÍNH ĐỈNH màn (quiz-stationery.css §30b) -> phần đó cũng che trên.
-    // ≥1024 bảng là cột bên (cũng sticky) nhưng không nằm trên thẻ nên không tính.
+    // Màn hẹp hoặc dọc: tính bảng số câu nếu bảng dính đỉnh và che nội dung.
+    // Màn rộng ngang: bảng là cột bên nên không tính.
     const np = document.getElementById('quiz-nav-panel');
-    if (np && np.offsetHeight && window.innerWidth < 1024 && getComputedStyle(np).position === 'sticky') {
+    if (np && np.offsetHeight && (window.innerWidth < 1024 || isPortrait()) && getComputedStyle(np).position === 'sticky') {
         top += np.offsetHeight + (parseFloat(getComputedStyle(np).top) || 0) + 8;
     }
     const nav = document.getElementById('quiz-mobile-nav');
@@ -41,6 +42,10 @@ function place() {
     const main = document.getElementById('quiz-main');
     const sec = document.getElementById('quizSection');
     if (!main || !sec || isPhone()) return;
+    if (isPortrait()) {
+        main.style.paddingTop = '';
+        return;
+    }
     const h = sec.offsetHeight;   // KHÔNG xóa đệm cũ trước khi đo: trang ngắn đi giữa chừng làm trình duyệt kẹp scrollY về 0
     if (!h) return;   // khung làm bài còn ẩn: ResizeObserver gọi lại khi nó hiện
     const { top, bottom } = insets();
@@ -58,9 +63,18 @@ export function centerQuizCard() {
         scrollQuizTo(0);
         return;
     }
+    if (isPortrait()) {
+        place();
+        scrollQuizTo(0);
+    }
     if (!watcher) {
         watcher = new ResizeObserver(() => { if (!settled) place(); });
         watcher.observe(sec);
+        window.addEventListener('resize', () => {
+            const main = document.getElementById('quiz-main');
+            if (main && (isPhone() || isPortrait())) main.style.paddingTop = '';
+            if (!isPhone() && isPortrait()) place();
+        });
         ['pointerdown', 'keydown', 'wheel', 'touchmove'].forEach(t => document.addEventListener(t, () => { settled = true; }, { capture: true, passive: true }));
     }
     settled = false;

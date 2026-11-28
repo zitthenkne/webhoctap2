@@ -82,11 +82,10 @@ let sheet, sheetGrid, sheetMeta, sheetBackdrop, sheetClose;
 let wired = false;
 let jumpFilter = 'all';   // bộ lọc bảng nhảy câu: all | todo | marked | wrong
 
-// Chỉ hiện ở màn hình hẹp (mobile / tablet dọc). ≥1024px đã có bố cục 3 cột + lưới số câu.
-// 2026-11-03: thanh đáy = DOCK nổi cho ngón cái ở MỌI màn < 1024 (quiz-stationery.css §30c), có thêm nút Ghi chú (sổ trượt lên).
-// iPad dọc (isTab, 768–1023) dùng bản gọn: chỉ hàng nút, bỏ dải "Câu X/Y" vì bảng số câu dính đỉnh (§30b) đã có.
-// Nút Câu tiếp nổi (quiz-tablet-next.js) nay chỉ còn ở ≥1024 nên không bao giờ có hai nút Tiếp cùng lúc.
-function isNarrow() { return window.innerWidth < 1024; }
+// Dock cho màn hẹp hoặc dọc; tablet dọc dùng bản gọn vì bảng số câu dính đỉnh.
+// Nút Câu tiếp nổi chỉ hiện trên màn rộng ngang, không trùng dock.
+const isPortrait = () => window.matchMedia && window.matchMedia('(orientation: portrait)').matches;
+function isNarrow() { return window.innerWidth < 1024 || isPortrait(); }
 function isTab() { return window.innerWidth >= 768; }
 
 // Đang thực sự trong lúc làm bài (không phải trang thiết lập / màn kết quả)?

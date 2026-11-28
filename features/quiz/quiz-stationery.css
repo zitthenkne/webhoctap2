@@ -886,7 +886,7 @@ html.theme-dark #quiz-settings-popover .qs-row:hover { background: color-mix(in 
 #quiz-settings-popover .qs-fontsize-group .bg-pink-500 { background: var(--hue-blossom) !important; color: #fff !important; }
 
 /* --- Thanh điều hướng đáy (mobile) + bảng nhảy câu --- */
-@media (max-width: 1023px) {
+@media (max-width: 1023px), (min-width: 768px) and (orientation: portrait) {
     #quiz-mobile-nav.show,
     html.theme-dark #quiz-mobile-nav.show {
         background: color-mix(in srgb, var(--paper) 94%, transparent);
@@ -2533,7 +2533,7 @@ html #quizSection .kb-more {
 @media (pointer: coarse) { .quiz-note-snips button { min-height: 34px; padding: 0 12px; font-size: 11.5px; } }
 
 /* ---------------- ĐIỆN THOẠI / MÁY TÍNH BẢNG DỌC (<1024) ---------------- */
-@media (max-width: 1023px) {
+@media (max-width: 1023px), (min-width: 768px) and (orientation: portrait) {
     /* nút ngựa nổi đè lên đáp án -> đã có nút thiết lập trên thanh đáy */
     body.has-mobile-nav #quiz-settings-fab { display: none !important; }
     /* 50:50 + Đánh dấu đã có trên thanh đáy -> bỏ bản trùng trong thẻ */
@@ -5245,7 +5245,7 @@ body.focus-mode-active .qna-t { display: inline; }
    d) Đáp án 2 cột (khung làm bài ≤ 800px): thẻ có giải thích bị bóp (chữ/bảng bị cắt, thẻ bên cạnh kéo cao trống) -> đã hiện giải thích thì xếp 1 cột.
    e) Nút chạm dưới 40px (Nghe/Sao chép/Sửa 36px, Chắc chắn 35px, Câu chưa làm/Nộp bài 32–36px, A-/A/A+ 27×22px) -> ≥ 40px trên máy cảm ứng.
    ============================================================ */
-@media (min-width: 768px) and (max-width: 1023px) {
+@media (min-width: 768px) and (max-width: 1023px), (min-width: 768px) and (orientation: portrait) {
     #quiz-nav-panel { position: relative; padding: 0.55rem 0.75rem 0.6rem; }
     #quiz-nav-panel::before { display: none; }
     #quiz-nav-panel .qnp-brand { position: absolute; top: 0.5rem; right: 0.75rem; margin: 0; }
@@ -5290,7 +5290,7 @@ body.focus-mode-active .qna-t { display: inline; }
       Ẩn: logo (đã có ở trang chờ / thanh trên), tay kéo, chú giải màu, dòng chuỗi đúng (thẻ câu hỏi đã có viên "Chuỗi đúng").
    b) quiz-center.js tính phần bảng dính này vào lề trên khi canh giữa thẻ -> thẻ không chui xuống dưới bảng.
    ============================================================ */
-@media (min-width: 768px) and (max-width: 1023px) {
+@media (min-width: 768px) and (max-width: 1023px), (min-width: 768px) and (orientation: portrait) {
     body:not(.focus-mode-active) #quiz-nav-panel {
         position: sticky; top: env(safe-area-inset-top, 0px); z-index: 35;   /* sát mép: khe trên để lộ chữ trôi phía sau */
         padding: 0.5rem 0.7rem 0.35rem;
@@ -5346,7 +5346,7 @@ body.focus-mode-active .qna-t { display: inline; }
     content: ""; position: absolute; top: 0.35rem; right: 0.4rem; width: 0.5rem; height: 0.5rem; border-radius: 50%;
     background: var(--hue-lav); box-shadow: 0 0 0 2px var(--surface-card);
 }
-@media (max-width: 1023px) {
+@media (max-width: 1023px), (min-width: 768px) and (orientation: portrait) {
     html #quiz-mobile-nav.show.qmn-dock {
         left: 0; right: 0; margin: 0 auto;
         bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
@@ -5362,7 +5362,10 @@ body.focus-mode-active .qna-t { display: inline; }
     #quiz-mobile-nav.qmn-dock .qmn-row { gap: 0.35rem; }
     #quiz-mobile-nav.qmn-dock .qmn-arrow { flex: 1 1 0; min-width: 0; padding: 0 0.6rem; }
     #quiz-mobile-nav.qmn-dock .qmn-act { flex: none; width: 2.85rem; }
-    body.qmn-dock-on .qz-foot { margin-bottom: calc(var(--qmn-h, 6.6rem) + 1.6rem); }
+    body.qmn-dock-on .qz-foot {
+        margin-bottom: calc(var(--qmn-h, 7rem) + 1.75rem + env(safe-area-inset-bottom, 0px));
+    }
+    body.qmn-dock-on #quiz-workspace { padding-bottom: 0.75rem; }
 
     /* sổ ghi chú: trượt lên, nằm ngay trên dock, cùng bề rộng */
     body.qmn-dock-on:not(.focus-mode-active) #quiz-note-panel {
@@ -5399,7 +5402,7 @@ body.focus-mode-active .qna-t { display: inline; }
     #quiz-mobile-nav.qmn-dock .qmn-act { width: 2.7rem; }
 }
 /* iPad dọc: dock gọn giữa đáy, nút to hơn, bỏ dải tiến trình (đã có bảng số câu dính đỉnh) */
-@media (min-width: 768px) and (max-width: 1023px) {
+@media (min-width: 768px) and (max-width: 1023px), (min-width: 768px) and (orientation: portrait) {
     body.qmn-tab:not(.focus-mode-active) #quiz-nav-panel { display: block !important; }
     html #quiz-mobile-nav.show.qmn-dock.qmn-tab {
         bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
@@ -6604,7 +6607,7 @@ mark.qr-hit.is-lit { --qr-a: 58%; outline: 2px solid color-mix(in srgb, var(--qk
    ============================================================ */
 body:not(.quiz-active) #quiz-settings-popover .qs-quiz-only { display: none !important; }
 @media (hover: hover) and (pointer: fine) { #quiz-settings-popover .qs-touch-only { display: none !important; } }
-@media (max-width: 1023px) { #quiz-settings-popover .qs-wide-only { display: none !important; } }
+@media (max-width: 1023px), (min-width: 768px) and (orientation: portrait) { #quiz-settings-popover .qs-wide-only { display: none !important; } }
 
 #quiz-settings-popover { --qs-pad: 0.55rem; padding: 0 var(--qs-pad) var(--qs-pad); }
 @media (min-width: 768px) { #quiz-settings-popover { width: 304px; } }
@@ -7253,4 +7256,78 @@ body[data-qz-pen="erase"] ::highlight(qz-pen) { background-color: rgba(120, 110,
     #annot-pen-dock.is-on .apd-tools, #annot-pen-dock .apd-ctx.apd-in { animation: none; }
     #annot-pen-dock .apd-tools button[aria-pressed="true"] { translate: none; }
     #annot-pen-dock .apd-swatch.apd-pop, #qt-scratch :is(.qt-opts, .qt-selmenu) { animation: none; }
+}
+
+/* ============================================================
+   30d) iPAD DỌC — CHỐNG LƠ LỬNG 2026-11-26
+   Trang chờ trải theo chiều cao; màn làm bài giữ bố cục riêng.
+   ============================================================ */
+@media (min-width: 768px) and (orientation: portrait) {
+    body:has(#quiz-landing:not(.hidden)) { align-items: flex-start; }
+    body:has(#quiz-landing:not(.hidden)) .qz-foot { display: none; }
+    #quiz-landing.nb-landing:has(.bt-grid) {
+        min-height: calc(100dvh - 2rem);
+        flex-direction: column;
+        padding: clamp(1.1rem, 1.6vh, 1.5rem) clamp(1.2rem, 2vw, 1.8rem) 1rem 3.4rem;
+    }
+    #quiz-landing.nb-landing:not(.hidden):has(.bt-grid) { display: flex; }
+    #quiz-landing .bt-col { display: contents; }
+    #quiz-landing .bt-col-r { position: static; }
+    #quiz-landing .bt-grid {
+        flex: 1 1 auto;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-areas: "hero hero" "modes modes" "options options" "alt cta" "foot foot";
+        grid-template-rows: auto auto auto auto 1fr;
+        align-items: stretch;
+        align-content: start;
+        gap: clamp(0.95rem, 1.4vh, 1.25rem) clamp(0.95rem, 1.6vw, 1.2rem);
+    }
+    #quiz-landing .bt-hero { grid-area: hero; flex-wrap: wrap; align-items: center; gap: 0.85rem 1.15rem; padding: clamp(1rem, 1.5vh, 1.25rem) clamp(1.1rem, 1.8vw, 1.4rem); }
+    #quiz-landing .bt-modes { grid-area: modes; }
+    #quiz-landing .bt-options { grid-area: options; }
+    #quiz-landing .bt-cta { grid-area: cta; }
+    #quiz-landing .bt-alt { grid-area: alt; }
+    #quiz-landing .bt-foot { grid-area: foot; align-self: end; justify-content: center; border-top: 2px dashed var(--line); padding-top: 0.9rem; gap: 0.65rem; }
+    #quiz-landing .bt-tip { flex: 1 1 100%; align-self: stretch; margin-top: 0.1rem; transform: rotate(-0.35deg); }
+    #quiz-landing .bt-facts #show-preview-btn { padding: 0.55rem 0.9rem; }
+    #quiz-landing .bt-facts #show-preview-label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: nowrap; }
+    #quiz-landing .bt-facts > .bt-stats { flex: 1 1 22rem; }
+    #quiz-landing #quiz-mode-presets { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+    #quiz-landing #quiz-mode-presets .mode-preset { padding: clamp(0.65rem, 1vh, 0.9rem); font-size: clamp(0.9rem, 0.8rem + 0.15vh, 1rem); }
+    #quiz-landing #quiz-mode-presets .mp-name { font-size: clamp(0.9rem, 0.8rem + 0.15vh, 1rem); }
+    #quiz-landing #quiz-mode-presets .mode-preset .mp-desc { font-size: 0.8rem; line-height: 1.4; }
+    #quiz-landing #quiz-options-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
+    #quiz-landing #quiz-options-grid > :is(label, div) { padding: clamp(0.8rem, 1.1vh, 1rem); }
+    #quiz-landing #quiz-options-grid .font-bold { font-size: clamp(0.95rem, 0.8rem + 0.2vh, 1.05rem); }
+    #quiz-landing #quiz-options-grid .w-9 { display: flex; }
+    #quiz-landing #quiz-options-grid > .bt-opt-slim { grid-column: 1 / -1; }
+    #quiz-landing #timed-minutes-input-block,
+    #quiz-landing #question-count-input-block { margin-left: 2.75rem; }
+    #quiz-landing .bt-cta, #quiz-landing .bt-alt { display: flex; flex-direction: column; height: 100%; }
+    #quiz-landing .bt-cta #start-now-btn { margin-top: auto; min-height: clamp(3.3rem, 4.6vh, 4rem); }
+    #quiz-landing .bt-alt #flashcard-link-btn { margin-top: auto; }
+    #quiz-landing > p:last-of-type { margin-top: 0.6rem; }
+    #quizSection #answers-container { grid-template-columns: minmax(0, 1fr); }
+    #quizSection > .quiz-card { padding: clamp(1.4rem, 2.3vh, 2rem) clamp(1.5rem, 2.6vh, 2.2rem) clamp(1.4rem, 2.3vh, 2rem) 3.4rem; }
+    #quizSection .quiz-question-heading { font-size: clamp(1.25rem, 1rem + 0.5vh, 1.5rem); }
+    #quizSection .question-text { font-size: clamp(1.3rem, 0.75rem + 1.1vh, 1.75rem); line-height: 1.5; margin-block: clamp(1.2rem, 2.2vh, 1.8rem); }
+    #quizSection #answers-container { gap: clamp(0.7rem, 1.4vh, 1.25rem); }
+    #quizSection #answers-container > .answer-btn { min-height: clamp(4rem, 7vh, 6rem); padding: 1rem 2.6rem 1rem 1.25rem; font-size: clamp(1.05rem, 0.7rem + 0.7vh, 1.3rem); line-height: 1.45; }
+    html #quizSection .answer-btn .answer-letter { width: clamp(2.4rem, 3.4vh, 2.75rem); height: clamp(2.4rem, 3.4vh, 2.75rem); font-size: 1rem; margin-right: 0.8rem; }
+    #quizSection .q-head-tools > button { width: clamp(2.6rem, 3.8vh, 2.9rem); height: clamp(2.6rem, 3.8vh, 2.9rem); font-size: 1rem; }
+    #quizSection .q-tools { margin-top: clamp(1rem, 1.8vh, 1.5rem); }
+    #quizSection .q-tools button, #quizSection #undo-answer-btn, #quizSection #multi-confirm-btn { min-height: 2.75rem; font-size: 1rem; }
+    #quizSection :is(.option-explanation, .kb-body) { font-size: clamp(1.05rem, 0.9rem + 0.2vh, 1.1rem); line-height: 1.5; }
+    html #quizSection .kb-memo { rotate: none; }
+}
+@media (min-width: 768px) and (orientation: portrait) {
+    #quiz-workspace:not(.results-active) { grid-template-columns: minmax(0, 1fr); row-gap: 0.5rem; }
+    body:not(.focus-mode-active) #quiz-workspace:not(.results-active) #quiz-main { justify-content: flex-start; }
+    #quiz-nav-panel { transform: none; max-height: none; overflow: visible; }
+    #quiz-workspace:not(.results-active) :is(.quiz-resizer, .quiz-panel-drag) { display: none; }
+    #quiz-nav-panel #question-nav-wrapper .quiz-nav-btn { width: 2.75rem; height: 2.75rem; font-size: 1rem; }
+    #quiz-nav-panel :is(.qnp-count, .qnp-jump, .qns-row) { font-size: 0.9rem; }
+    html #quiz-mobile-nav.show.qmn-dock.qmn-tab,
+    body.qmn-tab:not(.focus-mode-active) #quiz-note-panel { width: min(calc(100vw - 2rem), 46rem); }
 }

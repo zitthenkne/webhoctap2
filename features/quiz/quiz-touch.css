@@ -60,6 +60,7 @@
     /* 7b. Mẩu giấy giải thích trong ô đáp án nghiêng 0,35° (transform): khối chữ dài vài trăm px bị tách thành lớp vẽ riêng và phải
            vẽ lại (chữ nghiêng) khi cuộn. Cảm ứng: để thẳng — mắt gần như không thấy khác. */
     #quizSection .option-explanation:not(.hidden) { transform: none; }
+    html #quizSection .kb-memo { rotate: none !important; -webkit-tap-highlight-color: transparent; }
 
     /* 8. Dòng gợi ý phím tắt cuối thẻ (A–D, ← →, Enter…): máy cảm ứng không dùng tới — bảng phím tắt đầy đủ vẫn mở được bằng nút. */
     #quizSection .quiz-kbd-hint { display: none !important; }
@@ -78,7 +79,7 @@
 
 /* IPAD DỌC lúc làm bài (768–1023px, cảm ứng) — đọc ở khoảng cách cầm máy tính bảng:
    lời giải thích từng phương án đang nhỏ hơn hẳn chữ đáp án (15px cạnh 18px) -> nâng lên, giãn dòng; ô chạm nhỏ nới cho vừa ngón. */
-@media (hover: none) and (pointer: coarse) and (min-width: 768px) and (max-width: 1023px) {
+@media (hover: none) and (pointer: coarse) and (min-width: 768px) and (max-width: 1023px), (hover: none) and (pointer: coarse) and (min-width: 768px) and (orientation: portrait) {
     /* 1em = cỡ chữ khối bao quanh (~16,5px, trước là ~15px) nên vẫn co giãn theo nút Cỡ chữ A- / A+ */
     #quizSection .answer-btn .option-explanation { font-size: 1em !important; line-height: 1.65 !important; }
     #quizSection .case-dot { min-width: 2.4rem; min-height: 2.4rem; }

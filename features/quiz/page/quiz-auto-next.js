@@ -14,6 +14,7 @@ import { scrollBehaviorFor } from './quiz-page-prefs.js';
 
 const LS_KEY = 'quiz_auto_next';
 const DEFAULT_DELAY = 2.5;   // giây — đủ để liếc qua đáp án đúng
+const isPortrait = () => window.matchMedia && window.matchMedia('(orientation: portrait)').matches;
 
 let timerId = null;
 let rafId = null;
@@ -112,7 +113,7 @@ export function setupAutoNextGuards() {
  * @param {number} correctIdx chỉ mục phương án đúng
  */
 export function focusExplanation(correctIdx) {
-    if (window.innerWidth >= 1024) return;
+    if (window.innerWidth >= 1024 && !isPortrait()) return;
     const btn = document.querySelector(`.answer-btn[data-index="${correctIdx}"]`);
     if (!btn) return;
     const r = btn.getBoundingClientRect();

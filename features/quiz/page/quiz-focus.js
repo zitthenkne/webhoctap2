@@ -19,6 +19,7 @@ const LS = { fs: 'quiz_focus_fs', brk: 'quiz_focus_break', log: 'quiz_focus_log'
 const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
 const $ = (id) => document.getElementById(id);
+const isPortrait = () => window.matchMedia && window.matchMedia('(orientation: portrait)').matches;
 
 export const SS_KEY = 'quizFocus';                       // sessionStorage: đang tập trung → F5 vẫn tập trung
 const BREAK_SECONDS = 20;
@@ -43,7 +44,7 @@ function applyWidth(on) {
 let awayY = 0;
 const navAway = () => {
     const cl = document.body.classList;
-    if (window.innerWidth >= 1024) { cl.remove('fm-nav-away'); return; }
+    if (window.innerWidth >= 1024 && !isPortrait()) { cl.remove('fm-nav-away'); return; }
     const y = window.scrollY, dy = y - awayY;
     if (y < 80 || dy < -8) { cl.remove('fm-nav-away'); awayY = y; }
     else if (dy > 12) { cl.add('fm-nav-away'); awayY = y; }

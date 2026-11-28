@@ -835,6 +835,8 @@ function setupEventListeners() {
     }
     // Tự đồng bộ thư viện khi quay lại app (đặc biệt cho PWA trên iPad/iOS)
     initLibraryAutoSync();
+    // Bộ đề đã tải về máy: tự lấy bản mới khi có mạng lại / mở trang (features/quiz/offline-sync.js)
+    import('./features/quiz/offline-sync.js').then(m => m.initOfflineAutoRefresh()).catch(() => {});
     // Thùng rác giờ là trang riêng (features/quiz/trash.html) — nút "#open-trash-btn" là thẻ <a> điều hướng trực tiếp
     
     const refreshStatsBtn = document.getElementById('refresh-stats-btn');
