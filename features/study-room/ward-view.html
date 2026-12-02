@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#fce6ef">
+    <title>Sơ đồ bệnh phòng</title>
+    <link rel="icon" type="image/png" href="../../assets/favicons/favicon-waiting-room.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="waiting-room.css?v=5">
+    <link rel="stylesheet" href="ward-tokens.css">
+    <link rel="stylesheet" href="ward-map.css?v=6">
+    <link rel="stylesheet" href="ward-view.css?v=1">
+</head>
+<body class="wd-page ward-public">
+    <header class="wv-topbar"><a class="wv-brand" href="../../index.html"><img src="../../assets/logo.png" alt=""><span>Zitthenkne</span></a><div class="wv-top-actions"><span class="wv-live" id="ward-live" hidden><span></span>Trực tiếp</span><button class="wv-button" id="ward-edit" type="button" hidden><i class="fa-solid fa-pen" aria-hidden="true"></i><span>Chỉnh sửa</span></button><button class="wv-button" id="ward-present" type="button" aria-label="Trình chiếu"><i class="fa-solid fa-display" aria-hidden="true"></i><span>Trình chiếu</span></button></div></header>
+    <time class="wv-present-clock" id="ward-clock" aria-label="Giờ hiện tại"></time>
+    <button class="wv-button wv-print-button" type="button" onclick="window.print()"><i class="fa-solid fa-print" aria-hidden="true"></i> In giao ban</button>
+    <main id="ward-view" class="wd-wrap" aria-live="polite" aria-busy="true">
+        <section class="wv-skeleton" aria-label="Đang tải sơ đồ"><span></span><span></span><span></span><p>Đang tải sơ đồ…</p></section>
+    </main>
+    <nav class="wv-present-progress" id="ward-progress" aria-label="Chuyển phòng trình chiếu"></nav>
+    <footer class="wv-footer"><a href="ward-room.html"><i class="fa-solid fa-plus" aria-hidden="true"></i> Tạo sơ đồ của bạn</a></footer>
+    <script type="module" src="ward-view.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+.wd-coach-shade { position:fixed; z-index:10000; background:rgba(0,0,0,.2); }
+.wd-coach-bubble { position:fixed; z-index:10001; width:min(310px, calc(100vw - 24px)); box-sizing:border-box; padding:16px; background:white; border:1px solid var(--ward-border); border-radius:16px; box-shadow:var(--ward-shadow-2); color:var(--ward-ink); font-size:14px; }
+.wd-coach-bubble::before { content:''; position:absolute; left:var(--coach-arrow, 24px); top:-7px; width:12px; height:12px; background:white; border-left:1px solid var(--ward-border); border-top:1px solid var(--ward-border); transform:rotate(45deg); }
+.wd-coach-bubble.is-above::before { top:auto; bottom:-7px; transform:rotate(225deg); }
+.wd-coach-bubble p { margin:0 0 14px; }
+.wd-coach-footer { display:flex; align-items:center; gap:8px; }
+.wd-coach-count { margin-right:auto; color:var(--ward-muted); }
+.wd-coach-footer button { min-height:40px; border-radius:10px; padding:8px 12px; font:inherit; font-weight:700; cursor:pointer; }
+.wd-coach-skip { border:1px solid var(--ward-border); background:transparent; color:var(--ward-ink); }
+.wd-coach-next { border:1px solid var(--ward-accent-strong); background:var(--ward-accent-strong); color:white; }

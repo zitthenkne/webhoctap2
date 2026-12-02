@@ -885,3 +885,11 @@ header.wr-top { position: sticky; top: 0; z-index: 30; background: #fff9fb; bord
     .wr-today { margin: 6px 0 16px; }
     .wr-ptr { display: none; }
 }
+
+/* Chế độ bệnh phòng: giữ riêng với danh sách bệnh án. */
+.wr-mode-bar { display:flex; flex-wrap:nowrap; gap:4px; width:max-content; max-width:100%; margin-bottom:16px; padding:4px; border:1px solid #f6d3e1; border-radius:14px; background:#fff; overflow-x:auto; scrollbar-width:none; }
+.wr-mode-bar::-webkit-scrollbar { display:none; }
+.wr-mode-bar button, .wr-mode-bar .wr-mode-link { flex:none; min-height:42px; padding:8px 14px; border:1px solid transparent; border-radius:10px; background:transparent; color:#54414b; font:inherit; font-weight:700; white-space:nowrap; text-decoration:none; cursor:pointer; }
+.wr-mode-bar button.on { background:#fdeef4; color:#b24d75; }
+.wr-mode-bar button:focus-visible, .wr-mode-bar .wr-mode-link:focus-visible { outline:3px solid #b24d75; outline-offset:2px; }
+@media (max-width:640px) { .wr-mode-bar { width:100%; } }

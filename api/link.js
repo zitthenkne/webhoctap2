@@ -61,12 +61,15 @@ const MAX_DEPTH = 25;                                  // thư mục lồng nhau
 const LEGACY = ['claimedBy', 'claimedAt', 'claimLabel', 'claimCity', 'claimCountry', 'lastSeenAt', 'claimAnon'];
 const cleanId = (s) => String(s || '').replace(/[^\w-]/g, '').slice(0, 64);
 const cleanName = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 60);
-const colOf = (kind) => (kind === 'folder' ? 'quiz_folders' : 'quiz_sets');
+const parseKind = (kind) => kind === 'folder' || kind === 'ward' ? kind : 'quiz';
+const kindKey = (kind) => kind === 'ward' ? 'w' : kind === 'folder' ? 'f' : 'q';
+const colOf = (kind) => kind === 'ward' ? 'ward_boards' : kind === 'folder' ? 'quiz_folders' : 'quiz_sets';
+const targetGrant = (kind, id) => ({ [kindKey(kind)]: [id] });
 const err = (status, message) => Object.assign(new Error(message), { status });
 const usesOf = (l) => Math.min(MAX_USES, Math.max(1, Math.round(Number(l?.maxUses)) || 1));
 const hoursOf = (h, def) => (HOUR_CHOICES.includes(Number(h)) ? Number(h) : def);
 const isAnon = (me) => me?.firebase?.sign_in_provider === 'anonymous';
-const reqIdOf = (kind, id, uid) => `${kind === 'folder' ? 'f' : 'q'}_${id}_${uid}`;
+const reqIdOf = (kind, id, uid) => `${kindKey(kind)}_${id}_${uid}`;
 const ms = (v) => untilMs(v);
 // LINK NHÓM (group: true): "Gửi Tổ 17…" — người mở phải XƯNG TÊN (chọn trong danh sách thành viên nếu chủ có nhập, không thì tự gõ).
 // Mỗi tên chỉ một máy giữ; mỗi máy vẫn chiếm 1 suất và làm bài bao nhiêu lần cũng được.
@@ -145,23 +148,25 @@ async function targetOf(db, kind, id, ownerUid) {
     return d && !d.deleted && d.userId === ownerUid ? d : null;
 }
 
-async function writeGrant(db, admin, uid, untilVal, q, f) {
-    if (!q.length && !f.length) return;
+async function writeGrant(db, admin, uid, untilVal, q, f, w = []) {
+    if (!q.length && !f.length && !w.length) return;
     const until = admin.firestore.Timestamp.fromMillis(untilVal ?? FAR_MS);
     const map = (ids) => Object.fromEntries(ids.map(id => [id, until]));
-    await db.doc(`link_grants/${uid}`).set({ ...(q.length ? { q: map(q) } : {}), ...(f.length ? { f: map(f) } : {}), updatedAt: admin.firestore.Timestamp.now() }, { merge: true });
+    await db.doc(`link_grants/${uid}`).set({ ...(q.length ? { q: map(q) } : {}), ...(f.length ? { f: map(f) } : {}), ...(w.length ? { w: map(w) } : {}), updatedAt: admin.firestore.Timestamp.now() }, { merge: true });
 }
 
 /** Ghi quyền cho uid (gộp vào map) + nhớ trong link để thu hồi được. */
-async function grant(db, admin, ref, l, uid, { q = [], f = [] }) {
-    if (!q.length && !f.length) return;
-    await writeGrant(db, admin, uid, untilMs(l.expiresAt), q, f);
+async function grant(db, admin, ref, l, uid, { q = [], f = [], w = [] }) {
+    if (!q.length && !f.length && !w.length) return;
+    await writeGrant(db, admin, uid, untilMs(l.expiresAt), q, f, w);
     const FV = admin.firestore.FieldValue;
     const patch = {};
     const newQ = q.filter(id => !(l.gq || []).includes(id));
     const newF = f.filter(id => !(l.gf || []).includes(id));
+    const newW = w.filter(id => !(l.gw || []).includes(id));
     if (newQ.length) patch.gq = FV.arrayUnion(...newQ);
     if (newF.length) patch.gf = FV.arrayUnion(...newF);
+    if (newW.length) patch.gw = FV.arrayUnion(...newW);
     if (Object.keys(patch).length) await ref.update(patch);
 }
 
@@ -225,6 +230,7 @@ async function ungrant(db, admin, l, uids = Object.keys(claimsOf(l))) {
     const args = [];
     (l.gq || []).forEach(id => args.push(new FP('q', id), del));
     (l.gf || []).forEach(id => args.push(new FP('f', id), del));
+    (l.gw || []).forEach(id => args.push(new FP('w', id), del));
     if (!args.length) return;
     await Promise.all(uids.map(uid => db.doc(`link_grants/${uid}`).update(...args).catch(() => {})));
 }
@@ -275,7 +281,7 @@ function newLinkDoc(Timestamp, me, kind, id, t, { hours, name, maxUses, claims =
         count: kind === 'quiz' ? (Number(t.questionCount) || (Array.isArray(t.questions) ? t.questions.length : 0)) : null,
         createdAt: Timestamp.fromMillis(now),
         expiresAt: hours ? Timestamp.fromMillis(now + hours * 3600 * 1000) : null,
-        name: cleanName(name), maxUses: usesOf({ maxUses }), claims, blocked: [], gq: [], gf: [],
+        name: cleanName(name), maxUses: usesOf({ maxUses }), claims, blocked: [], gq: [], gf: [], gw: [],
         ...(group ? { group: true, members: cleanMembers(members) } : {})
     };
 }
@@ -318,7 +324,7 @@ function view(token, l, prog = {}) {
 }
 
 // ---------- Lịch sử link (link hết hạn / thu hồi → xóa doc, giữ dòng gọn) ----------
-const histIdOf = (kind, id) => `${kind === 'folder' ? 'f' : 'q'}_${id}`;
+const histIdOf = (kind, id) => `${kindKey(kind)}_${id}`;
 const HIST_MAX = 100;
 
 /** Chép các link (CÙNG một mục) vào lịch sử, xóa doc link, gỡ quyền đã cấp — MỘT giao dịch cho cả lô. Trả các dòng lịch sử mới. */
@@ -397,7 +403,7 @@ async function requestTarget(db, body) {
         if (!old) throw err(404, 'Link này đã bị xóa — không xin quyền qua nó được nữa.');
         return { kind: old.h.kind, id: old.h.targetId, ownerUid: old.h.ownerUid, title: old.h.title || '', token, linkName: old.e.name || '' };
     }
-    const kind = body.kind === 'folder' ? 'folder' : 'quiz';
+    const kind = parseKind(body.kind);
     const id = cleanId(body.id);
     if (!id) throw err(400, 'Thiếu id');
     const s = await db.doc(`${colOf(kind)}/${id}`).get();
@@ -419,7 +425,7 @@ async function previewPage(req, res) {
     let title = 'Bạn được mời làm bộ đề trên Zitthenkne';
     let desc = 'Link riêng — bấm để mở trên máy của bạn.';
     if (l && (st === 'ok' || st === 'taken')) {
-        const verb = l.kind === 'folder' ? 'học thư mục' : 'làm bộ đề';
+        const verb = l.kind === 'ward' ? 'xem sơ đồ bệnh phòng/khoa' : l.kind === 'folder' ? 'học thư mục' : 'làm bộ đề';
         const what = l.title ? `“${l.title}”` : '';
         const uses = usesOf(l);
         // Đuôi ngắn gắn vào TIÊU ĐỀ: khung chat Messenger thường không hiện dòng mô tả
@@ -465,7 +471,7 @@ module.exports = async function handler(req, res) {
         // ---------- CHỦ: tạo / liệt kê ----------
         if (action === 'create' || action === 'list') {
             const me = await verifyUser(req);
-            const kind = body.kind === 'folder' ? 'folder' : 'quiz';
+            const kind = parseKind(body.kind);
             const id = cleanId(body.id);
             if (!id) throw err(400, 'Thiếu id');
             // Mọi lượt đọc chạy SONG SONG (mỗi lượt là một chuyến Vercel ↔ Firestore — tuần tự thì điện thoại chờ rất lâu)
@@ -547,7 +553,7 @@ module.exports = async function handler(req, res) {
             const next = { ...l, ...patch };
             // Gia hạn → quyền đã cấp cho từng người giữ đổi theo hạn mới
             if ('expiresAt' in patch) {
-                await Promise.all(Object.keys(claimsOf(next)).map(uid => writeGrant(db, admin, uid, untilMs(next.expiresAt), next.gq || [], next.gf || [])));
+                await Promise.all(Object.keys(claimsOf(next)).map(uid => writeGrant(db, admin, uid, untilMs(next.expiresAt), next.gq || [], next.gf || [], next.gw || [])));
             }
             return send(res, 200, { ok: true, link: view(token, next) });
         }
@@ -633,7 +639,7 @@ module.exports = async function handler(req, res) {
                 await db.doc(`share_links/${token}`).set(l);
             }
             const ref = db.doc(`share_links/${token}`);
-            await grant(db, admin, ref, l, r.uid, r.kind === 'quiz' ? { q: [r.targetId] } : { f: [r.targetId] });
+            await grant(db, admin, ref, l, r.uid, targetGrant(r.kind, r.targetId));
             await rref.update({ status: 'approved', grantToken: token, decidedAt: Timestamp.now() });
             return send(res, 200, { ok: true, token, link: view(token, l) });
         }
@@ -752,7 +758,7 @@ module.exports = async function handler(req, res) {
                 const patch = claimsPatch(admin, c);
                 if (v) patch[`visits.${me.uid}`] = admin.firestore.FieldValue.delete();
                 // Ghi luôn "đã cấp quyền mục này" (gq / gf — để thu hồi) trong cùng lượt ghi → grant() phía sau khỏi update link thêm lần nữa
-                const gk = l.kind === 'quiz' ? 'gq' : 'gf';
+                const gk = `g${kindKey(l.kind)}`;
                 const g = l[gk] || [];
                 if (!g.includes(l.targetId)) patch[gk] = admin.firestore.FieldValue.arrayUnion(l.targetId);
                 tx.update(ref, patch);
@@ -772,7 +778,7 @@ module.exports = async function handler(req, res) {
             const [t, sc] = await Promise.all([targetOf(db, l.kind, l.targetId, l.ownerUid), fid ? folderScope(db, l, fid) : null]);
             if (!t) return send(res, 200, { status: 'missing' });
             if (sc) await grantFolder(db, admin, ref, l, me.uid, sc);
-            else await grant(db, admin, ref, l, me.uid, l.kind === 'quiz' ? { q: [l.targetId] } : { f: [l.targetId] });
+            else await grant(db, admin, ref, l, me.uid, targetGrant(l.kind, l.targetId));
             return send(res, 200, { status: st, kind: l.kind, targetId: l.targetId, ...(fid ? { scoped: !!sc } : {}) });
         }
 

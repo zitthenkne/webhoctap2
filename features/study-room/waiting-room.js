@@ -1,7 +1,7 @@
 // waiting-room.js — Trang chờ: danh sách bệnh án
 import { showToast } from '../../core/utils.js';
 import { guideOn, setGuide } from '../../core/guide.js';
-import { onSessionUser } from '../../core/auth-session.js';
+import { onSessionUser, sessionUser } from '../../core/auth-session.js';
 import { requireFeature } from '../../core/features.js';
 import {
     listLocal, sortRecords, syncFromCloud, syncNow, deleteRecord, saveRecord,
@@ -1498,6 +1498,11 @@ setInterval(updateSyncStatus, 30000);        // đổi "vừa xong"/giờ, và h
 
 /* ================= Khởi động ================= */
 loadPrefs();
+const legacyParams = new URLSearchParams(location.search);
+if (legacyParams.get('mode') === 'ward') {
+    const board = legacyParams.get('board');
+    location.replace('ward-dept.html' + (board ? '?board=' + encodeURIComponent(board) : ''));
+}
 setupChrome();
 setupActions();
 setupFolders();

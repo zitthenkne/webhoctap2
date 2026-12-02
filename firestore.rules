@@ -87,6 +87,22 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys()
                .hasOnly(['questions', 'questionCount', 'title', 'description', 'updatedAt', 'contentRevision']);
     }
+    function editsWardAsEditor() {
+      return request.auth != null
+          && request.auth.token.email_verified == true
+          && request.auth.token.email in resource.data.get('editors', [])
+          && request.auth.token.email in resource.data.get('sharedWith', [])
+          && trustedSession()
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['rooms', 'gridCols', 'title', 'departmentName', 'hospitalName', 'updatedAt']);
+    }
+    function editsWardViaPublicLink() {
+      // Chủ chọn 'Ai có link đều sửa' chấp nhận cả chỉnh sửa ẩn danh.
+      return publicAlive() && resource.data.get('publicEdit', false) == true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rooms', 'updatedAt'])
+          && request.resource.data.rooms is list && request.resource.data.rooms.size() <= 60
+          && request.resource.data.updatedAt is timestamp;
+    }
     // REVISION NỘI DUNG (2026-11-10, features/quiz/quiz-fresh.js): `contentRevision` = băm câu hỏi do MÁY CHỦ đánh dấu (api/publish-rev.js).
     // Đổi `questions` mà giữ con trỏ cũ → máy khác tưởng nội dung chưa đổi, dùng mãi bản cũ → mọi lần ghi câu hỏi phải BỎ trường này.
     // App không tự đặt được revision mới (chỉ máy chủ băm thật mới đặt).
@@ -103,6 +119,7 @@ service cloud.firestore {
           && d.get('sharedBy', '') is string && d.get('sharedBy', '').size() <= 100
           && d.get('allowTakeout', false) is bool
           && d.get('allowOffline', false) is bool
+          && d.get('publicEdit', false) is bool
           && (d.get('publicUntil', null) == null || d.publicUntil is timestamp);
     }
     // BẢN SAO (Lưu bản sao / Lưu đề từ phòng / Nhân bản): app luôn ghi `copiedFrom` = id bộ đề gốc. Gốc đã khóa (không allowTakeout)
@@ -303,6 +320,16 @@ service cloud.firestore {
                   || (sharedWithMe() && can('quiz'));
       allow create: if isOwner(request.resource.data.userId) && approved() && can('create') && validShare(request.resource.data);
       allow update: if (isOwner(resource.data.userId) && keepsOwner() && validShare(request.resource.data)) || leavesShare();
+      allow delete: if isOwner(resource.data.userId);
+    }
+
+    match /ward_boards/{boardId} {
+      allow get: if publicAlive()
+                 || (request.auth != null && request.auth.uid == resource.data.userId)
+                 || sharedWithMe() || linkGranted('w', boardId);
+      allow list: if (request.auth != null && request.auth.uid == resource.data.userId) || sharedWithMe();
+      allow create: if isOwner(request.resource.data.userId) && approved() && can('record') && validShare(request.resource.data);
+      allow update: if (isOwner(resource.data.userId) && keepsOwner() && validShare(request.resource.data)) || leavesShare() || editsWardAsEditor() || editsWardViaPublicLink();
       allow delete: if isOwner(resource.data.userId);
     }
 

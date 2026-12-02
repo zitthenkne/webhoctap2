@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#fce6ef">
+    <title>Sơ đồ Phòng bệnh</title>
+    <link rel="icon" type="image/png" href="../../assets/favicons/favicon-waiting-room.png">
+    <script src="../../pwa-install.js" defer></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../../style.css">
+    <link rel="stylesheet" href="../../core/app-sidebar.css?v=1">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="waiting-room.css?v=5">
+    <link rel="stylesheet" href="ward-tokens.css">
+    <link rel="stylesheet" href="ward-coach.css">
+    <link rel="stylesheet" href="ward-map.css?v=6">
+    <link rel="stylesheet" href="ward-page.css?v=1">
+    <link rel="stylesheet" href="ward-studio-features.css">
+    <link rel="stylesheet" href="ward-handover.css">
+    <style>
+        .wr-mode-bar { flex-wrap:wrap; }
+        .wr-mode-bar .wr-mode-link { display:inline-flex; align-items:center; gap:6px; min-height:42px; padding:8px 14px; border:1px solid transparent; border-radius:10px; color:#54414b; font-weight:700; text-decoration:none; }
+        .wr-mode-bar .wr-mode-link:hover { background:#fdeef4; color:#b24d75; }
+        .wr-mode-bar .wr-mode-link:focus-visible { outline:3px solid #b24d75; outline-offset:2px; }
+    </style>
+</head>
+<body class="flex h-screen text-gray-700 text-sm">
+    <a class="wd-skip" href="#ward-room-root">Bỏ qua đến nội dung chính</a>
+    <div id="wr-topbar" class="md:hidden fixed top-0 left-0 w-full z-40 bg-[#fff9fb] flex items-center justify-between border-b-2 border-dashed border-pink-200">
+        <div class="flex items-center gap-1 min-w-0">
+            <button id="menu-toggle-btn" type="button" class="text-xl text-pink-500 focus:outline-none w-11 h-11 grid place-items-center rounded-2xl flex-shrink-0" aria-label="Mở thanh bên" aria-controls="sidebar" aria-expanded="false"><i class="fa-solid fa-bars"></i></button>
+            <a href="../../index.html" class="flex items-center gap-1 min-w-0">
+                <img src="../../assets/logo.png" alt="Zitthenkne Logo" class="w-10 h-10 hover:scale-105 transition-transform duration-200 flex-shrink-0">
+                <span class="font-extrabold text-[#FF69B4] text-xl truncate block md:hidden">Zitthenkne</span>
+            </a>
+        </div>
+        <button id="user-profile-mobile" type="button" aria-label="Hồ sơ cá nhân" class="w-11 h-11 ml-1 flex-shrink-0"><img id="user-avatar-mobile" src="https://ui-avatars.com/api/?name=?&amp;background=D8BFD8&amp;color=fff" alt="" class="w-11 h-11 rounded-full border-2 border-[#D8BFD8] shadow"></button>
+    </div>
+    <div id="sidebar-overlay" class="fixed inset-0 bg-[#f472b6]/25 z-30 hidden md:hidden transition-opacity duration-200"></div>
+    <aside id="sidebar" class="w-11/12 max-w-xs bg-white shadow-xl fixed md:relative z-40 h-full transition-transform duration-300 ease-in-out rounded-r-3xl border-r-2 border-pink-100 top-0 left-0 md:static md:translate-x-0 -translate-x-full md:rounded-none md:block"></aside>
+    <script src="../../core/app-sidebar.js?v=1"></script>
+    <div id="wr-shell" class="flex-1 flex flex-col overflow-hidden">
+        <header class="wr-top hidden md:block">
+            <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+                <div class="flex items-center gap-4">
+                    <h2 class="wr-top-title"><img src="../quiz/web_assets/badge_stationery_study.webp" alt="" class="wr-top-sticker" width="42" height="42">Sơ đồ Phòng bệnh</h2>
+                </div>
+                <div id="user-menu-button" class="relative">
+                    <button type="button" class="flex items-center gap-2 hover:bg-pink-50 px-4 py-2 rounded-2xl transition shadow border-2 border-transparent hover:border-[#FFB6C1]">
+                        <span id="user-name" class="text-gray-700 font-semibold text-lg">Khách</span>
+                        <img id="user-avatar" src="https://ui-avatars.com/api/?name=?&amp;background=D8BFD8&amp;color=fff" alt="" class="w-10 h-10 rounded-full border-4 border-[#D8BFD8] shadow-lg hover:shadow-pink-200 transition-all duration-300">
+                    </button>
+                </div>
+            </div>
+        </header>
+        <div id="wr-main" class="flex-1 overflow-x-hidden overflow-y-auto">
+            <nav class="wr-mode-bar" aria-label="Điều hướng bệnh án"><a class="wr-mode-link" href="waiting-room.html">Danh sách bệnh án</a><a class="wr-mode-link" id="ward-dept-link" href="ward-dept.html"><i class="fa-solid fa-hospital"></i> Sơ đồ Khoa</a><button type="button" class="on" aria-current="page">Sơ đồ Phòng bệnh</button></nav>
+            <main id="ward-room-root" class="wd-wrap wd-studio-host"></main>
+            <div id="toast-container" aria-live="polite" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center space-y-2 pointer-events-none"></div>
+        </div>
+    </div>
+    <script type="module" src="ward-room.js"></script>
+    <script type="module" src="ward-coach.js"></script>
+    <script type="module">
+        import { onSessionUser } from '../../core/auth-session.js';
+
+        const sidebar = document.getElementById('sidebar');
+        const overlay = document.getElementById('sidebar-overlay');
+        const menu = document.getElementById('menu-toggle-btn');
+        const closeSidebar = () => {
+            const wasOpen = menu.getAttribute('aria-expanded') === 'true';
+            sidebar.classList.add('-translate-x-full');
+            overlay.classList.add('hidden');
+            menu.setAttribute('aria-expanded', 'false');
+            if (wasOpen && window.innerWidth < 768) menu.focus();
+        };
+        menu.addEventListener('click', () => {
+            sidebar.classList.remove('-translate-x-full');
+            overlay.classList.remove('hidden');
+            menu.setAttribute('aria-expanded', 'true');
+        });
+        document.getElementById('sidebar-close-btn')?.addEventListener('click', closeSidebar);
+        overlay.addEventListener('click', closeSidebar);
+        sidebar.querySelector('nav')?.addEventListener('click', (event) => {
+            if (event.target.closest('a, button')) closeSidebar();
+        });
+        const syncSidebarWidth = () => {
+            sidebar.classList.toggle('-translate-x-full', window.innerWidth < 768);
+            overlay.classList.add('hidden');
+            menu.setAttribute('aria-expanded', 'false');
+            let pref = null;
+            try { pref = localStorage.getItem('sidebarMini'); } catch {}
+            if (pref === null) document.body.classList.toggle('sb-mini', window.innerWidth >= 768 && window.innerWidth < 1180);
+        };
+        window.addEventListener('resize', syncSidebarWidth);
+        syncSidebarWidth();
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && window.innerWidth < 768) closeSidebar();
+        });
+        onSessionUser((user) => {
+            const name = user ? (user.displayName || (user.email || '').split('@')[0] || 'Bạn') : 'Đăng nhập';
+            const avatar = user?.photoURL || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=D8BFD8&color=fff`;
+            ['user-name', 'user-name-sidebar'].forEach((id) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = name;
+            });
+            ['user-avatar', 'user-avatar-sidebar', 'user-avatar-mobile'].forEach((id) => {
+                const el = document.getElementById(id);
+                if (el) el.src = avatar;
+            });
+            const goProfile = () => { location.href = user ? '../profile/profile.html' : '../../index.html'; };
+            ['user-menu-button', 'user-profile-mobile'].forEach((id) => {
+                const el = document.getElementById(id);
+                el.style.cursor = 'pointer';
+                el.title = user ? 'Hồ sơ cá nhân' : 'Đăng nhập';
+                el.onclick = goProfile;
+            });
+            document.getElementById('user-profile-mobile').setAttribute('aria-label', user ? 'Hồ sơ cá nhân' : 'Đăng nhập');
+        });
+    </script>
+    <script type="module" src="./ward-tooltip.js"></script>
+</body>
+</html>

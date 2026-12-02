@@ -14,6 +14,13 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Giao diện vùng bệnh án (bố cục 2 cột: đợt thực hành | bệnh án) -->
     <link rel="stylesheet" href="waiting-room.css?v=5">
+    <link rel="stylesheet" href="ward-map.css?v=1">
+    <style>
+        .wr-mode-bar { flex-wrap:wrap; }
+        .wr-mode-bar .wr-mode-link { display:inline-flex; align-items:center; gap:6px; min-height:42px; padding:8px 14px; border:1px solid transparent; border-radius:10px; color:#54414b; font-weight:700; text-decoration:none; }
+        .wr-mode-bar .wr-mode-link:hover { background:#fdeef4; color:#b24d75; }
+        .wr-mode-bar .wr-mode-link:focus-visible { outline:3px solid #b24d75; outline-offset:2px; }
+    </style>
 </head>
 
 <body class="flex h-screen text-gray-700 text-sm">
@@ -74,6 +81,7 @@
 
                 <!-- CỘT PHẢI: bệnh án trong phạm vi đang chọn -->
                 <section class="wr-body">
+                    <nav class="wr-mode-bar" aria-label="Điều hướng bệnh án"><button type="button" class="on" aria-current="page">Danh sách bệnh án</button><a class="wr-mode-link" href="ward-dept.html"><i class="fas fa-hospital"></i> Sơ đồ Khoa</a><a class="wr-mode-link" href="ward-room.html"><i class="fas fa-bed"></i> Sơ đồ Phòng bệnh</a></nav>
                     <div class="wr-scope">
                         <div class="wr-scope-txt">
                             <button type="button" id="folder-switch" class="wr-switch" aria-controls="folder-pane">

@@ -28,7 +28,10 @@ async function call(action, extra = {}) {
 
 const targetUrl = (kind, id, { viaLink = true } = {}) => kind === 'folder'
     ? `folder.html?id=${encodeURIComponent(id)}${viaLink ? `&link=${encodeURIComponent(token)}` : ''}`
+    : kind === 'ward' ? `../study-room/ward-view.html?id=${encodeURIComponent(id)}${viaLink ? `&link=${encodeURIComponent(token)}` : ''}`
     : `quiz.html?id=${encodeURIComponent(id)}${viaLink ? `&link=${encodeURIComponent(token)}` : ''}`;   // &link → báo điểm cho chủ (link-progress.js)
+const kindName = (kind) => kind === 'ward' ? 'Bệnh phòng / Khoa' : kind === 'folder' ? 'Thư mục' : 'Bộ đề';
+const kindIcon = (kind) => kind === 'ward' ? 'fa-bed-pulse' : kind === 'folder' ? 'fa-folder' : 'fa-file-lines';
 
 const fmtLeft = (ms) => {
     if (ms == null) return 'Không hết hạn';
@@ -165,7 +168,7 @@ function showStatus(status, visitor = false) {
     PILL = pillOf(status);
     const g = isGroup(), nm = nameOf();
     // Tên người nhận + trạng thái đã hiện ở ô "Gửi đến" → mô tả chỉ nói việc cần làm
-    const ask = 'Cần vào thì gửi yêu cầu truy cập bên dưới.';
+    const ask = LINK?.kind === 'ward' ? 'Cần xem sơ đồ bệnh phòng/khoa thì gửi yêu cầu truy cập bên dưới.' : 'Cần vào thì gửi yêu cầu truy cập bên dưới.';
     const map = {
         taken: ['fa-ticket', 'Link đã được dùng', ask],
         blocked: ['fa-ban', 'Máy này đã bị gỡ', `Người gửi đã gỡ máy này khỏi link. ${ask}`],
@@ -181,8 +184,8 @@ function showStatus(status, visitor = false) {
     const note = status === 'taken' && !visitor
         ? `<b>${nm && !g ? `Là ${esc(nm)}?` : 'Máy của bạn?'}</b> Mở lại bằng đúng trình duyệt lần đầu (Zalo, Messenger, Chrome, Safari…).`
         : '';
-    const chips = LINK?.title ? [{ icon: LINK.kind === 'folder' ? 'fa-folder' : 'fa-file-lines', text: LINK.title }] : [];
-    const kicker = LINK?.kind === 'folder' ? 'Thư mục' : 'Bộ đề';
+    const chips = LINK?.title ? [{ icon: kindIcon(LINK.kind), text: LINK.title }] : [];
+    const kicker = kindName(LINK?.kind);
     paint({ tone: status === 'missing' || status === 'unclaimed' ? 'bad' : 'warn', icon, kicker, title, chips, desc, note, actions: HOME });
     // Mọi trường hợp bị chặn mà link còn đó → cho gửi yêu cầu truy cập (máy chủ biết link trỏ tới đâu)
     if (['taken', 'blocked', 'revoked', 'expired'].includes(status)) mountAccessRequest($('lk-request'), { token });
@@ -215,7 +218,7 @@ async function claim(btn, who = '', kind = 'quiz') {
         const r = await call(kind === 'folder' ? 'visit' : 'claim', { label: deviceLabel(), who });
         // Link nhóm: tên vừa bị máy khác giành / không có trong danh sách → tải lại danh sách, báo ngay trên thẻ
         const WHO_ERR = {
-            whoTaken: `Tên “${who}” đã được dùng để làm bài trên một thiết bị khác. Nếu có nhầm lẫn, vui lòng liên hệ người chia sẻ.`,
+            whoTaken: `Tên “${who}” đã được dùng trên một thiết bị khác. Nếu có nhầm lẫn, vui lòng liên hệ người chia sẻ.`,
             notMember: `“${who}” không có trong danh sách nhóm. Vui lòng chọn đúng tên.`,
             needWho: 'Vui lòng chọn hoặc nhập tên trước khi tiếp tục.'
         };
@@ -225,7 +228,7 @@ async function claim(btn, who = '', kind = 'quiz') {
             PILL = pillOf(r.status);
             if (who && PILL) PILL = [PILL[0], PILL[1], `Đã xác nhận: ${who}`];
             paint({ tone: 'ok', icon: 'fa-check', kicker: r.status === 'owner' ? 'Link của bạn' : 'Thiết bị đã được xác nhận',
-                title: LINK?.title || 'Đã mở trên máy này', desc: r.kind === 'folder' ? 'Đang mở thư mục…' : 'Đang mở bộ đề…' });
+                title: LINK?.title || 'Đã mở trên máy này', desc: r.kind === 'ward' ? 'Đang mở sơ đồ bệnh phòng/khoa…' : r.kind === 'folder' ? 'Đang mở thư mục…' : 'Đang mở bộ đề…' });
             location.replace(targetUrl(r.kind, r.targetId, { viaLink: r.status !== 'owner' }));
             return;
         }
@@ -294,7 +297,7 @@ async function main(err = '') {
     LINK = info;
     PILL = pillOf(info.status);
     if (info.title) document.title = `${info.name ? `Gửi ${info.name} · ` : ''}${info.title} - Zitthenkne`;
-    const what = info.kind === 'folder' ? 'Thư mục' : 'Bộ đề';
+    const what = kindName(info.kind);
     const nm = info.name || '', g = !!info.group;
     // Máy này đang giữ link / đã vào xem thư mục → vào thẳng
     if (info.status === 'mine' || (info.status === 'ok' && info.visitor)) {
@@ -305,7 +308,7 @@ async function main(err = '') {
         // chỉ để đếm lượt vào cho chủ. Đỡ một lượt đi-về VN ↔ máy chủ Mỹ (~0,5–1s).
         if (info.status === 'mine' && info.targetId) {
             call('claim', { label: deviceLabel() }).catch(() => {});
-            return location.replace(targetUrl('quiz', info.targetId));
+            return location.replace(targetUrl(info.kind, info.targetId));
         }
         return claim(document.createElement('button'), '', info.kind);
     }
@@ -330,7 +333,7 @@ async function main(err = '') {
     const seenNote = info.viewers ? `${info.viewers} máy khác đã mở xem nhưng chưa làm bài — <b>chưa mất suất</b>.` : '';
     const signedIn = !!u && !u.isAnonymous;   // đã đăng nhập thật → link gắn với tài khoản, không theo trình duyệt
     const EXPIRES = { icon: 'fa-clock', b: fmtLeft(info.expiresAt).replace(/^Còn /, ''), s: info.expiresAt == null ? 'Thời hạn' : 'Còn hạn' };
-    const UNLIMITED = { icon: 'fa-rotate-right', b: 'Không giới hạn', s: 'Số lần làm bài' };
+    const UNLIMITED = { icon: 'fa-rotate-right', b: 'Không giới hạn', s: info.kind === 'ward' ? 'Số lần xem' : 'Số lần làm bài' };
     if (g) {
         paint({
             icon: 'fa-users',
@@ -348,7 +351,7 @@ async function main(err = '') {
         return groupPicker(info, err);
     }
     paint({
-        icon: folder ? 'fa-folder-open' : 'fa-file-lines',
+        icon: folder ? 'fa-folder-open' : kindIcon(info.kind),
         kicker: what,
         title: info.title || what,
         chips,

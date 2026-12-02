@@ -52,6 +52,53 @@ test('người được chia sẻ (email đã xác nhận) đọc được', asy
     await assertSucceeds(getDoc(doc(as(FRIEND), 'quiz_folders/f1')));
 });
 
+test('WARD: quyền sửa qua link công khai chỉ cho nội dung', async () => {
+    const { Timestamp, deleteDoc, serverTimestamp } = await import('firebase/firestore');
+    await env.withSecurityRulesDisabled(async ctx => {
+        const db = ctx.firestore(); await seedDevices(db, 'other');
+        for (const [id, publicEdit, offset] of [['on', true, 3600000], ['off', false, 3600000], ['expired', true, -3600000]])
+            await setDoc(doc(db, `ward_boards/${id}`), { userId: 'owner', rooms: [], isPublic: true, publicEdit, publicUntil: Timestamp.fromMillis(Date.now() + offset) });
+    });
+    const guest = env.unauthenticatedContext().firestore();
+    const link = doc(guest, 'ward_boards/on');
+    await assertSucceeds(updateDoc(link, { rooms: [{ name: 'P' }], updatedAt: serverTimestamp() }));
+    for (const patch of [{ title: 'x' }, { isPublic: false }, { publicEdit: false }, { userId: 'other' }, { sharedWith: [OTHER.email] }]) await assertFails(updateDoc(link, patch));
+    await assertFails(updateDoc(link, { rooms: Array.from({ length: 61 }, () => ({})), updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(link, { rooms: [], updatedAt: 'now' }));
+    await assertFails(updateDoc(link, { rooms: 'invalid', updatedAt: serverTimestamp() }));
+    for (const id of ['off', 'expired']) await assertFails(updateDoc(doc(guest, `ward_boards/${id}`), { rooms: [{ name: 'P' }], updatedAt: serverTimestamp() }));
+    await assertFails(deleteDoc(link));
+    const owner = doc(as(OWNER), 'ward_boards/on');
+    await assertSucceeds(updateDoc(owner, { publicEdit: false })); await assertSucceeds(updateDoc(owner, { publicEdit: true }));
+});
+
+test('WARD BOARDS: chủ, công khai, chia sẻ, link và quyền sửa', async () => {
+    const { deleteDoc, Timestamp } = await import('firebase/firestore');
+    const owner = doc(as(OWNER), 'ward_boards/owned');
+    await assertSucceeds(setDoc(owner, { userId: 'owner', title: 'Khoa', rooms: [] }));
+    await assertSucceeds(updateDoc(owner, { rooms: [{ name: 'P1' }] }));
+    await assertFails(updateDoc(owner, { userId: 'other' }));
+    await assertSucceeds(deleteDoc(owner));
+    await env.withSecurityRulesDisabled(async ctx => {
+        const db = ctx.firestore();
+        await setDoc(doc(db, 'ward_boards/public'), { userId: 'owner', isPublic: true, publicUntil: Timestamp.fromMillis(Date.now() + 3600000) });
+        await setDoc(doc(db, 'ward_boards/expired'), { userId: 'owner', isPublic: true, publicUntil: Timestamp.fromMillis(Date.now() - 3600000) });
+        await setDoc(doc(db, 'ward_boards/shared'), { userId: 'owner', rooms: [], sharedWith: [FRIEND.email], editors: [FRIEND.email] });
+        await setDoc(doc(db, 'ward_boards/link'), { userId: 'owner' });
+        await setDoc(doc(db, 'link_grants/other'), { w: { link: Timestamp.fromMillis(Date.now() + 3600000) } });
+    });
+    const guest = env.unauthenticatedContext().firestore();
+    await assertSucceeds(getDoc(doc(guest, 'ward_boards/public')));
+    await assertFails(getDoc(doc(guest, 'ward_boards/expired')));
+    await assertSucceeds(getDoc(doc(as(FRIEND), 'ward_boards/shared')));
+    await assertSucceeds(getDocs(query(collection(as(FRIEND), 'ward_boards'), where('sharedWith', 'array-contains', FRIEND.email))));
+    await assertSucceeds(getDoc(doc(as(OTHER), 'ward_boards/link')));
+    await assertSucceeds(updateDoc(doc(as(FRIEND), 'ward_boards/shared'), { rooms: [{ name: 'P2' }] }));
+    await assertFails(updateDoc(doc(as(FRIEND), 'ward_boards/shared'), { isPublic: true }));
+    await assertFails(getDoc(doc(as(OTHER), 'ward_boards/shared')));
+    await assertFails(updateDoc(doc(as(OTHER), 'ward_boards/shared'), { rooms: [] }));
+});
+
 test('email CHƯA xác nhận thì không đọc được (chống tạo tài khoản mạo danh email)', async () => {
     await assertFails(getDoc(doc(as(FRIEND_UNVERIFIED), 'quiz_sets/shared')));
 });

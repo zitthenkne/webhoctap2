@@ -1,0 +1,12 @@
+.wd-ds-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; }
+.wd-ds-cell { background: var(--ward-surface-2); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 4px; }
+.wd-ds-label { font-size: 12px; }
+.wd-ds-value { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.wd-ds-title { font-size: 15px; font-weight: 700; }
+.wd-ds-svg { display: block; width: 100%; }
+.wd-ds-room-name { width: 120px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; line-height: 20px; }
+.wd-ds-count { font-size: 12px; font-variant-numeric: tabular-nums; }
+.wd-ds-bar-bg { fill: var(--ward-surface-2); }
+.wd-ds-bar-stable { fill: var(--ward-stable); }
+.wd-ds-bar-watch { fill: var(--ward-watch); }
+.wd-ds-bar-critical { fill: var(--ward-critical); }
