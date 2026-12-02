@@ -1006,7 +1006,7 @@ input, textarea { caret-color: var(--ink-blossom); }
 :is(.report-guide, .account-guide)[open] summary > i:last-child { transform: rotate(180deg); }
 .report-guide > p, .account-guide > .legend { margin-top: 12px; }
 @media (min-width: 761px) {
-    .mtx { max-height: min(72dvh, 780px); scrollbar-width: thin; }
+    .mtx { scrollbar-width: thin; }
     .mtx-head, .mrow { min-width: 720px; }
     .mtx.is-login .mtx-head, .mtx.is-login .mrow { min-width: 1000px; }
 }
