@@ -539,6 +539,43 @@ export function showResults(totalTime, opts = {}) {
     const circumference = 2 * Math.PI * radius;
     const dashOffset = circumference * (1 - Math.max(0.012, gpa4 / 4));   // vòng = điểm hệ 4 trên thang 4 (không còn là % đúng)
 
+    const sourceStats = {};
+    state.questions.forEach((q, i) => {
+        const t = q.mixFrom?.title ? String(q.mixFrom.title).trim() : '';
+        if (!t) return;
+        if (!sourceStats[t]) sourceStats[t] = { correct: 0, total: 0 };
+        sourceStats[t].total++;
+        if (isAnswerCorrect(q, state.userAnswers[i])) sourceStats[t].correct++;
+    });
+    const sourceEntries = Object.entries(sourceStats).sort((a, b) => a[1].correct / a[1].total - b[1].correct / b[1].total);
+    let sourceHtml = '';
+    if (sourceEntries.length >= 2) {
+        sourceHtml = `
+        <div class="bg-white rounded-2xl shadow-lg p-5 sm:p-6 mt-6 fade-in text-left">
+            <h3 class="text-lg font-bold text-gray-700 mb-4 flex items-center gap-2">
+                <i class="fas fa-shuffle text-violet-500"></i> Kết quả theo bộ đề nguồn
+            </h3>
+            <div class="space-y-3">
+                ${sourceEntries.map(([source, s], si) => {
+            const pct = s.total > 0 ? Math.round((s.correct / s.total) * 100) : 0;
+            let barColor = 'bg-red-400';
+            if (pct >= 80) barColor = 'bg-green-500';
+            else if (pct >= 50) barColor = 'bg-amber-400';
+            return `
+                    <div>
+                        <div class="flex justify-between items-center text-sm mb-1">
+                            <span class="font-medium text-gray-600 truncate pr-2">${source.replace(/[&<>\"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]))}</span>
+                            <span class="font-semibold text-gray-500 flex-shrink-0">${s.correct}/${s.total} · ${pct}%${si === 0 && pct < 80 ? '<span class="ml-2 px-2 py-0.5 rounded-full bg-red-100 text-red-600 text-[11px] font-bold">Cần ôn</span>' : ''}</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-gray-100 rounded-full overflow-hidden">
+                            <div class="h-full ${barColor} rounded-full transition-all duration-700" style="width:${pct}%"></div>
+                        </div>
+                    </div>`;
+        }).join('')}
+            </div>
+        </div>`;
+    }
+
     // --- Thống kê theo chủ đề (chỉ hiện khi có từ 2 chủ đề trở lên) ---
     const topicStats = {};
     state.questions.forEach((q, i) => {
@@ -819,6 +856,7 @@ export function showResults(totalTime, opts = {}) {
             </div>
         </div>
 
+        ${sourceHtml}
         ${topicHtml}
 
         <!-- Chi tiết kết quả -->

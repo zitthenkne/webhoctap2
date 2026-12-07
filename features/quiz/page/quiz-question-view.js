@@ -33,6 +33,8 @@ const SCRATCH_ICON = '<svg class="qt-scratch-ic" viewBox="0 0 24 24" fill="none"
     + '<path d="M9 17.2c1.1-1.5 2-1.5 2.8 0s1.8 1.5 2.9 0"/>'
     + '<path d="M20.6 3.4a1.5 1.5 0 0 0-2.1 0l-5.6 5.6-.7 2.8 2.8-.7 5.6-5.6a1.5 1.5 0 0 0 0-2.1z"/></svg>';
 
+const escapeHtml = (value) => String(value).replace(/[&<>\"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+
 // Câu vừa hiển thị trước đó — dùng để biết khi nào THỰC SỰ chuyển sang câu khác
 // (để cuộn lên đầu trang) so với khi chỉ vẽ lại cùng một câu (đổi cỡ chữ, ghi chú…).
 let _lastShownIndex = -1;
@@ -536,6 +538,7 @@ export function showQuestion() {
             </div>
         </div>
         <div class="quiz-meta-chips mb-2 flex flex-wrap items-center gap-2 focus-hide">
+            ${question.mixFrom?.title && String(question.mixFrom.title).trim() ? `<span class="inline-block px-3 py-1 rounded-full bg-violet-100 text-violet-700 text-xs font-semibold border border-violet-200 max-w-full truncate"><i class="fas fa-shuffle mr-1"></i> <span class="chip-k">Bộ đề: </span>${escapeHtml(String(question.mixFrom.title).trim())}</span>` : ''}
             ${question.topic && String(question.topic).trim() && String(question.topic).trim().toLowerCase() !== 'chung' ? `<span class="inline-block px-3 py-1 rounded-full bg-blue-100 text-blue-700 text-xs font-semibold border border-blue-200"><i class="fas fa-tag mr-1"></i> <span class="chip-k">Chủ đề: </span>${question.topic}</span>` : ''}
             ${question.level && question.level.trim() ? `<span class="inline-block px-3 py-1 rounded-full bg-purple-100 text-purple-700 text-xs font-semibold border border-purple-200"><i class="fas fa-layer-group mr-1"></i> <span class="chip-k">Mức độ: </span>${question.level}</span>` : ''}
             ${question.source && question.source.trim() ? `<span class="inline-block px-3 py-1 rounded-full bg-pink-100 text-pink-700 text-xs font-semibold border border-pink-200"><i class="fas fa-book mr-1"></i> <span class="chip-k">Nguồn: </span>${question.source}</span>` : ''}

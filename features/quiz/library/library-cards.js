@@ -217,6 +217,7 @@ export function createFolderCard(folder) {
                 <div class="h-px bg-gray-100 my-1"></div>
                 <button class="block w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-gray-700 hover:bg-pink-50 create-subfolder-btn" data-id="${folder.id}"><i class="fas fa-folder-plus mr-2 text-pink-400"></i>Tạo thư mục con</button>
                 <button class="block w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-gray-700 hover:bg-pink-50 move-folder-btn" data-id="${folder.id}"><i class="fas fa-folder-open mr-2 text-amber-500"></i>Chuyển đến…</button>
+                <button class="block w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-gray-700 hover:bg-pink-50 mix-folder-btn" data-id="${folder.id}"><i class="fas fa-shuffle mr-2 text-pink-400"></i>Trộn cả thư mục</button>
                 <button class="block w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-gray-700 hover:bg-pink-50 rename-folder-btn" data-id="${folder.id}" data-name="${safeName}"><i class="fas fa-pen mr-2 text-blue-400"></i>Sửa tên, icon &amp; màu</button>
                 <div class="px-3 pt-2 pb-1">
                     <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wide mb-1.5">Đổi màu nhanh</p>
@@ -308,6 +309,14 @@ export function createFolderCard(folder) {
         e.stopPropagation();
         menu.classList.add('hidden');
         openMoveFolderModal(folder.id);
+    });
+
+    card.querySelector('.mix-folder-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        menu.classList.add('hidden');
+        menuBtn.setAttribute('aria-expanded', 'false');
+        resetFolderMenuPosition(menu);
+        import('./quiz-mix.js').then(m => m.openMixBuilder({ folderId: folder.id })).catch(() => {});
     });
 
     card.querySelector('.rename-folder-btn').addEventListener('click', (e) => {
@@ -483,6 +492,9 @@ function buildBadges(quizSet, offlineSaved, due, isNew = false) {
     if (offlineSaved) {
         out.push(`<span class="qc-badge qc-badge-offline" title="Đã tải về máy — làm được khi không có mạng"><i class="fas fa-circle-down"></i>Đã tải</span>`);
     }
+    if (quizSet.mix) {
+        out.push(`<span class="qc-badge" style="background:#fde7f0;color:#c2417a;font-size:11px"><i class="fas fa-shuffle"></i>Đề trộn · ${(quizSet.mix.sources || []).length} bộ</span>`);
+    }
     if (quizSet.isPublic === true) {
         const until = untilMsOf(quizSet.publicUntil);
         out.push(!publicAlive(quizSet)
@@ -534,6 +546,7 @@ export function createQuizCard(quizSet, quizzesToDisplay, currentPage) {
         <button class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-pink-50 edit-quiz-content-btn" data-id="${quizSet.id}"><i class="fas fa-pen-alt mr-2.5 text-blue-400"></i>Sửa câu hỏi</button>
         <button class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-pink-50 edit-quiz-btn" data-id="${quizSet.id}" data-title="${safeTitle}"><i class="fas fa-edit mr-2.5 text-amber-400"></i>Sửa tên</button>
         <button class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-pink-50 duplicate-quiz-btn" data-id="${quizSet.id}"><i class="fas fa-copy mr-2.5 text-indigo-400"></i>Nhân bản</button>
+        ${quizSet.mix ? `<button class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-pink-50 reroll-mix-btn" data-id="${quizSet.id}"><i class="fas fa-rotate mr-2.5"></i>Trộn lại câu mới</button><button class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-pink-50 edit-mix-btn" data-id="${quizSet.id}"><i class="fas fa-sliders mr-2.5"></i>Sửa công thức</button>` : ''}
         <button class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-pink-50 share-quiz-btn" data-id="${quizSet.id}"><i class="fas fa-share-alt mr-2.5 text-green-500"></i>Chia sẻ</button>
         <button class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-pink-50 toggle-public-btn" data-id="${quizSet.id}" data-public="${quizSet.isPublic === true}" title="${quizSet.isPublic === true ? 'Đang công khai — bấm để chuyển riêng tư (chỉ mình bạn xem)' : 'Đang riêng tư — bấm để công khai (ai có link đều mở được)'}"><i class="fas ${quizSet.isPublic === true ? 'fa-globe text-green-500' : 'fa-lock text-gray-400'} mr-2.5"></i>${quizSet.isPublic === true ? 'Công khai' : 'Riêng tư'}</button>
         <div class="border-t border-gray-100 my-1"></div>
@@ -828,6 +841,22 @@ export function createQuizCard(quizSet, quizzesToDisplay, currentPage) {
             duplicateBtn.addEventListener('click', function(e) {
                 e.stopPropagation();
                 duplicateQuizSet(this.getAttribute('data-id'), quizSet.title);
+            });
+        }
+
+        const rerollMixBtn = card.querySelector('.reroll-mix-btn');
+        if (rerollMixBtn) {
+            rerollMixBtn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                import('./quiz-mix.js').then(m => m.rerollMix(this.getAttribute('data-id'))).catch(() => {});
+            });
+        }
+
+        const editMixBtn = card.querySelector('.edit-mix-btn');
+        if (editMixBtn) {
+            editMixBtn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                import('./quiz-mix.js').then(m => m.openMixBuilder({ fromMix: quizSet.mix })).catch(() => {});
             });
         }
 

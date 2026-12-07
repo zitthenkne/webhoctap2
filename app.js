@@ -910,6 +910,29 @@ function setupEventListeners() {
     const bulkMoveBtn = document.getElementById('bulk-move-btn');
     if (bulkMoveBtn) bulkMoveBtn.addEventListener('click', handleBulkMove);
 
+    const libMixBtn = document.getElementById('lib-mix-btn');
+    if (libMixBtn) libMixBtn.addEventListener('click', () => import('./features/quiz/library/quiz-mix.js').then(m => m.openMixBuilder()));
+
+    const bulkMixBtn = document.getElementById('bulk-mix-btn');
+    if (bulkMixBtn) bulkMixBtn.addEventListener('click', () => import('./features/quiz/library/quiz-mix.js').then(m => {
+        m.openMixBuilder({ fromSelection: true });
+        exitSelectionMode();
+    }));
+
+    let mixWarmed = false;
+    const warmMix = () => {
+        if (mixWarmed) return;
+        mixWarmed = true;
+        return import('./features/quiz/library/quiz-mix.js').then(m => m.preloadMix?.()).catch(() => {});
+    };
+    [libMixBtn, bulkMixBtn].forEach(btn => {
+        if (!btn) return;
+        btn.addEventListener('pointerenter', warmMix, { once: true });
+        btn.addEventListener('touchstart', warmMix, { passive: true, once: true });
+        btn.addEventListener('focus', warmMix, { once: true });
+    });
+    (window.requestIdleCallback || ((f) => setTimeout(f, 4000)))(warmMix, { timeout: 6000 });
+
     const bulkDeleteBtn = document.getElementById('bulk-delete-btn');
     if (bulkDeleteBtn) bulkDeleteBtn.addEventListener('click', handleBulkDelete);
 

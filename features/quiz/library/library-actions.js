@@ -904,7 +904,7 @@ export function updateBulkActionsToolbar() {
     }
 
     // Vô hiệu hoá các nút thao tác khi chưa chọn bộ đề nào
-    ['bulk-move-btn', 'bulk-share-btn', 'bulk-delete-btn'].forEach(id => {
+    ['bulk-move-btn', 'bulk-share-btn', 'bulk-delete-btn', 'bulk-mix-btn'].forEach(id => {
         const btn = document.getElementById(id);
         if (!btn) return;
         btn.disabled = count === 0;

@@ -4,7 +4,7 @@
 //    có mạng là máy tự lấy bản mới. Chỉ tăng khi thêm / bớt / đổi tên file trong urlsToCache (để nạp sẵn đúng bộ cho offline).
 //  - CDN_CACHE: thư viện + phông từ CDN (URL có phiên bản, gần như bất biến) → GIỮ qua các phiên bản.
 //  - IMG_CACHE: ảnh tải lúc chạy (nền, avatar, ảnh bệnh án) → giữ qua các phiên bản, tối đa IMG_MAX mục.
-const CACHE_NAME = 'zitthenkne-v401';
+const CACHE_NAME = 'zitthenkne-v403';
 const CDN_CACHE = 'zitthenkne-cdn';
 const IMG_CACHE = 'zitthenkne-img';
 const IMG_MAX = 600;
@@ -96,6 +96,10 @@ const urlsToCache = [
   'features/quiz/quiz-state.js',
   'features/quiz/quiz-study-store.js',
   'features/quiz/quiz-srs-store.js',
+  'features/quiz/quiz-mix-core.js',
+  'features/quiz/library/quiz-mix.js',
+  'features/quiz/library/quiz-mix-cache.js',
+  'features/quiz/library/quiz-mix.css',
   'features/quiz/quiz-srs-bell.js',
   'features/quiz/quiz-srs-dashboard.js',
   'features/quiz/quiz-editor.js',
