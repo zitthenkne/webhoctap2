@@ -107,13 +107,25 @@ export function stampBeforeFetch(quizId) {
  * REST lỗi thì lùi `getDocFromServer` (chỉ nhận bản máy chủ, không có thì ném lỗi chứ không trả cache).
  */
 export async function fetchQuizFull(quizId) {
-    await whenAuthReady(1500);
     try {
-        const d = await getDocRest('quiz_sets', quizId);
+        // Chưa có phiên trong bộ nhớ: hỏi NGAY không kèm token (đề công khai trả về y hệt bản có token), SONG SONG lúc Auth đọc phiên từ IndexedDB
+        // (~0,2s, Safari lâu hơn) thay vì chờ xong mới hỏi. Vẫn chờ phiên xong mới trả về: nơi gọi cần auth.currentUser (chủ đề, kệ "Trên máy này").
+        // Bị từ chối (đề riêng / link) thì hỏi lại có token.
+        let d;
+        if (!auth.currentUser) {
+            const [r] = await Promise.all([
+                getDocRest('quiz_sets', quizId).then(v => ({ v }), e => ({ e })),
+                whenAuthReady(1500)
+            ]);
+            if (r.e && ((r.e.status !== 401 && r.e.status !== 403) || !auth.currentUser)) throw r.e;   // khách vẫn bị từ chối: khỏi hỏi lại y hệt
+            if (!r.e) d = r.v;
+        }
+        if (d === undefined) { await whenAuthReady(1500); d = await getDocRest('quiz_sets', quizId); }
         if (!d) return null;
         const { _updateTime, ...data } = d;
         return { data, stamp: _updateTime || null };
     } catch (e) {
+        await whenAuthReady(1500);                     // lùi về SDK: cần phiên như trước
         const stampP = stampBeforeFetch(quizId);       // hỏi TRƯỚC khi tải: dấu không bao giờ mới hơn nội dung
         const snap = await getDocFromServer(doc(db, 'quiz_sets', quizId));
         // dấu chậm quá 3s thì bỏ (không đóng dấu → lần mở sau tải đủ một lần), đừng giữ nội dung đã tới tay

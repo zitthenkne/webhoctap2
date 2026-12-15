@@ -12,7 +12,7 @@ import {
     questionAt, editOf, issueOf, editorOf, noteAuthorOf, whyOf, dissentOf, talkUntil, prevVoteOf,
     isEssay, doneOf, doneCount, isAccepted, isSplit, acceptedText, acceptedOf, argsOf,
     caseKeyAt, caseEditAt, caseByAt, talkOpen, partsOf,
-    writePresence,
+    writePresence, studyQuizId,
 } from './room-state.js';
 import { showToast, showConfirm } from '../../core/utils.js';
 import { escapeHtml, shortName, toggle, avatarStack, avatarHtml, forget, setText, setHtml, setVar } from './room-ui.js';
@@ -29,6 +29,8 @@ import { sidOf } from './room-texts-core.js';
 import { renderAnswerHub, initAnswerHub, renderOptionTalk, unreadQs, openAsksOf, renderNotebook, renderAllNotes, focusHub } from './room-answer.js';
 import { initScrollHold, resetScrollHold } from './room-scrollhold.js';
 import { paintThinking } from './room-thinking.js';
+import { stageRendered } from './room-personal.js';
+import { flowRendered, flowLeft } from './room-flow.js';
 
 let viewIndex = null;            // câu MÌNH đang xem
 let lastFocus = null;
@@ -199,6 +201,7 @@ export function renderQuiz() {
         toggle(el('quiz-boot'), true);
         toggle(el('quiz-lobby'), false);
         toggle(el('quiz-live'), false);
+        try { flowLeft(); } catch (e) {}
         toggle(el('quiz-result'), false);
         return;
     }
@@ -232,6 +235,7 @@ export function renderQuiz() {
     toggle(el('quiz-lobby'), !active);
     document.body.classList.toggle('rm-in-lobby', !active);        // CSS dùng lớp này thay cho body:has(#quiz-lobby:not(.hidden)) — :has gốc <body> làm cả trang tính lại style sau MỌI thay đổi DOM
     toggle(el('quiz-live'), active && !ended);
+    if (!active || ended) { try { flowLeft(); } catch (e) {} }
     toggle(el('quiz-result'), ended);
     toggle(el('host-bar'), active && !ended && canControl());
     toggle(el('lobby-host-setup'), !active && canControl());
@@ -317,7 +321,11 @@ function renderLive() {
                 at(m.args), m.agree, m.slow, m.rf?.[qk]?.elim]
             : [m.uid, m.displayName, m.emoji, m.online, at(m.answers), at(m.flags), at(m.marks), at(m.ready), at(m.unclear), at(m.dissent), at(m.diff),
                 mapOpen ? m.cursor : m.cursor === i, m.team, at(m.args), m.agree, m.slow, m.rf?.[qk]?.elim, doneCount(m)]),   // doneCount = đường đua
-    ])) return;
+    ])) {
+        try { flowRendered({ index: i, phase: isAnnounced(i) ? 'done' : (isEssay(q) || myAnswer(i)) ? 'talk' : 'pick', total: room.session?.questions?.length || 0 }); } catch (e) {}
+        try { stageRendered({ index: i, q, quizId: studyQuizId(), questionEl: document.getElementById('question-text'), optionsEl: document.getElementById('options-area') }); } catch (e) {}
+        return;
+    }
 
     // Đổi câu -> trượt theo hướng đi + cho phép phương án chạy hoạt ảnh vào một lần
     if (lastRenderIndex !== i) {
@@ -487,6 +495,8 @@ function renderLive() {
         }
     }
     firstLive = false;
+    try { flowRendered({ index: i, phase: isAnnounced(i) ? 'done' : (isEssay(q) || myAnswer(i)) ? 'talk' : 'pick', total: room.session?.questions?.length || 0 }); } catch (e) {}
+    try { stageRendered({ index: i, q, quizId: studyQuizId(), questionEl: document.getElementById('question-text'), optionsEl: document.getElementById('options-area') }); } catch (e) {}
 }
 
 // ---------- Vào giữa buổi: nói rõ nhóm đang ở đâu + 2 lối tắt ----------
@@ -1129,7 +1139,6 @@ function renderConsensus(i, stats, mine, chosen, announced) {
             ${dissent.length ? `<span class="rm-chip warn" title="${escapeHtml(dissent.map(m => m.displayName || '').join(', '))}">✋ ${dissent.length} bảo lưu</span>` : ''}
             ${unclear.length ? `<span class="rm-chip warn" title="${escapeHtml(unclear.map(m => m.displayName || '').join(', '))}">🤔 ${unclear.length} chưa hiểu</span>` : ''}
             ${asks.length ? `<button type="button" class="rm-chip warn" data-open-ask title="Bấm để tới thắc mắc: ${escapeHtml(asks.map(a => a.member.displayName || 'Khách').join(', '))}">❓ ${asks.length} chưa giải đáp</button>` : ''}
-            ${!mine && !announced ? '<span class="rm-chip warn">bạn chưa chọn</span>' : ''}
         </div>
 
         ${team.length ? `<div class="rm-vote-team">${team.join('')}</div>` : ''}

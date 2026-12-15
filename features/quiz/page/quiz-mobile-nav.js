@@ -10,6 +10,7 @@ import { isAnswerCorrect, isMultiAnswer } from '../quiz-helpers.js';
 import { isEssay, isPendingEssay } from '../quiz-essay-core.js';
 import { showQuestion, showNextQuestion, showPreviousQuestion, handle5050Help } from './quiz-question-view.js';
 import { applyMark } from './quiz-marks.js';
+import { vw, isPortrait } from './quiz-viewport.js';
 import { caseCellClass } from './quiz-cases.js';
 import { getVibrate } from './quiz-page-prefs.js';
 import { liveStats, accTone } from '../quiz-ui.js';
@@ -84,9 +85,8 @@ let jumpFilter = 'all';   // bộ lọc bảng nhảy câu: all | todo | marked 
 
 // Dock cho màn hẹp hoặc dọc; tablet dọc dùng bản gọn vì bảng số câu dính đỉnh.
 // Nút Câu tiếp nổi chỉ hiện trên màn rộng ngang, không trùng dock.
-const isPortrait = () => window.matchMedia && window.matchMedia('(orientation: portrait)').matches;
-function isNarrow() { return window.innerWidth < 1024 || isPortrait(); }
-function isTab() { return window.innerWidth >= 768; }
+function isNarrow() { return vw() < 1024 || isPortrait(); }
+function isTab() { return vw() >= 768; }
 
 // Đang thực sự trong lúc làm bài (không phải trang thiết lập / màn kết quả)?
 function inQuiz() {

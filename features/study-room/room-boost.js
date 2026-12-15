@@ -9,6 +9,7 @@ import { showToast } from '../../core/utils.js';
 import { effectiveIndex, setViewIndex, toggleRace, raceHidden } from './room-quiz-stage.js';
 import { focusHub, gotoNotebook, toggleNotebookRail } from './room-answer.js';
 import { escapeHtml } from './room-ui.js';
+import { runPersonalTool } from './room-personal.js';
 
 const el = (id) => document.getElementById(id);
 const isTyping = (t) => !!(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable));
@@ -26,6 +27,9 @@ function ctx() {
     if (actx.state === 'suspended') actx.resume().catch(() => {});
     return actx;
 }
+// Tạo AudioContext (~25ms trên điện thoại) ngay lúc NGÓN VỪA CHẠM XUỐNG, ngoài luồng xử lý chạm:
+// tới lúc "click" chọn đáp án (~80ms sau) thì đã có sẵn -> tiếng tinh đầu tiên không làm khựng khung hình đổi màu ô
+addEventListener('pointerdown', () => { if (soundOn && !actx) setTimeout(() => { try { ctx(); } catch (e) {} }); }, { once: true, capture: true, passive: true });
 
 const TONES = {
     tap:  [[520, .05, .035]],
@@ -614,6 +618,7 @@ export function initBoost() {
 }
 
 export function runTool(name) {
+    if (name && name.startsWith('p:')) return runPersonalTool(name.slice(2));
     if (name === 'find') return openFind();
     if (name === 'help') return openHelp();
     if (name === 'zen') return toggleZen();

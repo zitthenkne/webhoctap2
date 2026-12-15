@@ -25,6 +25,7 @@ import { gradeSrsAnswer } from '../quiz-srs-store.js';
 import { isEssay, isPendingEssay } from '../quiz-essay-core.js';
 import { essayCardHtml, setupEssay, isEssayRevealed, caseRevealsHtml, noteCaseProgress, lockMcqIfNeeded } from './quiz-essay.js';
 import { reasoningCardHtml, revealReasoning } from './quiz-reasoning.js';
+import { bindLongPress, pick5050 } from './quiz-answer-personal.js';
 // Icon giấy nháp — bản sao của SCRATCH_ICON (page/quiz-tools.js). CỐ Ý không import: offline mà cache lỡ có quiz-tools.js bản cũ
 // (thiếu export) thì cả trang làm bài chết trắng; chép 1 chuỗi SVG an toàn hơn.
 const SCRATCH_ICON = '<svg class="qt-scratch-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
@@ -156,66 +157,11 @@ function setupAnswerInteractions() {
     applyEliminatedStyles();
     document.querySelectorAll('.answer-btn').forEach(btn => {
         const idx = parseInt(btn.getAttribute('data-index'));
-        let pressTimer = null;
-        let cueTimer = null;
-        let longPressed = false;
-        let pStartX = 0, pStartY = 0;
-        // Kích hoạt gạch bỏ MỘT lần cho mỗi cú giữ (khóa longPressed chống double-toggle:
-        // trên Android timer 380ms + sự kiện contextmenu có thể cùng bắn -> nếu toggle 2 lần
-        // sẽ hòa nhau = như chưa làm gì. Ở đây cái nào tới trước thì làm, cái sau bị chặn).
-        const triggerLong = () => {
-            if (longPressed) return;
-            longPressed = true;
-            if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
-            if (cueTimer) { clearTimeout(cueTimer); cueTimer = null; }
-            btn.classList.remove('answer-holding');
-            if (getVibrate() && navigator.vibrate) navigator.vibrate(18);
-            toggleEliminate(idx);
-        };
-        const startPress = (e) => {
-            // Bỏ chuột phải (đã có contextmenu lo) và câu đã trả lời (không cho gạch nữa)
-            if (e.pointerType === 'mouse' && e.button !== 0) return;
-            const ans = state.userAnswers[state.currentIndex];
-            if (ans !== null && ans !== undefined) return;
-            longPressed = false;
-            pStartX = e.clientX; pStartY = e.clientY;
-            // Phản hồi khi bắt đầu giữ: vòng đỏ lớn dần trong 380ms -> biết là đang gạch.
-            // Cảm ứng: chờ 120ms mới hiện vòng + rung. Ngón đang CUỘN/CHẠM NHANH đã buông hoặc
-            // bị hủy trước đó -> hết cảnh lướt trang / chọn đáp án mà ô cứ nháy đỏ như sắp gạch.
-            const touch = e.pointerType === 'touch';
-            const cue = () => {
-                cueTimer = null;
-                btn.classList.add('answer-holding');
-                if (getVibrate() && navigator.vibrate) navigator.vibrate(6);
-            };
-            if (touch) cueTimer = setTimeout(cue, 120); else cue();
-            pressTimer = setTimeout(triggerLong, touch ? 500 : 380);
-        };
-        const cancelPress = () => {
-            if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
-            if (cueTimer) { clearTimeout(cueTimer); cueTimer = null; }
-            btn.classList.remove('answer-holding');
-        };
-        const movePress = (e) => {
-            // chỉ hủy nếu di chuyển đáng kể (cuộn trang), bỏ qua rung tay nhẹ
-            if (Math.abs(e.clientX - pStartX) > 12 || Math.abs(e.clientY - pStartY) > 12) cancelPress();
-        };
-        btn.addEventListener('pointerdown', startPress);
-        btn.addEventListener('pointerup', cancelPress);
-        btn.addEventListener('pointermove', movePress);
-        btn.addEventListener('pointercancel', cancelPress);
-        btn.addEventListener('pointerleave', cancelPress);
-        // Giữ lâu trên cảm ứng (Android) / chuột phải (desktop) đều bắn contextmenu -> gạch bỏ.
-        // Có khóa longPressed nên không đụng với timer 380ms.
-        btn.addEventListener('contextmenu', (e) => { e.preventDefault(); triggerLong(); });
-        btn.addEventListener('click', (e) => {
-            // Vừa giữ lâu -> đã loại trừ, không tính là chọn
-            if (longPressed) { e.preventDefault(); e.stopImmediatePropagation(); longPressed = false; return; }
-            // Đang bôi đen chữ trong đáp án (để ghi chú) -> không tính là chọn đáp án
-            const sel = window.getSelection();
-            if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) {
-                e.preventDefault(); e.stopImmediatePropagation(); return;
-            }
+        bindLongPress(btn, {
+            canStart: () => state.userAnswers[state.currentIndex] == null,
+            vibrate: (ms) => { if (getVibrate() && navigator.vibrate) navigator.vibrate(ms); },
+            onLong: () => toggleEliminate(idx),
+            onClick: (e) => {
             // Chạm vào đáp án đã loại -> KHÔI PHỤC thay vì chọn (tránh chọn nhầm)
             const elim = state.eliminatedAnswers[state.currentIndex] || [];
             if (elim.includes(idx)) {
@@ -224,6 +170,7 @@ function setupAnswerInteractions() {
                 return;
             }
             handleAnswerClick(e);
+            }
         });
     });
 }
@@ -253,19 +200,7 @@ export function handle5050Help() {
         return;
     }
 
-    const incorrectIndices = [];
-    answerBtns.forEach((btn, idx) => {
-        if (idx !== correctAnswerIdx) {
-            incorrectIndices.push(idx);
-        }
-    });
-
-    for (let i = incorrectIndices.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [incorrectIndices[i], incorrectIndices[j]] = [incorrectIndices[j], incorrectIndices[i]];
-    }
-
-    const toHide = incorrectIndices.slice(0, 2);
+    const toHide = pick5050(answerBtns.length, correctAnswerIdx);
 
     const question = state.questions[state.currentIndex];
     answerBtns.forEach((btn, idx) => {
@@ -394,7 +329,7 @@ export function showQuestion() {
     // Vẽ lại câu = mọi đếm ngược "tự chuyển câu" của câu cũ đều hết hiệu lực
     cancelAutoNext();
     // Tải trước meme cho câu này ngay khi đang đọc đề -> trả lời là hiện liền, không trễ
-    preloadCurrentMemes();
+    preloadCurrentMemes(state.currentIndex);
     warmQuestionImages(state.currentIndex);
     updateProgressBar();
     const question = state.questions[state.currentIndex];
@@ -1056,7 +991,7 @@ function confirmMultiAnswer() {
     if (state.quizOptions.showAnswerImmediately) {
         feedback(isCorrect, isCorrect ? state.streak + 1 : 0, isCorrect ? 0 : state.streak);
         announce(isCorrect ? `Đúng.${state.streak + 1 >= 3 ? ' Chuỗi ' + (state.streak + 1) + '.' : ''}` : `Sai. Đáp án đúng là ${getCorrectIndexes(question).map(i => String.fromCharCode(65 + i)).join(', ')}.`);
-        showCatMeme(isCorrect);
+        showCatMeme(isCorrect, state.currentIndex);
         if (isCorrect) { state.score++; state.streak++; triggerConfetti(); }
         else { state.streak = 0; }
         revealMultiAnswer(question, sel);
@@ -1115,7 +1050,7 @@ export function handleAnswerClick(e) {
     }
     feedback(isCorrect, isCorrect ? state.streak + 1 : 0, isCorrect ? 0 : state.streak); // #15: rung/âm thanh phản hồi (âm leo theo chuỗi đúng, đứt chuỗi có tiếng riêng)
     announce(isCorrect ? `Đúng.${state.streak + 1 >= 3 ? ' Chuỗi ' + (state.streak + 1) + '.' : ''}` : `Sai. Đáp án đúng là ${getCorrectIndexes(state.questions[state.currentIndex]).map(i => String.fromCharCode(65 + i)).join(', ')}.`);
-    showCatMeme(isCorrect); // meme con mèo vui khi đúng / khóc khi sai
+    showCatMeme(isCorrect, state.currentIndex); // meme con mèo vui khi đúng / khóc khi sai
     if (isCorrect) {
         state.score++;
         state.streak++;

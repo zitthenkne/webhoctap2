@@ -11,12 +11,18 @@
 // chặn touchmove để Safari không cuộn/phóng to/hiện kính lúp; đã thấy bút thì bỏ qua chạm ngón tay (tì lòng bàn tay không ra nét).
 import { state } from '../quiz-state.js';
 import { getVibrate } from './quiz-page-prefs.js';
+import { SIZES, readPalette, drawStroke, penSeg, penTail, hlPath, setStyle, inkPressure,
+    PEN_VAR, PEN_KINDS, pal, colorOf, widthAt, FONT, LH, textBox, drawText } from './quiz-ink-core.js';
 
 const $ = (id) => document.getElementById(id);
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } } };
 const ss = { get: (k) => { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) { } } };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const quizId = () => new URLSearchParams(location.search).get('id') || 'x';
+let toolsAdapter = null;
+let navHeight = () => 0;
+let syncLaunchers = () => {};
+let canUseShortcuts = () => true;
+let queueTools = () => {};
 const TOOLS = ['scratch', 'calc'];
 const buzz = (ms = 6) => { if (getVibrate() && navigator.vibrate) navigator.vibrate(ms); };
 // Icon giấy nháp (2026-11-17): trang sổ gáy lò xo + nét nháp nguệch ngoạc + bút chì — trước là bút chì trơn, lẫn với nút "Sửa"
@@ -27,9 +33,7 @@ export const SCRATCH_ICON = '<svg class="qt-scratch-ic" viewBox="0 0 24 24" fill
     + '<path d="M20.6 3.4a1.5 1.5 0 0 0-2.1 0l-5.6 5.6-.7 2.8 2.8-.7 5.6-5.6a1.5 1.5 0 0 0 0-2.1z"/></svg>';
 
 function inQuiz() {
-    const box = $('quiz-container'), res = $('resultsSection');
-    return document.body.classList.contains('quiz-active') && !!box && !box.classList.contains('hidden')
-        && (!res || res.classList.contains('hidden')) && state.questions.length > 0;
+    return !!toolsAdapter && toolsAdapter.isActive();
 }
 function typing() {
     const a = document.activeElement, t = a && a.tagName;
@@ -187,8 +191,7 @@ function layout() {
         root.classList.toggle('qt-tight', W >= 1024 && W - w < 1180);   // không đủ chỗ cho 3 cột: ghi chú xuống dưới bài làm
         root.classList.toggle('qt-narrow', W >= 1024 && W - w < 640);   // còn hẹp hơn nữa (phóng to giấy): bài 1 cột, tạm ẩn cột số câu
     } else {
-        const nav = $('quiz-mobile-nav');
-        const bot = nav && nav.classList.contains('show') ? nav.offsetHeight : 0;
+        const bot = navHeight();
         const h = maxed ? (H - bot) * 0.8 : clamp(+ls.get('quiz_tools_h') || H * 0.44, 190, (H - bot) * 0.75);
         root.style.setProperty('--qt-h', Math.round(h) + 'px');
         root.style.setProperty('--qt-bot', bot + 'px');
@@ -205,13 +208,6 @@ function setOpen(tool, on) {
     if (tool === 'calc') { calcHot = on; syncHot(); if (on) { showCalcAt(); renderCalc(); } }
 }
 const toggle = (tool) => setOpen(tool, !openSet.has(tool));
-
-function syncLaunchers() {
-    [['scratch-btn', 'scratch'], ['calc-btn', 'calc']].forEach(([id, t]) => {
-        const b = $(id);
-        if (b && b.getAttribute('aria-pressed') !== String(openSet.has(t))) b.setAttribute('aria-pressed', String(openSet.has(t)));
-    });
-}
 
 // Kéo mép ngăn để đổi cỡ (lưu lại); bấm đúp về mặc định
 function setupGrip() {
@@ -325,14 +321,10 @@ function setupCalcDrag() {
 // - Khoanh chọn: kéo trong khung = dời, kéo chấm góc = phóng to / thu nhỏ, chạm màu = đổi màu, Nhân bản, Xóa (phím Delete).
 // - Trang vô tận: chụm / kéo 2 ngón = thu phóng / dời trang (chuột: Ctrl + lăn = thu phóng, lăn = dời); chạm nhanh 2 ngón = hoàn tác, 3 ngón = làm lại.
 // - Màu tự chọn (nhớ 3 màu gần nhất) · giấy kẻ ô / kẻ dòng / chấm bi / trơn (vẽ trên canvas nên thu phóng theo) · lưu trang thành ảnh.
-const SIZES = { pen: [1.3, 2.3, 3.8], hl: [10, 16, 24] };
 const TEXT_SIZES = [16, 22, 30];
-const PEN_VAR = { ink: '--ink', red: '--bad-solid', blue: '--pick-solid', green: '--ok-solid' };
-const HL_VAR = { ink: '--hue-butter', red: '--hue-blossom', blue: '--hue-sky', green: '--hue-mint' };
 const PAPERS = ['grid', 'lines', 'dots', 'plain'];
 const PAPER_UI = { grid: ['fa-table-cells', 'Giấy kẻ ô'], lines: ['fa-bars', 'Giấy kẻ dòng'], dots: ['fa-ellipsis-vertical', 'Giấy chấm bi'], plain: ['fa-square', 'Giấy trơn'] };
 // Bề rộng nét = w × (a + b × lực): bút máy đậm nhạt rõ, bút bi gần như đều, bút lông nhạy lực nhất
-const PEN_KINDS = { fountain: [0.45, 1.1], ball: [0.85, 0.3], brush: [0.2, 1.8] };
 const TOOLS_PEN = ['pen', 'hl', 'erase', 'lasso', 'shape', 'text', 'laser'];
 const ZMIN = 0.4, ZMAX = 5;
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -345,8 +337,7 @@ prefs.recent = (Array.isArray(prefs.recent) ? prefs.recent : []).filter(c => HEX
 if (!prefs.seen || typeof prefs.seen !== 'object') prefs.seen = {};
 if (!prefs.tool || typeof prefs.tool !== 'object') prefs.tool = {};
 if (![0, 1, 2].includes(prefs.stab)) prefs.stab = 1;
-let pal = {};
-let pages = {}, pagesStamp = null, pageKey = null;
+let pages = {}, pagesStamp = null, pagesStoreKey = null, pageKey = null;
 let sheet, paper, ink, live, pctx, ictx, lctx, dpr = 1, sheetW = 0, sheetH = 0;
 let selMenu, zoomChip, optsEl, optsOpen = false;
 let cur = null;          // nét đang vẽ { st, id, rect, ps, x0, y0, snap, shape, line }
@@ -359,43 +350,14 @@ let textEd = null;       // ô gõ chữ đang mở { ta, x, y, idx, f, c }
 let laz = null, lazN = 0, laser = [], laserRaf = 0;
 const busy = () => !!(cur || erasing || lasso || drag || tap || laz);
 
-const stamp = () => (state.quizStartTime ? new Date(state.quizStartTime).getTime() || 0 : 0);
-const storeKey = () => 'quizScratch_' + quizId();
+const stamp = () => { const started = toolsAdapter.getStartedAt(); return started ? new Date(started).getTime() || 0 : 0; };
+const storeKey = () => 'quizScratch_' + (toolsAdapter.scope === 'room' ? 'room_' : '') + toolsAdapter.getQuizId();
 const page = () => (pages[pageKey] || (pages[pageKey] = { s: [], undo: [], redo: [], v: { s: 1, x: 0, y: 0 } }));
 const NO_VIEW = { s: 1, x: 0, y: 0 };
 const view = () => (pageKey === null ? NO_VIEW : page().v);
 let penSeen = ls.get('quiz_scratch_pen') === '1';
 const fingerOn = () => { const v = ls.get('quiz_scratch_finger'); return v === null || v === '' ? !penSeen : v === '1'; };
 
-// Màu CSS (kể cả color-mix / var) -> chuỗi màu canvas hiểu được; canvas không nhận thì dùng màu dự phòng
-let probe = null, probeCtx = null;
-function cssColor(expr, fb) {
-    if (!probe) {
-        probe = document.createElement('i');
-        probe.setAttribute('aria-hidden', 'true');
-        probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none';
-        document.body.appendChild(probe);
-        probeCtx = document.createElement('canvas').getContext('2d');
-    }
-    probe.style.color = '';
-    probe.style.color = expr;
-    const c = getComputedStyle(probe).color;
-    probeCtx.fillStyle = '#010203'; probeCtx.fillStyle = c;
-    return probeCtx.fillStyle === '#010203' ? fb : c;
-}
-function readPalette() {
-    const cs = getComputedStyle(document.documentElement);
-    pal = { pen: {}, hl: {} };
-    for (const k in PEN_VAR) { pal.pen[k] = cs.getPropertyValue(PEN_VAR[k]).trim() || '#5A4640'; pal.hl[k] = cs.getPropertyValue(HL_VAR[k]).trim() || '#F2BE2E'; }
-    if (!document.body) return;
-    pal.paper = cssColor('var(--paper)', '#FFFCF8');
-    pal.rule = cssColor('var(--rule)', 'rgba(126, 192, 238, .24)');
-    pal.dot = cssColor('var(--dot)', 'rgba(236, 160, 165, .34)');
-    pal.margin = cssColor('color-mix(in srgb, var(--hue-blossom) 55%, transparent)', 'rgba(255, 143, 184, .55)');
-    pal.lasso = cssColor('var(--ink-lav)', '#7C5CC4');
-    pal.lassoFill = cssColor('color-mix(in srgb, var(--hue-lav) 10%, transparent)', 'rgba(185, 162, 240, .1)');
-}
-const colorOf = (st) => (st.t === 'hl' ? pal.hl : pal.pen)[st.c] || (HEX.test(st.c || '') ? st.c : pal.pen.ink);
 
 // Bản lưu hỏng / lệch kiểu (sửa tay, bản cũ) không được làm vỡ cả giấy nháp: bỏ riêng nét sai, giữ nét đúng
 const okStroke = (st) => !!st && typeof st === 'object' && (st.t === 'tx'
@@ -421,15 +383,16 @@ function fillPages(o, t) {
     }
 }
 function ensurePages() {
-    const t = stamp();
-    if (t === pagesStamp) return;
-    pagesStamp = t; pages = {}; pageKey = null;
-    const key = storeKey(), raw = ss.get(key);
+    const t = stamp(), key = storeKey();
+    if (t === pagesStamp && key === pagesStoreKey) return;
+    flushSave();
+    pagesStamp = t; pagesStoreKey = key; pages = {}; pageKey = null;
+    const raw = ss.get(key);
     try { fillPages(JSON.parse(raw || 'null'), t); } catch (e) { }
     if (raw) return;
     // sessionStorage trống (app vừa bị tắt hẳn rồi mở lại): lấy bản trong IndexedDB, nếu vẫn đúng lượt làm này và chưa vẽ gì mới
     idbGet(key).then((v) => {
-        if (!v || pagesStamp !== t || Object.values(pages).some(pg => pg.s.length)) return;
+        if (!v || pagesStamp !== t || pagesStoreKey !== key || Object.values(pages).some(pg => pg.s.length)) return;
         try { fillPages(JSON.parse(v), t); } catch (e) { return; }
         ss.set(key, v);
         if (pageKey !== null && !busy()) { redraw(); syncScratchBar(); }
@@ -443,8 +406,9 @@ function saveNow() {
     const p = {};
     for (const k in pages) if (pages[k].s.length) p[k] = pages[k].s;
     const v = JSON.stringify({ t: pagesStamp, p });
-    ss.set(storeKey(), v);
-    idbPut(storeKey(), v);
+    const key = pagesStoreKey || storeKey();
+    ss.set(key, v);
+    idbPut(key, v);
 }
 // Ghi (JSON cả xấp nháp) lúc máy RẢNH sau khi ngừng viết 0,7 s — không chen vào khung hình đang vẽ nét kế tiếp
 function saveSoon() { clearTimeout(saveT); cic(saveIdle); saveIdle = 0; saveT = setTimeout(() => { saveIdle = ric(saveNow); }, 700); }
@@ -471,116 +435,8 @@ function applyView() {
 function clearCtx(c) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, c.canvas.width, c.canvas.height); c.restore(); }
 const toPage = (cx, cy, r) => { const v = view(); return [(cx - r.left - v.x) / v.s, (cy - r.top - v.y) / v.s]; };
 
-function setStyle(ctx, st) {
-    const col = colorOf(st);
-    ctx.strokeStyle = col; ctx.fillStyle = col;
-}
-// Bề rộng tại điểm k: bút đậm nhạt theo lực nhấn (lực đã làm mượt lúc ghi) và kiểu bút, dạ quang đều nét.
-// Ba điểm đầu vuốt nhọn nhẹ như mực thật đặt xuống giấy (bút bi thì không).
-const TAPER = [0.62, 0.8, 0.92];
-const widthAt = (st, k) => {
-    if (st.t === 'hl') return st.w;
-    const K = PEN_KINDS[st.k] || PEN_KINDS.fountain;
-    return st.w * (K[0] + K[1] * st.p[k * 3 + 2]) * (k < 3 && st.k !== 'ball' ? TAPER[k] : 1);
-};
-// Lực (0–1) cho điểm sắp thêm vào nét st — dùng chung giấy nháp + vẽ lên hình (quiz-ink.js); c = trạng thái nét đang vẽ.
-// - Bút: cong lực p^0,65 (viết nhẹ tay vẫn rõ nét, đè mạnh mới đậm hẳn), làm mượt, mỗi điểm đổi tối đa 0,12 -> đậm nhạt chuyển êm, không giật cục.
-// - Apple Pencil hay báo lực 0 ở lúc chạm xuống -> điểm đầu chờ lực thật của điểm kế rồi điền ngược (hết chấm đậm ở đầu nét).
-// - Chuột / ngón tay không có lực: giả lực theo tốc độ như mực bút máy — đi chậm đậm, lướt nhanh mảnh.
-function inkPressure(c, ev, x, y, st) {
-    const n = st.p.length / 3, now = ev.timeStamp || performance.now();
-    let raw;
-    if (ev.pointerType === 'pen') {
-        if (ev.pressure > 0) raw = Math.pow(Math.min(1, ev.pressure), 0.65);
-        else if (!n) { c.pend = true; c.lt = now; return 0.5; }
-        else raw = c.lastRaw === undefined ? 0.5 : c.lastRaw;
-        c.lastRaw = raw;
-    } else if (!n) raw = 0.62;
-    else {
-        const dt = Math.max(1, now - (c.lt || now - 16)), v = Math.hypot(x - st.p[n * 3 - 3], y - st.p[n * 3 - 2]) / dt;   // px / ms
-        raw = clamp(0.78 - v * 0.22, 0.3, 0.78);
-    }
-    c.lt = now;
-    let ps = raw;
-    if (n) {
-        if (c.pend) { c.pend = false; st.p[2] = Math.round(raw * 100) / 100; c.ps = raw; }
-        ps = c.ps + clamp(c.ps * 0.55 + raw * 0.45 - c.ps, -0.12, 0.12);
-    }
-    c.ps = ps;
-    return Math.round(ps * 100) / 100;
-}
-// Đoạn kết thúc ở điểm k (k ≥ 1): cong bậc 2 từ trung điểm (k-2,k-1) qua điểm k-1 tới trung điểm (k-1,k)
-function penSeg(ctx, st, k) {
-    const p = st.p, i = (k - 1) * 3, x0 = p[i], y0 = p[i + 1], mx = (x0 + p[i + 3]) / 2, my = (y0 + p[i + 4]) / 2;
-    ctx.lineWidth = widthAt(st, k - 1);
-    ctx.beginPath();
-    if (k === 1) ctx.moveTo(x0, y0);
-    else ctx.moveTo((p[i - 3] + x0) / 2, (p[i - 2] + y0) / 2);
-    if (k === 1) ctx.lineTo(mx, my); else ctx.quadraticCurveTo(x0, y0, mx, my);
-    ctx.stroke();
-}
-function penTail(ctx, st) {
-    const p = st.p, n = p.length / 3;
-    if (n === 1) { ctx.beginPath(); ctx.arc(p[0], p[1], widthAt(st, 0) / 2, 0, Math.PI * 2); ctx.fill(); return; }
-    const i = (n - 2) * 3;
-    ctx.lineWidth = widthAt(st, n - 1);
-    ctx.beginPath(); ctx.moveTo((p[i] + p[i + 3]) / 2, (p[i + 1] + p[i + 4]) / 2); ctx.lineTo(p[i + 3], p[i + 4]); ctx.stroke();
-}
-function hlPath(ctx, st) {
-    const p = st.p, n = p.length / 3;
-    ctx.save();
-    ctx.globalAlpha = 0.4; ctx.lineWidth = st.w;
-    ctx.beginPath(); ctx.moveTo(p[0], p[1]);
-    for (let k = 1; k < n; k++) ctx.quadraticCurveTo(p[k * 3 - 3], p[k * 3 - 2], (p[k * 3 - 3] + p[k * 3]) / 2, (p[k * 3 - 2] + p[k * 3 + 1]) / 2);
-    ctx.lineTo(p[n * 3 - 3], p[n * 3 - 2] + (n === 1 ? 0.01 : 0));
-    ctx.stroke();
-    ctx.restore();
-}
-// Chữ gõ: { t: 'tx', x, y (góc trên trái), s: nội dung, c: màu, f: cỡ chữ }
-const FONT = (f) => `600 ${f}px "Patrick Hand", Quicksand, system-ui, sans-serif`;
-const LH = 1.25;
-const boxCache = new WeakMap();
-function textBox(st) {
-    let b = boxCache.get(st);
-    if (b) return b;
-    const c = probeCtx || document.createElement('canvas').getContext('2d');
-    c.save(); c.font = FONT(st.f);
-    const lines = st.s.split('\n');
-    const w = Math.max(4, ...lines.map(l => c.measureText(l).width));
-    c.restore();
-    b = { x: st.x, y: st.y, w, h: lines.length * st.f * LH };
-    boxCache.set(st, b);
-    return b;
-}
-function drawText(ctx, st) {
-    ctx.save();
-    ctx.font = FONT(st.f); ctx.textBaseline = 'top'; ctx.fillStyle = colorOf(st);
-    st.s.split('\n').forEach((l, i) => ctx.fillText(l, st.x, st.y + i * st.f * LH + st.f * 0.1));
-    ctx.restore();
-}
-// Vẽ lại cả nét (lật câu, hoàn tác, đổi cỡ ngăn): các đoạn cùng bề rộng (làm tròn 0,25px) đi chung một path ->
-// trang nhiều nét trên iPad / điện thoại vẽ lại nhanh hơn nhiều so với stroke() từng đoạn. Khi đang viết vẫn vẽ từng đoạn (penSeg).
-function drawStroke(ctx, st) {
-    if (st.t === 'tx') { drawText(ctx, st); return; }
-    setStyle(ctx, st);
-    if (st.t === 'hl') { hlPath(ctx, st); return; }
-    const p = st.p, n = p.length / 3;
-    let w = -1;
-    for (let k = 1; k < n; k++) {
-        const i = (k - 1) * 3, x0 = p[i], y0 = p[i + 1], mx = (x0 + p[i + 3]) / 2, my = (y0 + p[i + 4]) / 2;
-        const wk = Math.round(widthAt(st, k - 1) * 4) / 4;
-        if (wk !== w) {
-            if (w >= 0) ctx.stroke();
-            w = wk; ctx.lineWidth = w; ctx.beginPath();
-            if (k === 1) ctx.moveTo(x0, y0); else ctx.moveTo((p[i - 3] + x0) / 2, (p[i - 2] + y0) / 2);
-        }
-        if (k === 1) ctx.lineTo(mx, my); else ctx.quadraticCurveTo(x0, y0, mx, my);
-    }
-    if (w >= 0) ctx.stroke();
-    penTail(ctx, st);
-}
 // Dùng chung với mực trên HÌNH trong đề (page/quiz-ink.js): cùng cách làm trơn nét, đậm nhạt theo lực bút, bảng màu theo sáng/tối
-export { SIZES, readPalette, drawStroke, penSeg, penTail, hlPath, setStyle, inkPressure };
+export { SIZES, readPalette, drawStroke, penSeg, penTail, hlPath, setStyle, inkPressure } from './quiz-ink-core.js';
 
 // Vẽ lại trang (hoàn tác, đổi câu, thu phóng xong, tẩy…): mỗi nét ĐÃ GHI dựng hình (Path2D) một lần rồi nhớ — lần sau chỉ tô lại,
 // không tính lại đường cong / bề rộng từng đoạn. Nét đang viết (cur) vẫn qua drawStroke vì điểm còn đổi.
@@ -1684,9 +1540,9 @@ function syncScratchBar() {
 
 // Đổi câu -> lật sang trang nháp của câu đó
 function syncScratchPage() {
-    if (!openSet.has('scratch') || !state.questions.length) return;
+    if (!openSet.has('scratch') || !toolsAdapter.getCount()) return;
     ensurePages();
-    const k = state.currentIndex;
+    const k = toolsAdapter.getIndex();
     if (k === pageKey) return;
     if (busy()) return;   // đang giữa nét: để nét xong rồi mới lật
     finishText(); clearSel();
@@ -2227,8 +2083,12 @@ function onConvInput(e) {
 }
 
 /* ================================================================ KHỞI TẠO */
-export function setupQuizTools() {
+export function mountTools(adapter) {
     if (dock) return;
+    toolsAdapter = adapter;
+    if (adapter.navHeight) navHeight = adapter.navHeight;
+    if (adapter.syncLaunchers) syncLaunchers = adapter.syncLaunchers;
+    if (adapter.canUseShortcuts) canUseShortcuts = adapter.canUseShortcuts;
     buildDock();
     setupGrip();
     setupScratch();
@@ -2236,10 +2096,9 @@ export function setupQuizTools() {
     setupCalcDrag();
 
     document.addEventListener('click', (e) => {
-        const t = e.target.closest && e.target.closest('#scratch-btn, #calc-btn, .qt-panel .qt-x');
+        const t = e.target.closest && e.target.closest('.qt-panel .qt-x');
         if (!t) return;
-        if (t.classList.contains('qt-x')) setOpen(t.dataset.tool, false);
-        else toggle(t.id === 'scratch-btn' ? 'scratch' : 'calc');
+        setOpen(t.dataset.tool, false);
     });
     let scratchHot = false;
     document.addEventListener('pointerdown', (e) => { scratchHot = !!(e.target.closest && e.target.closest('#qt-scratch')); }, true);
@@ -2253,7 +2112,7 @@ export function setupQuizTools() {
     // Phím W = giấy nháp, L = máy tính (A–H chọn đáp án, các chữ khác đã có việc ở quiz-boost.js)
     document.addEventListener('keydown', (e) => {
         if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing || e.repeat || typing() || !inQuiz()) return;
-        if (document.body.classList.contains('quiz-paused') || document.querySelector('#kbd-sheet:not(.hidden), .zt-confirm-overlay, #notes-all.is-open')) return;
+        if (!canUseShortcuts()) return;
         const k = e.key.length === 1 ? e.key.toLowerCase() : '';
         if (k === 'w') toggle('scratch');
         else if (k === 'l') toggle('calc');
@@ -2275,11 +2134,8 @@ export function setupQuizTools() {
     };
     let raf = 0;
     const queue = () => { if (!raf) raf = requestAnimationFrame(run); };
-    const quiz = $('quizSection');
-    if (quiz) new MutationObserver(queue).observe(quiz, { childList: true, subtree: true });
+    queueTools = queue;
     new MutationObserver(queue).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-    const nav = $('quiz-mobile-nav');
-    if (nav) new MutationObserver(() => { if (openSet.size) layout(); }).observe(nav, { attributes: true, attributeFilter: ['class'] });
     readSafe();
     const reflow = () => {
         if (!openSet.size) return;
@@ -2291,4 +2147,51 @@ export function setupQuizTools() {
     // Bàn phím ảo bật (gõ ô Công thức) làm vùng nhìn thấy co lại: đẩy máy tính lên cho khỏi bị che; tắt thì về chỗ cũ
     if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { if (openSet.has('calc')) placeCalc(...(calcPos || [calcEl.offsetLeft, calcEl.offsetTop])); });
     queue();
+}
+
+// Phòng chung gọi sau mỗi lần vẽ câu (đổi câu -> lật trang nháp, đổi trạng thái nút)
+export function refreshTools() { queueTools(); }
+
+export function openScratch() {
+    if (dock) setOpen('scratch', true);
+}
+
+export function openCalc() {
+    if (dock) setOpen('calc', true);
+}
+
+export function setupQuizTools() {
+    if (dock) return;
+    navHeight = () => {
+        const nav = $('quiz-mobile-nav');
+        return nav && nav.classList.contains('show') ? nav.offsetHeight : 0;
+    };
+    syncLaunchers = () => {
+        [['scratch-btn', 'scratch'], ['calc-btn', 'calc']].forEach(([id, t]) => {
+            const b = $(id);
+            if (b && b.getAttribute('aria-pressed') !== String(openSet.has(t))) b.setAttribute('aria-pressed', String(openSet.has(t)));
+        });
+    };
+    canUseShortcuts = () => !document.body.classList.contains('quiz-paused')
+        && !document.querySelector('#kbd-sheet:not(.hidden), .zt-confirm-overlay, #notes-all.is-open');
+    mountTools({
+        getQuizId: () => new URLSearchParams(location.search).get('id') || 'x',
+        getIndex: () => state.currentIndex,
+        getCount: () => state.questions.length,
+        getStartedAt: () => state.quizStartTime,
+        isActive: () => {
+            const box = $('quiz-container'), res = $('resultsSection');
+            return document.body.classList.contains('quiz-active') && !!box && !box.classList.contains('hidden')
+                && (!res || res.classList.contains('hidden')) && state.questions.length > 0;
+        },
+        scope: 'quiz',
+    });
+    document.addEventListener('click', (e) => {
+        const t = e.target.closest && e.target.closest('#scratch-btn, #calc-btn');
+        if (t) toggle(t.id === 'scratch-btn' ? 'scratch' : 'calc');
+    });
+    const quiz = $('quizSection');
+    if (quiz) new MutationObserver(() => queueTools()).observe(quiz, { childList: true, subtree: true });
+    const nav = $('quiz-mobile-nav');
+    if (nav) new MutationObserver(() => { if (openSet.size) layout(); }).observe(nav, { attributes: true, attributeFilter: ['class'] });
 }

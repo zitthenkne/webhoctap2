@@ -62,7 +62,7 @@ export function stopDictation() {
 }
 // getTarget() -> ô đang nhận chữ (gọi mỗi lần có kết quả: đổi ô giữa chừng thì chữ sang ô mới)
 // ui = { on(), off(), interim(chữ đang nghe dở) }
-export function toggleDictation(getTarget, ui) {
+export function toggleDictation(getTarget, ui, { insert } = {}) {
     if (recOn) { stopDictation(); ui.off(); return; }
     if (!SR) return;
     const r = new SR();
@@ -74,7 +74,9 @@ export function toggleDictation(getTarget, ui) {
             if (ev.results[i].isFinal) fin += t; else interim += t;
         }
         const input = getTarget();
-        if (fin.trim() && input && input.isConnected && !input.readOnly && !input.disabled) insertAtCaret(input, fin);
+        if (fin.trim() && input && input.isConnected && !input.readOnly && !input.disabled) {
+            if (insert) insert(fin); else insertAtCaret(input, fin);
+        }
         ui.interim(interim);
     };
     r.onerror = (e) => {

@@ -269,6 +269,8 @@ export function setupPersonalNote(question) {
 
     // Tự giãn chiều cao textarea theo nội dung (giới hạn rồi cuộn)
     const autoGrow = () => {
+        // Ô trống (đa số câu): về cao mặc định, khỏi đọc scrollHeight (ép layout cả trang mỗi lần sang câu)
+        if (!noteInput.value) { noteInput.style.height = ''; return; }
         noteInput.style.height = 'auto';
         noteInput.style.height = Math.min(noteInput.scrollHeight, 260) + 'px';
     };

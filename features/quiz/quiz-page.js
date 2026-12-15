@@ -39,6 +39,7 @@ import {
 } from './page/quiz-question-view.js';
 import { setupMobileNav } from './page/quiz-mobile-nav.js';
 import { setupTabletNext } from './page/quiz-tablet-next.js';
+import { setupBodyState } from './page/quiz-body-state.js';
 import { setupQuizBoost } from './page/quiz-boost.js';
 import { setupReasoningSettings } from './page/quiz-reasoning.js';
 import { setupSettingsNav } from './page/quiz-settings-nav.js';
@@ -142,6 +143,7 @@ document.addEventListener('click', (e) => {
 });
 
 document.addEventListener('DOMContentLoaded', () => {
+    setupBodyState();      // lớp body.qs-* thay cho body:has() trong CSS — đặt sớm nhất để lần vẽ đầu đúng
     // Khởi tạo Mermaid một lần duy nhất bằng cấu hình dùng chung trong quiz-helpers
     ensureMermaidInit();
 

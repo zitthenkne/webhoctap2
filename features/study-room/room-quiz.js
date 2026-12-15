@@ -566,6 +566,11 @@ async function gotoQuestion(i) {
 
 const setLocked = (v) => updateDoc(refs.session(), { locked: v }).catch(() => {});
 
+export function setAllow5050(on) {
+    if (!isHost() || !room.session) return;
+    return updateDoc(refs.session(), { allow5050: !!on }).catch(() => {});
+}
+
 // --- 3 quyền của chủ trì: HIỆN đáp án · CHỐT đáp án · CÂU TIẾP ---
 
 // 1) Hiện đáp án tham khảo trong file cho cả nhóm (chưa tính điểm)
@@ -820,7 +825,9 @@ async function restartSession() {
 }
 
 async function closeSession() {
-    if (!await showConfirm('Đóng phiên và quay về màn chọn đề?', { confirmText: 'Đóng phiên' })) return;
+    if (!await showConfirm('Đóng phiên và quay về màn hình chọn đề?', {
+        confirmText: 'Đóng phiên',
+    })) return;
     const split = !!room.session?.qid;
     await setDoc(refs.session(), { questions: [] });
     if (split) setDoc(refs.questions(), { qid: 0, list: [] }).catch(() => {});      // dọn bộ câu hỏi cũ, khỏi nằm lại trong CSDL
@@ -1278,6 +1285,14 @@ export function initQuizControl() {
     el('host-timer')?.addEventListener('click', cycleTimer);
     el('host-save')?.addEventListener('click', saveToLibrary);
     el('host-autosave')?.addEventListener('click', toggleAutoSave);
+    const autoSave = el('host-autosave');
+    if (autoSave && !el('host-allow-5050')) {
+        const toggle = autoSave.cloneNode(false);
+        toggle.id = 'host-allow-5050';
+        toggle.innerHTML = 'Cho dùng 50:50<small>mỗi người 1 lần/câu, chỉ mình thấy</small>';
+        toggle.addEventListener('click', () => setAllow5050(room.session?.allow5050 !== true));
+        autoSave.after(toggle);
+    }
     el('host-end')?.addEventListener('click', endSession);
     el('host-hands')?.addEventListener('click', () => window.dispatchEvent(new CustomEvent('room:panel', { detail: 'members' })));
     el('host-mode-btn')?.addEventListener('click', async () => {
@@ -1307,6 +1322,12 @@ export function initQuizControl() {
 export function syncHostBar() {
     const s = room.session;
     if (!s) return;
+    const allow5050 = el('host-allow-5050');
+    if (allow5050) {
+        allow5050.classList.toggle('hidden', !isHost());
+        allow5050.classList.toggle('is-on', s.allow5050 === true);
+        allow5050.setAttribute('aria-pressed', String(s.allow5050 === true));
+    }
     const coop = isCoop();
     const i = effectiveIndex();
     const shown = isShown(i);

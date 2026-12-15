@@ -220,7 +220,8 @@ export function renderAnswerHub(i, force = false) {
     const args = argsOf(i).filter(a => typeof a.o !== 'number');
     const key = qKey(i);
     const t = tallyOf(i);
-    if (!force && !changed('hub', [i, essay, questionMsgsSig(i), base[key], canControl(), Math.floor(Date.now() / 60000),
+    const side = document.body.classList.contains('nb-wide');   // ở cột Bàn luận bên phải -> mở sẵn luồng
+    if (!force && !changed('hub', [i, essay, side, questionMsgsSig(i), base[key], canControl(), Math.floor(Date.now() / 60000),
         essay ? [s.notes?.[key], s.notesBy?.[key], s.parts?.[key], isShown(i), isShown(i) && baremSig(i)] : 0,
         args.map(a => [a.id, a.t, a.s, a.qt, a.re, a.ok, a.im, a.at, t.agree[a.id], a.member.displayName, a.member.emoji]),
         Object.keys(myMember()?.agree || {}).filter(k => myMember().agree[k]),
@@ -233,7 +234,7 @@ export function renderAnswerHub(i, force = false) {
     const asks = args.filter(a => a.s === 'ask' && !a.ok).length;
     const pref = rowPref[`${i}:g`];
     // Luồng ý kiến gập sẵn (trừ bài làm chung): số ý kiến hiện trên thanh, bấm mới xổ — đỡ dài trang
-    const open = !!quotes[`${i}:g`] || !!replyTo[`${i}:g`] || (pref !== undefined ? pref : essay);
+    const open = !!quotes[`${i}:g`] || !!replyTo[`${i}:g`] || (pref !== undefined ? pref : essay || side);
     const author = noteAuthorOf(i);
     // Đã hiện bài giải: điểm barem ngay trên bài làm (bấm = tới hộp chấm trong sổ tay) — khỏi phải tìm sang cột bên
     const G = essay && isShown(i) ? gradeOf(i) : null;
@@ -594,6 +595,9 @@ function placeNotebook() {
     const op = hb && wide && window.matchMedia('(min-width: 768px)').matches ? hb.offsetParent : null;
     const or = op?.getBoundingClientRect();
 
+    if (!wide && hub.parentElement?.id === 'nb-talk') {
+        main.querySelector(':scope > footer.rm-quiz-footer')?.before(hub);
+    }
     if (wide && nb.parentElement !== pane) pane.prepend(nb);
     if (!wide) placeInline(nb, isEssay(questionAt(effectiveIndex())));
     nb.classList.toggle('is-inline', !wide);
@@ -724,13 +728,14 @@ export function renderAllNotes() {
     const list = box.querySelector('[data-all-list]');
     if (list.dataset.sig !== html) { list.dataset.sig = html; list.innerHTML = html; }
 }
-function setSideTab(t) {
+export function setSideTab(t) {
     sideTab = t;
     document.querySelectorAll('[data-side-tab]').forEach(b => b.classList.toggle('on', b.dataset.sideTab === t));
     document.querySelectorAll('.rm-side-pane').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== t));
     if (t === 'all') renderAllNotes();
     else if (hasSession()) renderNotebook(effectiveIndex(), true);
 }
+export const currentSideTab = () => sideTab;
 // ⤢ Nới rộng cột sổ tay (nửa màn) / trả về mặc định — dùng chung khóa với thanh kéo (study-room-main.js)
 const WIDE_COLS = 'minmax(0, 1fr) minmax(0, 1fr)';
 function toggleWideNotebook() {

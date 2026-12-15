@@ -5,13 +5,13 @@
 // 2026-10-06: theo dõi vị trí nút thật bằng IntersectionObserver (trình duyệt tự báo khi nút vào/ra khung nhìn),
 // KHÔNG còn lắng nghe `scroll` rồi gọi getBoundingClientRect mỗi khung hình (ép dàn lại trang ngay lúc người dùng đang kéo).
 import { showNextQuestion } from './quiz-question-view.js';
+import { vw, isPortrait, isFinePointer } from './quiz-viewport.js';
 
 // 2026-10-14: máy tính (≥1024) cũng dùng — thẻ có Ghi nhớ/Mở rộng dài thì nút Câu tiếp nằm tít dưới. Đúng phần bù của isNarrow()
 // trong quiz-mobile-nav.js (màn hẹp đã có thanh đáy) nên không bao giờ có hai nút Tiếp cùng lúc.
 // iPad dọc đã có dock ngón cái; nút nổi chỉ dành cho màn rộng ngang.
-const isPortrait = () => window.matchMedia && window.matchMedia('(orientation: portrait)').matches;
-const isTablet = () => window.innerWidth >= 1024 && !isPortrait();
-const hasKeyboard = () => window.matchMedia('(pointer: fine)').matches;
+const isTablet = () => vw() >= 1024 && !isPortrait();
+const hasKeyboard = () => isFinePointer();
 
 export function setupTabletNext() {
     const btn = document.createElement('button');

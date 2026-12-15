@@ -7,13 +7,13 @@
 // ô đáp án không bị nhảy lên dưới ngón tay. Trong lúc người dùng chưa chạm / cuộn gì (tối đa SETTLE_MS), thẻ đổi cao vì ảnh / sơ đồ / font
 // tải xong hoặc vì khung làm bài mới hiện ra (lần đo đầu lúc chuyển cảnh từ trang chờ từng ra 6520px) thì tính lại + cuộn lại.
 import { scrollQuizTo } from './quiz-page-prefs.js';
+import { vw, isPortrait } from './quiz-viewport.js';
 
 const SETTLE_MS = 8000;   // quá chừng này mà người dùng chưa chạm gì thì thôi không tính lại nữa
 let watcher = null, settled = true, timer = 0;
 
 // Điện thoại (<768px): KHÔNG canh giữa, giữ cách cũ (thẻ bắt đầu từ đầu trang) — người dùng bảo cứ để như bình thường
-const isPhone = () => window.innerWidth < 768;
-const isPortrait = () => window.matchMedia && window.matchMedia('(orientation: portrait)').matches;
+const isPhone = () => vw() < 768;
 
 // Vị trí tuyệt đối theo offsetTop (không bị transform của hoạt ảnh vào khung làm sai)
 const absTop = (el) => { let y = 0; for (let e = el; e; e = e.offsetParent) y += e.offsetTop; return y; };
@@ -25,7 +25,7 @@ function insets() {
     // Màn hẹp hoặc dọc: tính bảng số câu nếu bảng dính đỉnh và che nội dung.
     // Màn rộng ngang: bảng là cột bên nên không tính.
     const np = document.getElementById('quiz-nav-panel');
-    if (np && np.offsetHeight && (window.innerWidth < 1024 || isPortrait()) && getComputedStyle(np).position === 'sticky') {
+    if (np && np.offsetHeight && (vw() < 1024 || isPortrait()) && getComputedStyle(np).position === 'sticky') {
         top += np.offsetHeight + (parseFloat(getComputedStyle(np).top) || 0) + 8;
     }
     const nav = document.getElementById('quiz-mobile-nav');

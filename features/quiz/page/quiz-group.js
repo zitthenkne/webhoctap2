@@ -42,6 +42,6 @@ export async function openInRoom() {
     const { pickRoom } = await import('../../study-room/rooms-hub.js');
     const r = await pickRoom({ user, name: title, choices });
     if (!r) return;
-    const q = new URLSearchParams({ id: r.id, quiz: quizId, start: r.choice === 'resume' ? 'resume' : 'fresh', title: title.slice(0, 120) });
-    location.href = `../study-room/study-room.html?${q}`;
+    const params = new URLSearchParams({ id: r.id, quiz: quizId, start: r.choice === 'resume' ? 'resume' : 'fresh', title: title.slice(0, 120) });
+    location.href = `../study-room/study-room.html?${params}`;
 }

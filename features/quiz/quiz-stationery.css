@@ -1635,7 +1635,7 @@ html.theme-dark #quizSection #clinical-case-panel span.bg-cyan-100 { background:
 @media (max-width: 767px) {
     #quizSection #clinical-case-panel > .flex:first-child { top: 4rem; }   /* dưới thanh trên cùng cố định */
     /* đang tính giờ: chip đồng hồ nổi góc trên phải -> dính thấp hơn để không che nút thu gọn */
-    body:has(#timerDisplay:not(.hidden)) #quizSection #clinical-case-panel > .flex:first-child { top: 6.3rem; }
+    body.qs-timer #quizSection #clinical-case-panel > .flex:first-child { top: 6.3rem; }
 }
 
 /* Chuyển câu trong cùng ca: cả thẻ không trượt, chỉ phần còn lại (trừ khung ca) trượt vào */
@@ -1706,9 +1706,9 @@ html.theme-dark #quizSection #clinical-case-panel span.bg-cyan-100 { background:
 @keyframes nb-pill-drop { from { opacity: 0; transform: translateY(-12px) scale(0.9); } }
 @media (max-width: 767px) { #case-peek-pill { top: 4.4rem; } }
 /* không hiện ở màn kết quả / khi phần làm bài đang ẩn */
-body:has(#quiz-workspace.results-active) #case-peek-pill,
-body:has(#quizSection.hidden) #case-peek-pill,
-body:has(#quiz-container.hidden) #case-peek-pill { display: none !important; }
+body.qs-results #case-peek-pill,
+body.qs-quiz-off #case-peek-pill,
+body.qs-container-off #case-peek-pill { display: none !important; }
 
 /* --- Bảng xem nhanh ca: bottom-sheet (điện thoại) / hộp giữa màn (máy tính) --- */
 #case-peek-sheet { position: fixed; inset: 0; z-index: 79; }
@@ -2081,7 +2081,7 @@ html.theme-dark .bt-postmark { filter: invert(1) hue-rotate(180deg); opacity: 0.
 /* Điện thoại: thanh "Bắt đầu ngay" nổi hiện lên thì nút ngựa nhích lên theo, không đè lên nhau */
 #quiz-settings-fab { transition: bottom .28s cubic-bezier(.16, 1, .3, 1), transform .28s var(--spring); }
 @media (max-width: 639px) {
-    body:has(#mobile-start-bar.show) #quiz-settings-fab { bottom: calc(5.4rem + env(safe-area-inset-bottom, 0px)); }
+    body.qs-startbar #quiz-settings-fab { bottom: calc(5.4rem + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* 11) Bảng phím tắt & thao tác = tờ giấy dán băng keo */
@@ -2865,7 +2865,7 @@ html.theme-dark #quizSection .answer-btn:not(.bg-blue-100):not(.bg-green-200):no
 }
 
 /* 15.16 Thanh "Bắt đầu" nổi: không bao giờ hiện khi đã rời trang chờ (lưới an toàn cho JS) */
-body:has(#quiz-landing.hidden) #mobile-start-bar { visibility: hidden; transform: translateY(110%) !important; }
+body.qs-landing-off #mobile-start-bar { visibility: hidden; transform: translateY(110%) !important; }
 
 /* 15.17 Viên báo mạng (pwa-install.js) = viên kẹo cùng bộ + tránh thanh đáy / thanh Bắt đầu nổi */
 html body #net-status-banner {
@@ -2884,7 +2884,7 @@ html body #net-status-banner[style*="22, 163, 74"] {
     border-color: var(--ok-line);
 }
 body.has-mobile-nav #net-status-banner { bottom: calc(7.4rem + env(safe-area-inset-bottom, 0px)) !important; }
-body:has(#mobile-start-bar.show) #net-status-banner { bottom: calc(5.4rem + env(safe-area-inset-bottom, 0px)) !important; }
+body.qs-startbar #net-status-banner { bottom: calc(5.4rem + env(safe-area-inset-bottom, 0px)) !important; }
 
 /* 15.18 Màn kết quả trên điện thoại: sóc dán góc nhỏ lại, không chui dưới thanh đầu trang */
 @media (max-width: 639px) {
@@ -3564,7 +3564,7 @@ body.focus-mode-active #qz-brand { display: inline-flex; top: 0.75rem; left: 0.7
 @media (max-width: 767px) {
     #qz-brand { display: none; }
     body.focus-mode-active #qz-brand { display: inline-flex; top: 0.75rem; left: 0.75rem; right: auto; bottom: auto; }
-    body:has(#quiz-landing:not(.hidden)) .qz-foot { margin-bottom: 5rem; }   /* chừa thanh "Bắt đầu ngay!" */
+    body.qs-landing-on .qz-foot { margin-bottom: 5rem; }   /* chừa thanh "Bắt đầu ngay!" */
 }
 
 /* 50:50 loại phương án: KHÔNG làm mờ cả ô nữa (đọc không nổi) — chỉ mờ + gạch phần đáp án,
@@ -7106,9 +7106,9 @@ html.theme-dark #quizSection .essay-mic.is-live { color: #1d1819; }
     transition: bottom .28s cubic-bezier(.16, 1, .3, 1), opacity .2s ease;
 }
 #annot-pen-dock > * { pointer-events: auto; }
-#annot-pen-dock:not(.is-on), body:not(:has(#quiz-container:not(.hidden) #quizSection:not(.hidden))) #annot-pen-dock { display: none; }
+#annot-pen-dock:not(.is-on), body:not(.qs-in-quiz) #annot-pen-dock { display: none; }
 /* Chừa chỗ cho nút "Câu tiếp" nổi ở góc phải (iPad / máy tính): hộp bút dài quá thì cuộn ngang trong hộp */
-body:has(#tablet-next-fab:not([hidden])) #annot-pen-dock { max-width: calc(100vw - var(--apd-left) - 11.5rem); }
+body.qs-tabnext #annot-pen-dock { max-width: calc(100vw - var(--apd-left) - 11.5rem); }
 @media (max-width: 767px) { #annot-pen-dock { --apd-left: calc(1rem + 3.4rem + .55rem); } }
 /* Điện thoại: nút Ngựa thì chỉnh đã lên thanh đáy -> hộp bút sát mép trái, ngay trên thanh đáy */
 body.has-mobile-nav #annot-pen-dock { --apd-left: .5rem; bottom: calc(5.6rem + env(safe-area-inset-bottom, 0px)); }
@@ -7118,7 +7118,7 @@ html.qt-bottom #annot-pen-dock { translate: 0 calc(-1 * var(--qt-h)); }
 body.qz-pen-drawing #annot-pen-dock { opacity: .2; }
 body.qz-pen-drawing #annot-pen-dock > * { pointer-events: none; }
 /* Bảng Ngựa thì chỉnh mở lên từ cùng góc -> nhường chỗ */
-body:has(#quiz-settings-popover:not(.hidden-pop)) #annot-pen-dock { opacity: 0; visibility: hidden; }
+body.qs-popover #annot-pen-dock { opacity: 0; visibility: hidden; }
 /* Đang bật bút: chừa chỗ cuối bài để chữ không nằm kẹt dưới hộp bút */
 body.qz-pen-on #quizSection { padding-bottom: 4.5rem; }
 
@@ -7263,8 +7263,8 @@ body[data-qz-pen="erase"] ::highlight(qz-pen) { background-color: rgba(120, 110,
    Trang chờ trải theo chiều cao; màn làm bài giữ bố cục riêng.
    ============================================================ */
 @media (min-width: 768px) and (orientation: portrait) {
-    body:has(#quiz-landing:not(.hidden)) { align-items: flex-start; }
-    body:has(#quiz-landing:not(.hidden)) .qz-foot { display: none; }
+    body.qs-landing-on { align-items: flex-start; }
+    body.qs-landing-on .qz-foot { display: none; }
     #quiz-landing.nb-landing:has(.bt-grid) {
         min-height: calc(100dvh - 2rem);
         flex-direction: column;

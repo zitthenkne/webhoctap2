@@ -4,7 +4,6 @@
 // hết link thì ẩn luôn nên không bao giờ hiện ảnh vỡ.
 // Tách từ quiz-page.js — logic giữ nguyên.
 
-import { state } from '../quiz-state.js';
 
 let _catMemeTimer = null; // hẹn giờ tự ẩn meme con mèo
 // GIF đã được tải sẵn cho câu đang xem (để khi trả lời hiện tức thì, không trễ)
@@ -12,6 +11,7 @@ let _preloadedMemes = { idx: -1, happy: null, sad: null };
 // Loại meme đã HIỆN ở câu trước ('happy'|'sad'): chỉ cái này cần thay+tải mới,
 // cái còn lại chưa dùng nên giữ nguyên (khỏi tải lại cả 2).
 let _lastConsumed = null;
+let _lastMemeKey;
 
 // Dùng bản 200w.webp (rộng 200px, động) thay giphy.gif gốc: trung bình 175 KB thay vì 1,5 MB (đo 2026-11-11).
 // GIF gốc từng ngốn hết băng thông mạng yếu + giải mã nặng -> giật khi cuộn / chuyển câu / chọn đáp án.
@@ -99,9 +99,8 @@ const MEME_LOAD_MS = 1500;
 
 // Chọn sẵn 1 GIF đúng + 1 GIF sai cho câu hiện tại và tải trước vào cache trình duyệt,
 // để khi người dùng trả lời thì meme hiện ra ngay (đỡ phải chờ tải GIF nặng).
-export function preloadCurrentMemes() {
+export function preloadCurrentMemes(idx) {   // idx = câu đang xem (người gọi truyền vào: module này không phụ thuộc quiz-state -> phòng chung dùng được)
     if (!getCatMemeEnabled() || slowNet()) return;
-    const idx = state.currentIndex;
     if (_preloadedMemes.idx === idx && _preloadedMemes.happy && _preloadedMemes.sad) return;
     // Giữ lại meme CHƯA hiện ở câu trước (vẫn còn tải sẵn), chỉ chọn+tải mới cái đã dùng.
     let happy = _preloadedMemes.happy;
@@ -144,9 +143,15 @@ export function hideCatMeme() {
     }, 240);
 }
 
-export function showCatMeme(isCorrect) {
+export function showCatMeme(isCorrect, idx) {
+    showMemeFor(isCorrect, idx);
+}
+
+export function showMemeFor(correct, key) {
     if (!getCatMemeEnabled() || slowNet()) return; // người dùng đã tắt meme / mạng quá yếu
-    _lastConsumed = isCorrect ? 'happy' : 'sad'; // câu sau chỉ tải lại đúng loại này
+    if (key !== undefined && _lastMemeKey === key) return;
+    _lastMemeKey = key;
+    _lastConsumed = correct ? 'happy' : 'sad'; // câu sau chỉ tải lại đúng loại này
     let el = document.getElementById('cat-meme-pop');
     if (!el) {
         el = document.createElement('div');
@@ -169,9 +174,9 @@ export function showCatMeme(isCorrect) {
     img.removeAttribute('src');
 
     // Ưu tiên GIF đã tải sẵn cho câu này (hiện tức thì); phần còn lại xáo trộn làm dự phòng.
-    const preferred = (_preloadedMemes.idx === state.currentIndex)
-        ? (isCorrect ? _preloadedMemes.happy : _preloadedMemes.sad) : null;
-    let candidates = (isCorrect ? HAPPY_CAT_MEMES : SAD_CAT_MEMES)
+    const preferred = (_preloadedMemes.idx === key)
+        ? (correct ? _preloadedMemes.happy : _preloadedMemes.sad) : null;
+    let candidates = (correct ? HAPPY_CAT_MEMES : SAD_CAT_MEMES)
         .map(u => ({ u, r: Math.random() }))
         .sort((a, b) => a.r - b.r)
         .map(o => o.u);

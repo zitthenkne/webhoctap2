@@ -72,6 +72,7 @@
     <link rel="stylesheet" href="tailwind-phong.css">
     <link rel="stylesheet" href="study-room-layout.css">
     <link rel="stylesheet" href="study-room-min.css">   <!-- chế độ "Giao diện tinh gọn": mọi luật nằm dưới html.ui-min, không bật thì không có tác dụng -->
+    <link rel="stylesheet" href="study-room-flow.css">
     <!-- Nạp song song CẢ cây module, kể cả Firebase SDK (trước đây gstatic chỉ lộ ra sau
          3 tầng import: main -> room-state -> firebase-init -> gstatic). Biên bản, dán đề,
          đọc file Excel, bảng trắng nạp lười — không có ở đây. -->
@@ -89,6 +90,8 @@
     <link rel="modulepreload" href="room-mobile.js">
     <link rel="modulepreload" href="room-editor.js">
     <link rel="modulepreload" href="room-boost.js">
+    <link rel="modulepreload" href="room-personal.js">
+    <link rel="modulepreload" href="room-flow.js">
     <link rel="modulepreload" href="room-scoreboard.js">
     <link rel="modulepreload" href="room-study.js">
     <link rel="modulepreload" href="room-media.js">
@@ -164,6 +167,13 @@
             <button class="rm-menu-item" role="menuitemcheckbox" aria-checked="false" data-tool="notes" data-sw="notes" data-keep title="Hiện nội dung ghi chú cụm từ ngay cạnh chữ"><i class="fas fa-note-sticky"></i><span class="rm-menu-lb"><span id="notes-label">Ghi chú cụm từ</span></span><em class="rm-sw" aria-hidden="true"></em></button>
             <button class="rm-menu-item" role="menuitemcheckbox" aria-checked="false" data-tool="speak" data-sw="speak" data-need="session" data-keep title="Đọc to câu hỏi và phương án"><i class="fas fa-volume-high"></i><span class="rm-menu-lb">Nghe đọc câu hỏi</span><em class="rm-sw" aria-hidden="true"></em></button>
             <button class="rm-menu-item" role="menuitemcheckbox" aria-checked="false" data-tool="sound" data-sw="sound" data-keep title="Tiếng 'tinh' khi chọn / chốt và rung nhẹ trên điện thoại"><i class="fas fa-bell"></i><span class="rm-menu-lb"><span id="sound-label">Âm thanh</span></span><kbd class="rm-kbd">M</kbd><em class="rm-sw" aria-hidden="true"></em></button>
+            <p class="rm-menu-cap">Công cụ cá nhân</p>
+            <button data-tool="p:scratch" class="rm-menu-item" role="menuitem" data-need="session"><i class="fas fa-pen-to-square"></i><span class="rm-menu-lb">Giấy nháp</span></button>
+            <button class="rm-menu-item" role="menuitem" data-tool="p:calc" data-need="session"><i class="fas fa-calculator"></i><span class="rm-menu-lb">Máy tính &amp; công thức</span></button>
+            <button class="rm-menu-item" role="menuitem" data-tool="p:ink" data-need="session"><i class="fas fa-paintbrush"></i><span class="rm-menu-lb">Vẽ lên hình</span></button>
+            <button class="rm-menu-item" role="menuitem" data-tool="p:dictate" data-need="session"><i class="fas fa-microphone"></i><span class="rm-menu-lb">Đọc chính tả</span></button>
+            <button class="rm-menu-item" role="menuitem" data-tool="p:meme"><i class="fas fa-cat"></i><span class="rm-menu-lb">Meme mèo</span></button>
+            <button class="rm-menu-item" role="menuitem" data-tool="p:5050" data-need="session"><i class="fas fa-scissors"></i><span class="rm-menu-lb">Trợ giúp 50:50</span></button>
             <p class="rm-menu-cap">Hiển thị</p>
             <button id="text-size-btn" class="rm-menu-item" role="menuitem" data-keep title="Đổi cỡ chữ (hoặc chụm hai ngón trên màn cảm ứng)"><i class="fas fa-text-height"></i><span class="rm-menu-lb">Cỡ chữ</span><span id="text-size-label" class="rm-kbd">vừa</span></button>
             <button class="rm-menu-item" role="menuitemcheckbox" aria-checked="false" id="theme-btn" data-sw="theme" data-keep><i class="fas fa-moon"></i><span class="rm-menu-lb">Chế độ tối</span><em class="rm-sw" aria-hidden="true"></em></button>
@@ -545,12 +555,14 @@
                         <!-- Bản 28: cột CAO HẾT MÀN (JS đặt --rm-side-h), 2 thẻ: sổ tay câu đang xem · mục lục cả đề -->
                         <div class="rm-side-scroll">
                             <div class="rm-side-tabs" role="tablist" aria-label="Sổ tay">
+                                <button type="button" class="rm-side-tab" data-side-tab="talk" role="tab">💬 Bàn luận</button>
                                 <button type="button" class="rm-side-tab on" data-side-tab="q" role="tab">📒 Câu này</button>
                                 <button type="button" class="rm-side-tab" data-side-tab="all" role="tab">📚 Cả đề<b id="nb-all-count"></b></button>
                                 <span class="flex-1"></span>
                                 <button type="button" class="rm-side-tool" data-nb-wide title="Nới rộng / thu hẹp cột sổ tay">⤢</button>
                                 <button type="button" class="rm-side-tool" data-nb-rail title="Thu gọn sổ tay (phím O)">⇥</button>
                             </div>
+                            <div class="rm-side-pane hidden" data-pane="talk" id="nb-talk"></div>
                             <div class="rm-side-pane" data-pane="q">
                                 <section id="notebook" class="rm-notebook" aria-label="Sổ tay câu này"></section>
                                 <details id="my-notes" class="rm-studytabs rm-notes" open>
@@ -710,6 +722,15 @@
         <button data-more="notes" data-sw="notes" data-keep><i class="fas fa-note-sticky"></i><b>Ghi chú cụm từ</b><small id="notes-sub">hiện cạnh chữ</small><em class="rm-sw" aria-hidden="true"></em></button>
         <button data-more="sound" data-sw="sound" data-keep><i class="fas fa-bell"></i><b>Âm thanh</b><small>tiếng + rung</small><em class="rm-sw" aria-hidden="true"></em></button>
         <button data-more="minutes" data-need="session"><i class="fas fa-file-pdf"></i><b>Biên bản</b><small>PDF / Markdown</small></button>
+    </div>
+    <p class="rm-more-cap">Công cụ cá nhân</p>
+    <div class="rm-more-grid">
+        <button data-more="p:scratch" data-need="session"><i class="fas fa-pen-to-square"></i><b>Giấy nháp</b><small>ghi nháp cá nhân</small></button>
+        <button data-more="p:calc" data-need="session"><i class="fas fa-calculator"></i><b>Máy tính</b><small>tính và công thức</small></button>
+        <button data-more="p:ink" data-need="session"><i class="fas fa-paintbrush"></i><b>Vẽ lên hình</b><small>vẽ cá nhân</small></button>
+        <button data-more="p:dictate" data-need="session"><i class="fas fa-microphone"></i><b>Chính tả</b><small>đọc chính tả</small></button>
+        <button data-more="p:meme"><i class="fas fa-cat"></i><b>Meme mèo</b><small>ảnh mèo vui</small></button>
+        <button data-more="p:5050" data-need="session"><i class="fas fa-scissors"></i><b>50:50</b><small>trợ giúp đáp án</small></button>
     </div>
     <p class="rm-more-cap">Hiển thị</p>
     <div class="rm-more-grid">

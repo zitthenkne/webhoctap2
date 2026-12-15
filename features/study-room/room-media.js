@@ -186,9 +186,10 @@ export function openLightbox(src, caption = '') {
 /** Bấm ảnh trong thảo luận / giải thích đã hiển thị -> phóng to; trong ô ĐANG sửa (bản 56: .is-editing) thì bấm đúp. */
 export function initMedia() {
     document.addEventListener('click', (e) => {
-        const img = e.target.closest?.('#chat-messages img, .rm-mimg img, #quiz-live .rm-md img, #quiz-result img, [data-zoom] img');
+        const img = e.target.closest?.('#chat-messages img, .rm-mimg img, #quiz-live .rm-md img, #quiz-live #question-text img, #quiz-result img, [data-zoom] img');
         if (!img || img.closest('[data-live-edit].is-editing')) return;
         e.preventDefault();
+        if (window.__roomInkOpen?.(img) === true) return;   // đang bật "Vẽ lên hình" (room-ink.js): mở khung có bút vẽ
         openLightbox(img.currentSrc || img.src, img.alt || '');
     });
     document.addEventListener('dblclick', (e) => {

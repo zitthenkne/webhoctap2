@@ -116,6 +116,15 @@ function toggleStrike(k) {
     paintStrike();
     haptic(14);
 }
+// 50:50 (room-extras.js) gạch thêm vào ĐÚNG kho này -> một kiểu gạch, một chỗ lưu
+export const struckNow = () => readStrike()[effectiveIndex()] || [];
+export const strikeStore = () => strikeKey();
+export function strikeAdd(ks) {
+    const i = effectiveIndex(), all = readStrike();
+    all[i] = [...new Set([...(all[i] || []), ...ks])];
+    lsSet(strikeKey(), JSON.stringify(all));
+    paintStrike();
+}
 function initStrike() {
     const area = el('options-area');
     if (!area) return;

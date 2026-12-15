@@ -477,7 +477,7 @@ textarea.rm-input { line-height: 1.6; resize: vertical; }
 .rm-option .rm-fill {
     position: absolute; inset: auto auto 0 0; height: .3rem; width: 0; border-radius: 999px;
     background: var(--rm-fill); opacity: 1;
-    transition: width .6s var(--rm-spring); z-index: 0;
+    transition: transform .6s var(--rm-spring); z-index: 0; transform-origin: left center;
 }
 .rm-option .rm-pct {
     z-index: 1; flex: 0 0 auto;
@@ -3814,7 +3814,8 @@ html.theme-dark .rm-streak { color: #FFC098; }
 
 /* ---- 5. Phiếu sống: thanh % chạy tiếp từ mức cũ, số phiếu nảy khi có người mới chọn ---- */
 .rm-option .rm-fill.is-grow { animation: rm-fillgrow .7s cubic-bezier(.2, .8, .2, 1) both; }
-@keyframes rm-fillgrow { from { width: calc((100% - 1.9rem) * var(--from)); } }
+/* chạy bằng transform (GPU) — trước đây chạy width: mỗi khung hình cả trang phải dàn lại (~10ms/khung trên điện thoại) */
+@keyframes rm-fillgrow { from { transform: scaleX(var(--from)); } }
 .rm-option .rm-pct.is-bump { animation: rm-bump .55s var(--rm-spring); }
 
 /* ---- 6. Chủ trì: nút nên bấm lúc này + bong bóng nhắc ---- */
@@ -4060,7 +4061,7 @@ html.theme-dark .rm-ocard.is-picked::before { color: #d6e9ff; }
 /* ---- 5. Thanh %: viên thuốc mảnh nằm trong lề ô (CSS nhận tỉ lệ --p 0..1 từ JS) ---- */
 .rm-ocard > .rm-option .rm-fill {
     left: .95rem; right: auto; bottom: .42rem; height: 4px; border-radius: 99px;
-    width: calc((100% - 1.9rem) * var(--p, 0)); opacity: .9;
+    width: calc(100% - 1.9rem); transform: scaleX(var(--p, 0)); opacity: .9;
 }
 
 /* ---- 6. Khay dưới ô = mẩu giấy khâu chỉ nhét dưới ô (viền đứt, bo tròn) — hết hộp cạnh thẳng ---- */
@@ -6043,7 +6044,7 @@ html .rm-col-main > .rm-hub::before { content: '♡'; background: var(--rm-butte
     }
     html .rm-col-main::after { right: 1.3rem; width: 4.4rem; height: 1rem; }
     /* hàng "Đợi mình · Cần bàn · Giảng · Đánh dấu": xuống dòng thay vì cuộn ngang (nút cuối bị cắt mép) */
-    html .rm-selfchips { flex-wrap: wrap; overflow: visible; padding-right: 0; }
+    html .rm-selfchips { flex-wrap: wrap; overflow: visible; padding-right: 0; -webkit-mask-image: none; mask-image: none; }
 }
 
 /* ═══════════════ BẢN 52 (2026-10-04): ĐIỆN THOẠI / IPAD — bớt giật, bớt rối ═══════════════
@@ -6510,13 +6511,15 @@ li.rm-cmt.is-armed, .rm-msg.is-armed { box-shadow: inset 4px 0 0 var(--rm-coral)
 
 /* ---- 12. Điện thoại: 4 việc nhỏ dưới phương án luôn MỘT hàng, giãn đều (trước: 3 + 1 xuống dòng) ---- */
 @media (max-width: 640px) {
-    html .rm-selfchips { flex-wrap: nowrap; gap: .3rem; overflow: visible; }
+    html .rm-selfchips { flex-wrap: nowrap; gap: .3rem; overflow: visible; padding-right: 0; -webkit-mask-image: none; mask-image: none; }   /* hết cuộn ngang -> bỏ luôn lớp mờ mép phải (nút cuối trông như bị cắt) */
     html .rm-selfchips > * { flex: 1 1 auto; min-width: 0; }
     html .rm-selfchips .rm-mini {
         display: block; padding: .42rem .12rem; text-align: center; font-size: .6875rem; min-height: 2.4rem;
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     html .rm-selfchips > div > .rm-mini { width: 100%; }
+    /* "Sổ tay câu này · giải thích · mở rộng…": chật thì dòng phụ chỉ còn "g…" -> ẩn chữ, giữ khoảng đẩy chip khoá sang phải */
+    .rm-nb-mini-sub { font-size: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

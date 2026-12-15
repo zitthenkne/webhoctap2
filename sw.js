@@ -4,7 +4,7 @@
 //    có mạng là máy tự lấy bản mới. Chỉ tăng khi thêm / bớt / đổi tên file trong urlsToCache (để nạp sẵn đúng bộ cho offline).
 //  - CDN_CACHE: thư viện + phông từ CDN (URL có phiên bản, gần như bất biến) → GIỮ qua các phiên bản.
 //  - IMG_CACHE: ảnh tải lúc chạy (nền, avatar, ảnh bệnh án) → giữ qua các phiên bản, tối đa IMG_MAX mục.
-const CACHE_NAME = 'zitthenkne-v403';
+const CACHE_NAME = 'zitthenkne-v406';
 const CDN_CACHE = 'zitthenkne-cdn';
 const IMG_CACHE = 'zitthenkne-img';
 const IMG_MAX = 600;
@@ -49,15 +49,19 @@ const urlsToCache = [
   'features/quiz/essay-format-editor.js',
   'features/quiz/page/quiz-group.js',
   'features/quiz/page/quiz-question-view.js',
+  'features/quiz/page/quiz-answer-personal.js',
   'features/quiz/page/quiz-reasoning.js',
   'features/quiz/quiz-reasoning-core.js',
   'features/quiz/page/quiz-settings-nav.js',
   'features/quiz/page/quiz-ink.js',
+  'features/quiz/page/quiz-ink-core.js',
   'features/quiz/page/quiz-dictation.js',
   'features/quiz/page/quiz-session.js',
   'features/quiz/page/quiz-mobile-nav.js',
   'features/quiz/page/quiz-tablet-next.js',
   'features/quiz/page/quiz-center.js',
+  'features/quiz/page/quiz-body-state.js',
+  'features/quiz/page/quiz-viewport.js',
   'features/quiz/page/quiz-boost.js',
   'features/quiz/page/quiz-tools.js',
   'features/quiz/page/quiz-voice.js',
@@ -168,6 +172,8 @@ const urlsToCache = [
   'features/study-room/room-lobby.js',
   'features/study-room/room-mobile.js',
   'features/study-room/room-boost.js',
+  'features/study-room/room-personal.js',
+  'features/study-room/room-flow.js',
   'features/study-room/room-game.js',
   'features/study-room/room-media.js',
   'features/study-room/room-minutes.js',
@@ -184,6 +190,7 @@ const urlsToCache = [
   'features/study-room/rooms-hub.css',
   'features/study-room/tailwind-phong.css',
   'features/study-room/study-room-min.css',
+  'features/study-room/study-room-flow.css',
   'features/study-room/fa-phong/fa-phong.css',
   'features/study-room/fa-phong/solid.woff2',
   'features/study-room/fa-phong/regular.woff2',
