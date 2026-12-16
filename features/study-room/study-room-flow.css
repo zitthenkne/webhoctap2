@@ -294,3 +294,116 @@ html.theme-dark .rm-lt-top {
     .rm-lt-acts { grid-column: 2; align-self: end; }
     .rm-lt-invite { grid-column: 2; align-self: start; }
 }
+
+/* ===== Bản 77: nút Câu tiếp của chủ trì + chip "Nhóm ở câu N" ===== */
+#host-next { position: relative; }
+#host-next .rm-next-wait {
+    position: absolute; top: -.4rem; right: -.3rem; min-width: 1.2rem; height: 1.2rem; padding: 0 .32rem; border-radius: 999px;
+    display: grid; place-items: center; font-size: .68rem; font-weight: 700; line-height: 1; pointer-events: none;
+    color: var(--rm-accent-deep); background: var(--rm-paper);
+    box-shadow: 0 0 0 1.5px var(--rm-accent), 0 3px 6px -3px rgba(200, 80, 120, .45);
+}
+#focus-chip.is-ping { animation: rm-chip-ping .9s var(--rm-spring, ease-out) 2; }
+@keyframes rm-chip-ping {
+    0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 143, 177, 0); }
+    40% { transform: scale(1.08); box-shadow: 0 0 0 6px rgba(255, 143, 177, .28); }
+}
+@media (prefers-reduced-motion: reduce) { #focus-chip.is-ping { animation: none; } }
+/* Chip "🔖 Đánh dấu": icon Font Awesome dính sát chữ (các chip kia là emoji + dấu cách) */
+.rm-selfchips .rm-mini > i { margin-inline-end: .2rem; }
+
+/* ===== Bản 77: chat trên máy cảm ứng gọn lại ===== */
+/* Hàng 👍 ↩ 💡 🔖 📌 chỉ hiện ở tin vừa chạm (hoặc tin đã có lượt thích) — trước là tin nào cũng kèm, rối và dài gấp đôi */
+@media (hover: none) {
+    .rm-msg-acts { opacity: 1; display: none; }
+    .rm-msg.is-acts .rm-msg-acts, .rm-msg-acts.has-likes { display: flex; }
+}
+/* Khay đang mở trên điện thoại: thông báo lên đầu màn, không che ô gõ ở đáy khay */
+@media (max-width: 767px) {
+    #m-scrim:not(.hidden) ~ #toast-container { top: calc(3.6rem + env(safe-area-inset-top, 0px)); bottom: auto; }      /* màn che hiện = có khay mở (mọi đường mở khay) */
+}
+
+/* Giấy nháp / máy tính chỉ hiện khi đang làm bài — rời sang sảnh, tổng kết thì ẩn (mở lại vẫn còn chữ) */
+body:not(.has-quiz) :is(#qt-scratch, #qt-calc) { display: none !important; }
+
+/* Bản 78-79: chữ đậm/nghiêng, bảng, sơ đồ = ../quiz/md-chung.css (DÙNG CHUNG với trang làm bài riêng). Chỉ giữ phần riêng của phòng: */
+/* thân giải thích trong sổ tay: 1rem · giãn dòng 1.8 (như .kb-body) */
+html .rm-notebook :is(.rm-md, .rm-xedit) { font-size: calc(1rem * var(--rm-scale)); line-height: 1.8; }
+/* bảng HTML dán từ Excel / chèn tay (renderRich gắn .cute-table, không có khung .table-responsive) -> chính <table> làm khung */
+html .rm-page .cute-table:not(.table-responsive > .cute-table) {
+    display: block; width: max-content; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain;
+    margin: .9rem 0 !important; border-radius: 1.1rem !important; background: var(--surface-card) !important;
+    border: 2px solid color-mix(in srgb, var(--hue-peach) 38%, transparent) !important;
+    box-shadow: 0 3px 0 color-mix(in srgb, var(--hue-peach) 26%, transparent) !important;
+}
+html .rm-page .cute-table :is(td, th) p { margin: 0; }
+/* sơ đồ của phòng đã có nút ⤢ / Sửa góc phải -> bỏ nhãn "Phóng to" của trang riêng cho khỏi chồng */
+html .rm-page .mermaid-container.rm-mm:has(> .rm-mm-tools)::after { display: none !important; }
+/* hàng trên của khung chừa đủ cho nút ⤢ / Sửa (nút cao 1.9rem, máy cảm ứng 2.3rem) -> nút không đè lên ô sơ đồ */
+html .rm-page .mermaid-container.rm-mm:has(> .rm-mm-tools):not(#_) { padding-top: 2.75rem !important; }
+@media (pointer: coarse) { html .rm-page .mermaid-container.rm-mm:has(> .rm-mm-tools):not(#_) { padding-top: 3.15rem !important; } }
+
+/* ═══ Bản 80: điện thoại — dock đã có "Câu N/M" + ‹ › + bản đồ câu -> bỏ vạch kéo câu trùng việc trên HUD;
+       hàng HUD chỉ còn chip trạng thái (nhóm ở câu nào · đã chốt/hiện đáp án · còn N câu), dàn đủ bề ngang ═══ */
+@media (max-width: 640px) {
+    html .rm-qrail { display: none; }
+    html .rm-hudchips { flex: 1 1 auto; min-width: 0; }
+    /* chip + lời ghim đã vào bong bóng -> hàng HUD chỉ còn hiện khi có A B C D mini (ô đáp án cuộn khuất) */
+    body.hud-bub:not(.opts-away) #quiz-live .rm-topbar { display: none; }
+}
+/* Bong bóng tròn 48px: viền = giai đoạn (đồng hồ chạy thì viền là vòng thời gian), giữa = còn N câu */
+.rm-hudbub {
+    --c: var(--hue-butter); --p: 100;
+    position: fixed; left: calc(100vw - 56px); top: 60vh; z-index: 57;
+    width: 48px; height: 48px; padding: 0; border-radius: 50%; border: 0;
+    display: grid; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none;
+    background:
+        radial-gradient(circle closest-side, var(--rm-surface) calc(100% - 5px), transparent calc(100% - 4.5px)),
+        conic-gradient(var(--c) calc(var(--p) * 1%), color-mix(in srgb, var(--c) 22%, var(--rm-surface)) 0);
+    box-shadow: 0 8px 18px -8px rgba(200, 72, 122, .65), 0 0 0 2px color-mix(in srgb, var(--rm-surface) 80%, transparent);
+    transition: left .22s cubic-bezier(.3, 1.4, .5, 1), top .22s ease, scale .15s ease;
+}
+.rm-hudbub[hidden], .rm-hudpop[hidden] { display: none; }
+.rm-hudbub.is-drag { transition: none; scale: 1.08; }
+.rm-hudbub:active { scale: .94; }
+body[data-phase="talk"] .rm-hudbub { --c: var(--hue-sky); }
+body[data-phase="done"] .rm-hudbub { --c: var(--hue-mint); }
+.rm-hudbub.has-timer { --c: var(--hue-peach); }
+.rm-hudbub.is-urgent { --c: #F0616D; animation: rm-bub-tick .5s ease-in-out infinite alternate; }
+@keyframes rm-bub-tick { to { scale: 1.07; } }
+.rm-hudbub-n { position: relative; font-size: 1rem; font-weight: 800; line-height: 1; color: var(--rm-ink); font-variant-numeric: tabular-nums; }
+.rm-hudbub.is-open { box-shadow: 0 0 0 3px color-mix(in srgb, var(--hue-blossom) 45%, transparent), 0 8px 18px -8px rgba(200, 72, 122, .65); }
+/* huy hiệu góc: 📌 lời ghim (trên phải) · chấm hồng nhóm ở câu khác (trên trái) · 💬 đang giờ bàn (dưới phải) */
+.rm-hudbub.has-pin::before { content: "📌"; position: absolute; top: -6px; right: -6px; font-size: 13px; line-height: 1; }
+.rm-hudbub.has-focus::after {
+    content: ""; position: absolute; top: -1px; left: -1px; width: 13px; height: 13px; border-radius: 50%;
+    background: var(--hue-blossom); border: 2px solid var(--rm-surface);
+}
+.rm-hudbub.has-talk .rm-hudbub-n::after { content: "💬"; position: absolute; right: -5px; bottom: -4px; font-size: 12px; }
+/* Khay bung cạnh bong bóng (JS đặt left/top theo chỗ bong bóng đang đậu) */
+.rm-hudpop {
+    position: fixed; left: 8px; top: 8px; z-index: 57;
+    width: min(17rem, calc(100vw - 16px)); padding: .6rem; border-radius: 1.2rem;
+    display: flex; flex-direction: column; gap: .45rem;
+    background: var(--rm-surface);
+    border: 2px solid color-mix(in srgb, var(--hue-blossom) 30%, transparent);
+    box-shadow: 0 16px 36px -16px rgba(150, 80, 105, .6);
+    animation: rm-hudpop-in .18s ease-out;
+}
+@keyframes rm-hudpop-in { from { opacity: 0; scale: .9; } }
+.rm-hudpop .rm-hudchips { display: flex; flex-direction: column; align-items: stretch; gap: .4rem; margin: 0; }
+.rm-hudpop .rm-hudchips > :not(.hidden):not(.rm-ring) {
+    display: flex; align-items: center; justify-content: flex-start; gap: .45rem; width: 100%;
+    min-height: 2.5rem; padding: .45rem .8rem !important; border-radius: .85rem; font-size: .8125rem !important;
+    max-width: none; white-space: normal; text-align: left;
+}
+.rm-hudpop .rm-hudchips .rm-hide-sm { display: inline !important; }   /* khay rộng -> hiện đủ chữ ("Còn 2 câu", tên người dẫn đầu) */
+.rm-hudpop .rm-ring { align-self: flex-start; }
+/* điện thoại hẹp vốn giấu chip đường đua / trạng thái cho vừa một hàng; trong khay đủ chỗ -> hiện lại */
+html .rm-hudpop .rm-hudchips > :is(#race-chip, #phase-chip):not(.hidden) { display: flex !important; }
+.rm-hudpop #pinned-note { margin: 0; border-radius: .85rem; }
+@media (prefers-reduced-motion: reduce) { .rm-hudpop, .rm-hudbub.is-urgent { animation: none; } .rm-hudbub { transition: none; } }
+/* lời ghim trong khay: đủ chỗ -> hiện trọn câu, không cắt "…" */
+html .rm-hudpop #pinned-note-text { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; -webkit-line-clamp: unset !important; max-width: none !important; }
+/* điện thoại 360px: 6 món trên thanh đầu trang dư 7px -> cả trang bị thu nhỏ; khít khe lại cho vừa */
+@media (max-width: 380px) { html header.rm-bar { gap: .25rem; } }

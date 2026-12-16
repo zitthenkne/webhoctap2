@@ -43,8 +43,8 @@ document.addEventListener('click', (e) => {
     const b = e.target.closest?.('[data-qtool]');
     if (!b) return;
     const id = b.dataset.qtool;
-    const panel = document.getElementById(id === 'calc' ? 'qt-calc' : 'qt-scratch');
-    if (id !== '5050' && panel && !panel.hidden && panel.getBoundingClientRect().width) return void panel.querySelector('.qt-x')?.click();
+    const panel = id === 'calc' || id === 'scratch' ? document.getElementById(id === 'calc' ? 'qt-calc' : 'qt-scratch') : null;
+    if (panel && !panel.hidden && panel.getBoundingClientRect().width) return void panel.querySelector('.qt-x')?.click();
     runPersonalTool(id);
 });
 

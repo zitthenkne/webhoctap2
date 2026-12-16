@@ -284,12 +284,14 @@ export function renderLobby() {
     const np = el('next-preview');
     if (np) {
         np.classList.toggle('hidden', !next);
-        np.innerHTML = next ? nextHtml(next, false) : '';
+        const h = next ? nextHtml(next, false) : '';
+        if (np.__h !== h) { np.__h = h; np.innerHTML = h; }     // đổi thật mới vẽ lại — giữ focus/cuộn
     }
     const dp = el('draft-preview');
     if (dp) {
         dp.classList.toggle('hidden', !next || !canControl());
-        dp.innerHTML = next && canControl() ? nextHtml(next, true) : '';
+        const h = next && canControl() ? nextHtml(next, true) : '';
+        if (dp.__h !== h) { dp.__h = h; dp.innerHTML = h; }
     }
     const wt = el('wait-title');
     if (wt) wt.innerHTML = next
@@ -320,7 +322,9 @@ export function renderLobby() {
     if (recap) {
         const show = !!(live?.ended && live.title);
         recap.classList.toggle('hidden', !show);
-        document.querySelector('[data-ltab="recap"]')?.toggleAttribute('hidden', !show);
+        const rt = document.querySelector('[data-ltab="recap"]');
+        rt?.toggleAttribute('hidden', !show);
+        if (!show && rt?.classList.contains('on')) setLTab('de');       // tab đang mở vừa mất -> về Đề
         if (show && changed('recap', [live, canControl()])) {
             const when = live.endedAt ? new Date(live.endedAt) : null;
             recap.innerHTML = `<span class="rm-recap-ic">🗂️</span>
@@ -411,7 +415,7 @@ export function initLobby() {
         const t = input.value.trim();
         if (!t) return;
         input.value = '';
-        sendChat(t, { withQuestion: false });
+        sendChat(t, { withQuestion: false }).then(ok => { if (!ok && !input.value) input.value = t; });
     });
     window.addEventListener('room:chat', renderFeed);
 
@@ -475,7 +479,7 @@ export function initLobby() {
         if (isNaN(h) || isNaN(m)) return;
         const d = new Date();
         d.setHours(h, m, 0, 0);
-        if (d.getTime() < Date.now() - 60000) d.setDate(d.getDate() + 1);   // giờ đã qua -> ngày mai
+        if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);   // giờ đã qua (kể cả phút đang chạy) -> ngày mai
         setSchedule(d.getTime());
     });
 
@@ -487,11 +491,15 @@ export function initLobby() {
                 showToast('Đã điểm danh — ai chưa sẵn sàng sẽ thấy hộp "Có mặt!".', 'success', 2600);
             }).catch(() => {});
     });
-    el('rollcall-yes')?.addEventListener('click', () => {
-        rollAck = room.roomDoc?.rollCall?.at || Date.now();
-        el('rollcall')?.classList.add('hidden');
-        updateDoc(refs.member(), { lobbyReady: true }).catch(() => {});
-        sendReaction('🙋');
+    el('rollcall-yes')?.addEventListener('click', (e) => {
+        const b = e.currentTarget;
+        if (b.disabled) return;
+        b.disabled = true;
+        updateDoc(refs.member(), { lobbyReady: true }).then(() => {
+            rollAck = room.roomDoc?.rollCall?.at || Date.now();
+            el('rollcall')?.classList.add('hidden');
+            sendReaction('🙋');
+        }, () => showToast('Chưa gửi được — bấm lại nhé.', 'error', 2400)).finally(() => { b.disabled = false; });
     });
     el('rollcall-x')?.addEventListener('click', () => {
         rollAck = room.roomDoc?.rollCall?.at || Date.now();
@@ -513,7 +521,7 @@ export function initLobby() {
         const k = e.key.toLowerCase();
         if (k === 'r') toggleReady();
         else if (k === 'i') el('share-room-btn')?.click();
-        else if (e.key === 'Enter' && canControl()) {
+        else if (e.key === 'Enter' && canControl() && !t?.closest?.('button,a,summary,[role="button"],[tabindex]')) {
             const start = el('start-quiz-collaboration-btn');
             if (start && !start.disabled) { e.preventDefault(); start.click(); }
         }

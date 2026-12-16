@@ -17,7 +17,8 @@ function windowMs() {
 
 function startOf(i) {
     const qs = room.session?.qStarts || {};
-    return qs['q' + i] || room.session?.startedAtMs || 0;
+    // Thiếu mốc mở câu (làm tự do) -> không có thưởng tốc độ; chỉ câu 1 lấy mốc bắt đầu phiên
+    return qs['q' + i] || (i === 0 ? room.session?.startedAtMs : 0) || 0;
 }
 
 /** Điểm + thống kê của từng thành viên, đã sắp xếp giảm dần. */
@@ -60,7 +61,10 @@ export function computeScores() {
         };
     });
     rows.sort((a, b) => b.points - a.points || b.correct - a.correct || (a.avgMs ?? 9e9) - (b.avgMs ?? 9e9));
-    rows.forEach((r, i) => { r.rank = i + 1; });
+    rows.forEach((r, i) => {
+        const p = rows[i - 1];
+        r.rank = p && p.points === r.points && p.correct === r.correct && p.avgMs === r.avgMs ? p.rank : i + 1;
+    });
     return rows;
 }
 
@@ -81,6 +85,9 @@ export function questionStats(i) {
 let showAllStats = false;
 export const toggleAllStats = () => { showAllStats = !showAllStats; };
 const MEDAL = ['🥇', '🥈', '🥉'];
+
+/** Số câu trắc nghiệm đã chốt — mẫu số của "x/n đúng". */
+const gradedCount = () => (room.session?.questions || []).filter((q, i) => isAnnounced(i) && !isEssay(q)).length;
 
 /** Bảng xếp hạng ở panel bên phải. */
 /** Bảng so kè 2 đội — chỉ hiện khi chủ trì bật chia đội. */
@@ -107,7 +114,8 @@ export function renderRankPanel() {
     // Đóng thì thôi — computeScores() quét cả phòng × cả đề, không nên chạy nền.
     if (el.classList.contains('hidden')) return;
     if (!changed('rank', [room.session?.chosen, room.session?.alsoOk, room.session?.questions?.length,
-        room.members.map(m => [m.uid, m.displayName, m.emoji, m.answers])])) return;
+        room.session?.timerSec, room.session?.qStarts, teamOn(),
+        room.members.map(m => [m.uid, m.displayName, m.emoji, m.answers, teamOf(m)])])) return;
     if (!room.session?.questions?.length) {
         el.innerHTML = `<div class="text-center text-muted py-10">
             <i class="fas fa-trophy text-3xl mb-2 opacity-30"></i>
@@ -116,7 +124,7 @@ export function renderRankPanel() {
         return;
     }
     const rows = computeScores();
-    const total = room.session.questions.length;
+    const total = gradedCount();
     el.innerHTML = `
         ${teamStripHtml(rows)}
         <p class="rm-label mb-2">Xếp hạng · chỉ tính câu đã chốt</p>
@@ -226,11 +234,12 @@ export function renderResults() {
     const rows = computeScores().filter(r => r.answered > 0);
     const podium = rows.slice(0, 3);
     const stats = questions.map((q, i) => ({ i, q, ...questionStats(i) }));
-    const graded = stats.filter(s => s.total > 0 && s.correctIdx !== null && s.correctIdx !== undefined);
+    const graded = stats.filter(s => s.total > 0 && s.accepted.length);
+    const gradedN = gradedCount();
     // Câu nên bàn lại: có người bấm "cần bàn", có người đánh dấu, cả phòng đúng dưới 50%, hoặc chưa thống nhất
     const flagsOf = (i) => room.members.filter(m => m.flags?.['q' + i]).length;
     const needOf = (st) => flagsOf(st.i) || room.members.some(m => m.marks?.['q' + st.i])
-        || (st.total > 0 && st.correctIdx !== null && (st.correctCount / st.total) < 0.5) || isSplit(st.i);
+        || (st.total > 0 && st.accepted.length && (st.correctCount / st.total) < 0.5) || isSplit(st.i);
     const rest = rows.slice(podium.length);          // bục đã có top 3 -> bảng chỉ còn người ngoài bục
     const roomAcc = graded.length
         ? Math.round(100 * graded.reduce((s, x) => s + x.correctCount / x.total, 0) / graded.length) : 0;
@@ -274,7 +283,7 @@ export function renderResults() {
                     <div><b>${me.correct}/${me.answered}</b><span>câu trúng</span></div>
                     <div><b>${acc}%</b><span>độ chính xác</span></div>
                     <div><b>${me.best}</b><span>chuỗi dài nhất</span></div>
-                    <div><b>${questions.length - me.answered}</b><span>câu bỏ trống</span></div>
+                    <div><b>${questions.filter((q, i) => !isEssay(q) && !answerOf(me.member, i)).length}</b><span>câu bỏ trống</span></div>
                 </div>
                 ${trailHtml(me.member)}
             </div>`;
@@ -289,7 +298,7 @@ export function renderResults() {
                     <tr>
                         <td class="font-bold text-muted">${r.rank}</td>
                         <td class="font-bold truncate">${escapeHtml(shortName(r.name, 22))}</td>
-                        <td class="text-center tabular-nums">${r.correct}/${questions.length}</td>
+                        <td class="text-center tabular-nums">${r.correct}/${gradedN}</td>
                         <td class="text-center tabular-nums">${r.best}</td>
                         <td class="text-right font-black tabular-nums" style="color:var(--rm-accent-deep)">${r.points}</td>
                     </tr>`).join('')}
@@ -308,15 +317,16 @@ export function renderResults() {
             return `<p class="rm-label mb-2">Từng câu · tỉ lệ chọn trúng${needN ? ` <span class="rm-chip warn">${needN} câu nên bàn lại</span>` : ''}${
                 brief ? ' <span class="text-muted font-normal">· câu sai nhiều nhất + câu cần bàn</span>' : ''}</p>
             <div class="rm-qstats mb-2">${list.map(st => {
-                const pct = st.total ? Math.round(100 * st.correctCount / st.total) : 0;
-                const tone = !st.total ? 'bg-gray-200' : pct >= 70 ? 'bg-green-400' : pct >= 40 ? 'bg-amber-400' : 'bg-red-400';
+                const ok = st.total && st.accepted.length;      // chưa chốt -> chưa có "đúng"
+                const pct = ok ? Math.round(100 * st.correctCount / st.total) : 0;
+                const tone = !ok ? 'bg-gray-200' : pct >= 70 ? 'bg-green-400' : pct >= 40 ? 'bg-amber-400' : 'bg-red-400';
                 const need = needOf(st);
                 const flags = flagsOf(st.i);
                 return `<div class="rm-qstat ${need ? 'is-need' : ''}">
                     <div class="rm-qstat-row">
                         <span class="rm-qstat-no">C${st.i + 1}</span>
                         <div class="rm-qstat-bar"><div class="${tone}" style="width:${pct}%"></div></div>
-                        <span class="rm-qstat-pct">${st.total ? pct + '%' : '—'} · ${st.total}</span>
+                        <span class="rm-qstat-pct">${ok ? pct + '%' : '—'} · ${st.total}</span>
                     </div>
                     ${need ? `<div class="rm-qstat-why">
                         <span class="min-w-0 flex-1 line-clamp-2">${escapeHtml(String(st.q.question || '').replace(/<[^>]*>/g, ' ').slice(0, 120))}</span>

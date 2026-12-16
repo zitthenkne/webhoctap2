@@ -20,6 +20,7 @@ const ss = { get: (k) => { try { return sessionStorage.getItem(k); } catch (e) {
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 let toolsAdapter = null;
 let navHeight = () => 0;
+const SIDE_MIN = 380;   // ngăn bên hẹp hơn thì hàng nút đầu giấy nháp (339px) đẩy nút ✕ ra ngoài màn
 let syncLaunchers = () => {};
 let canUseShortcuts = () => true;
 let queueTools = () => {};
@@ -185,7 +186,7 @@ function layout() {
     root.classList.toggle('qt-max', on && maxed);
     if (!on) return;
     if (side) {
-        const base = clamp(+ls.get('quiz_tools_w') || Math.min(440, Math.max(300, W * 0.36)), 260, W * 0.6);
+        const base = clamp(+ls.get('quiz_tools_w') || Math.min(440, Math.max(SIDE_MIN, W * 0.36)), Math.min(SIDE_MIN, W * 0.6), W * 0.6);
         const w = maxed ? Math.max(base, Math.min(W * 0.66, W - 420)) : base;   // phóng to: vẫn chừa ≥ 420px cho bài
         root.style.setProperty('--qt-w', Math.round(w) + 'px');
         root.classList.toggle('qt-tight', W >= 1024 && W - w < 1180);   // không đủ chỗ cho 3 cột: ghi chú xuống dưới bài làm
@@ -222,7 +223,7 @@ function setupGrip() {
     });
     grip.addEventListener('pointermove', (e) => {
         if (!drag) return;
-        if (drag.side) ls.set('quiz_tools_w', String(Math.round(clamp(innerWidth - e.clientX, 260, innerWidth * 0.6))));
+        if (drag.side) ls.set('quiz_tools_w', String(Math.round(clamp(innerWidth - e.clientX, Math.min(SIDE_MIN, innerWidth * 0.6), innerWidth * 0.6))));
         else {
             const bot = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--qt-bot')) || 0;
             ls.set('quiz_tools_h', String(Math.round(clamp(innerHeight - bot - e.clientY, 190, innerHeight * 0.75))));
@@ -257,7 +258,7 @@ function readSafe() {
 function placeCalc(x, y) {
     const v = window.visualViewport, w = calcEl.offsetWidth, h = calcEl.offsetHeight;
     const L = (v ? v.offsetLeft : 0) + safe.l + 4, T = (v ? v.offsetTop : 0) + safe.t + 4;
-    const R = (v ? v.offsetLeft + v.width : innerWidth) - safe.r - 4, B = (v ? v.offsetTop + v.height : innerHeight) - safe.b - 4;
+    const R = (v ? v.offsetLeft + v.width : innerWidth) - safe.r - 4, B = (v ? v.offsetTop + v.height : innerHeight) - safe.b - 4 - navHeight();   // né thanh điều hướng đáy
     calcEl.style.left = Math.round(clamp(x, L, Math.max(L, R - w))) + 'px';
     calcEl.style.top = Math.round(clamp(y, T, Math.max(T, B - h))) + 'px';
 }

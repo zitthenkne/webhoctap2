@@ -18,21 +18,6 @@ body { overscroll-behavior-y: contain; }
 }
 #toast-container { position: fixed; top: 20px; right: 20px; z-index: 1000; display: flex; flex-direction: column; align-items: flex-end; }
 .toast-notification { min-width: 250px; max-width: 350px; box-sizing: border-box; }
-.obsidian-bold { font-weight: 600 !important; color: #D81B60 !important; -webkit-text-stroke: 0.3px currentColor !important; }
-.obsidian-italic { font-style: italic !important; font-weight: 500 !important; color: #0b5ed7 !important; }
-.table-responsive { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 1rem 0; }
-.cute-table { background-color: #fff; border-radius: 0.75rem; border-collapse: separate; border-spacing: 0; width: 100%; border: 1px solid rgba(255, 182, 193, 0.2); }
-.cute-table th { background-color: rgba(255, 182, 193, 0.35) !important; color: #b0124c; font-weight: 600; padding: 0.75rem 1rem; border-bottom: 2px solid rgba(255, 182, 193, 0.5) !important; }
-.cute-table td { padding: 0.75rem 1rem; border-bottom: 1px solid rgba(255, 182, 193, 0.15) !important; color: #495057; }
-.cute-table tr:last-child td { border-bottom: none; }
-.cute-table tr:hover td { background-color: rgba(255, 182, 193, 0.22) !important; }
-.cute-table tbody tr:nth-child(even) td { background-color: rgba(255, 182, 193, 0.12) !important; }
-.mermaid-container { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; display: flex; justify-content: flex-start; padding: 1rem; background-color: rgba(255, 255, 255, 0.4); border-radius: 12px; }
-@media (min-width: 768px) { .mermaid-container { justify-content: center; } }
-/* Sơ đồ (2026-09-25): bỏ min-width 700px của trang chủ — ép mọi sơ đồ rộng ≥700px trong cột sổ tay ~380px (cuộn ngang)
-   và phóng bè sơ đồ nhỏ. Nay: vừa cột, không vượt cỡ gốc (--mm-w do room-editor đặt), không co dưới 60% cỡ gốc (chật thì cuộn, cần thì ⤢). */
-.mermaid { display: block; width: 100%; min-width: 0; }
-.mermaid svg { display: block; margin: 0 auto; width: 100% !important; height: auto !important; max-width: var(--mm-w, 100%) !important; min-width: calc(var(--mm-w, 0px) * .6); }
 /* KaTeX: công thức inline KHÔNG làm khung cuộn (từng hiện thanh cuộn hồng ◂ ▸ dưới $HbA_2$) — chỉ khối $$…$$ cuộn ngang. Cùng luật style.css. */
 html .katex { font-size: 1.08em; line-height: 1.2; text-indent: 0; max-width: 100%; }
 html .katex-display { display: block; max-width: 100%; margin: .6rem 0; padding: .35rem .1rem; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: rgba(255, 105, 180, .35) transparent; box-sizing: border-box; }
@@ -2333,7 +2318,6 @@ mark.quiz-hl:hover                   { background: linear-gradient(180deg, trans
    6) ZOOM ẢNH (#13 bổ sung)
    ============================================================ */
 .quiz-image { cursor: zoom-in; }
-html.theme-dark .cute-table { background-color: #1e1730 !important; }
 /* Dark mode: bút dạ quang chỉ tô 55% dưới -> ở nền tối phần thân chữ chìm.
    Đổi sang NỀN PHẲNG bán trong suốt phủ cả chữ + giữ chữ SÁNG (kế thừa) -> đọc rõ,
    vẫn thấy rõ "đã bôi". Đè mọi biến thể màu-theo-vùng lẫn xanh lá / xanh dương. */
@@ -2361,8 +2345,6 @@ html.theme-dark mark.quiz-hl:hover {
 }
 /* In đậm/nghiêng do người dùng tạo: sáng lên trên nền tối cho dễ đọc.
    Trong ô đáp án xanh/đỏ, rule ".answer-btn.bg-..* " (đặc hiệu hơn) vẫn thắng nên giữ đúng tông. */
-html.theme-dark .obsidian-bold   { color: #f9a8d4 !important; }
-html.theme-dark .obsidian-italic { color: #93c5fd !important; }
 /* ============================================================
    9) DANH SÁCH MARKDOWN (gạch đầu dòng phân cấp) — trình bày rõ nét
    - Thụt lề sâu & đều theo từng cấp
@@ -2428,26 +2410,7 @@ html.theme-dark .quiz-li-num { color: #f9a8d4; }
 /* CHỈ nhắm vào class bọc chữ in đậm/nghiêng (.obsidian-* do markdown sinh ra,
    .quiz-annot do người dùng tự bôi). TUYỆT ĐỐI không dùng selector theo thẻ
    <i>/<em>/<strong>/<b> vì icon Font Awesome dùng thẻ <i> -> sẽ mất hết ký hiệu. */
-.obsidian-bold,
-strong.quiz-annot {
-    font-family: 'Quicksand', system-ui, sans-serif !important;   /* bản 26: font tròn gốc của web, đậm 700 */
-    font-weight: 600 !important;
-    letter-spacing: -0.005em;
-    -webkit-text-stroke: 0 !important;   /* font đã đủ nét -> bỏ stroke giả cho sạch nét */
-}
-.obsidian-italic,
-em.quiz-annot {
-    font-family: 'Cormorant Upright', Georgia, serif !important;
-    font-weight: 600 !important;          /* dày nét hơn (mặc định serif này khá mảnh) */
-    font-style: oblique 11deg !important; /* Cormorant Upright vốn đứng thẳng -> ép nghiêng */
-    font-size: 1.14em;                    /* serif này nhỏ thị giác -> phóng nhẹ cho cân với chữ nền */
-    letter-spacing: 0.006em;
-}
-.obsidian-italic .obsidian-bold,
-.obsidian-bold .obsidian-italic {
-    font-family: 'Cormorant Upright', Georgia, serif !important;
-    font-style: oblique 11deg !important;
-}
+/* đậm / nghiêng: dùng chung ../quiz/md-chung.css */
 
 
 /* ============================================================
@@ -3670,7 +3633,6 @@ html.theme-dark {
 .rm-conf-b.on { background: var(--rm-pick); }
 .rm-conf-b.is-guess.on { background: var(--rm-warn); }
 .rm-mini.is-flag, .rm-selfchips .rm-mini.is-flag { color: var(--rm-warn); border-color: color-mix(in srgb, var(--rm-warn) 45%, transparent); background: var(--rm-warn-bg); box-shadow: 0 3px 0 color-mix(in srgb, var(--rm-warn) 25%, transparent); }
-.obsidian-bold { color: var(--rm-accent-deep) !important; }
 /* câu đang xem trên dải câu vẫn nổi hơn "đã chọn" (xanh dương) */
 .rm-pip.now { color: #fff; background: var(--rm-accent); border-color: transparent; }
 
@@ -4565,23 +4527,22 @@ html.theme-dark .rm-case { box-shadow: 0 1px 0 rgba(255, 255, 255, .04), 0 14px 
       chữ nhóm tự gõ qua sửa tại chỗ bị sanitizeHtml gỡ class -> đậm đen, nghiêng đen. Nay MỘT luật cho mọi
       vùng nội dung: đậm = hồng đậm, nghiêng = xanh dương, dù chữ đến từ file hay do nhóm gõ.
    3) Chữ nội dung ở 500: vừa mảnh, vừa hết lỗi execCommand (vùng sửa ≥600 thì Chrome tưởng đang đậm sẵn). */
-:root { --rm-bold: #C2185B; --rm-ital: #1E6FD9; }
-html.theme-dark { --rm-bold: #FF93BD; --rm-ital: #8EC5FF; }
-
 /* Chữ nội dung: 500 (câu hỏi dựa vào CỠ chữ để nổi, không dựa vào độ đậm) */
 #question-text, .rm-option .rm-otext, .rm-md, .rm-case-body, .rm-cmt-t, .rm-fd-text { font-weight: 500; }
 
-/* Đậm / nghiêng trong MỌI vùng nội dung (<i> có class là icon Font Awesome -> bỏ qua) */
-:is(#question-text, .rm-otext, .rm-md, .rm-case-body, [data-live-edit], .rm-qpeek-q, .rm-nb-qtext, .rm-cmt-t, .rm-fd-text, .rm-peek-t) :is(b, strong),
-.obsidian-bold {
-    font-weight: 700 !important; color: var(--rm-bold) !important; -webkit-text-stroke: 0 !important;
+/* .obsidian-* (đọc từ file) lấy y đúng ../quiz/md-chung.css. Chữ nhóm tự gõ bị sanitize gỡ class -> cùng vẻ:
+   đậm = --em-b, nghiêng = --em-i (biến của md-chung.css §16.1; <i> có class là icon -> bỏ qua) */
+:is(#question-text, .rm-otext, .rm-md, .rm-case-body, [data-live-edit], .rm-qpeek-q, .rm-nb-qtext, .rm-cmt-t, .rm-fd-text, .rm-peek-t) :is(b, strong) {
+    font-weight: 700 !important; color: var(--em-b, var(--ink-blossom)) !important; -webkit-text-stroke: 0 !important;
 }
-:is(#question-text, .rm-otext, .rm-md, .rm-case-body, [data-live-edit], .rm-qpeek-q, .rm-nb-qtext, .rm-cmt-t, .rm-fd-text, .rm-peek-t) :is(em, i:not([class])),
-.obsidian-italic {
-    font-style: italic; font-weight: inherit !important; color: var(--rm-ital) !important;
+:is(#question-text, .rm-otext, .rm-md, .rm-case-body, [data-live-edit], .rm-qpeek-q, .rm-nb-qtext, .rm-cmt-t, .rm-fd-text, .rm-peek-t) :is(em, i:not([class])) {
+    font-style: italic !important; font-weight: 600; color: var(--em-i, var(--ink-sky)) !important;
 }
 /* Đậm + nghiêng cùng lúc: giữ nghiêng, màu theo đậm */
-:is(b, strong) :is(em, i:not([class])), :is(em, i:not([class])) :is(b, strong) { color: var(--rm-bold) !important; }
+:is(b, strong) :is(em, i:not([class])), :is(em, i:not([class])) :is(b, strong) { color: var(--em-b, var(--ink-blossom)) !important; }
+/* giấy note vàng (Ghi nhớ) + phiếu ca: đậm nâu cam — như .kb-memo trang riêng */
+:is(.rm-xbox.is-note, .rm-case) { --em-b: #9A4A12; }
+html.theme-dark :is(.rm-xbox.is-note, .rm-case) { --em-b: #FFD08A; }
 /* Bong bóng chat của chính mình nền hồng chữ trắng -> đậm/nghiêng giữ màu trắng kẻo chìm */
 .rm-fd-msg.me .rm-fd-text :is(b, strong, em, i) { color: inherit !important; }
 
@@ -4610,7 +4571,6 @@ html .font-semibold { font-weight: 500; }
 .rm-mm svg { cursor: zoom-in; }
 [data-live-edit] .rm-mm svg { cursor: default; }
 /* Chế độ tối: sơ đồ vẫn nằm trên nền giấy sáng (màu nút / chữ trong sơ đồ là tông sáng) */
-html.theme-dark .mermaid-container { background: #FFFDF8 !important; border-color: rgba(255, 143, 184, .25) !important; }
 html.theme-dark .mm-err { color: #7A4B12; }
 /* Công thức: khối $$…$$ dài thì cuộn ngang trong khung, không đẩy vỡ cột */
 .rm-md .katex-display, #question-text .katex-display, .rm-otext .katex-display { overflow-x: auto; overflow-y: hidden; padding: .25rem 0; }
@@ -5713,110 +5673,6 @@ html.theme-dark {
     --tb-1i: #FFC6DA; --tb-2i: #FFD2B0; --tb-3i: #F0D08A; --tb-4i: #9FE3C9; --tb-5i: #B9DBF7; --tb-6i: #D7C9FA;
 }
 
-/* ---- Bảng ---- */
-/* Khung: bảng Markdown có sẵn .table-responsive bọc ngoài; bảng HTML nhóm tự chèn thì chính <table> làm khung */
-html :is(.rm-md, [data-live-edit], .rm-case-body) .table-responsive,
-html :is(.rm-md, [data-live-edit], .rm-case-body) table:not(.table-responsive table):not(.rm-slot-table) {
-    margin: .85rem 0 1rem; border-radius: 1.15rem; overflow-x: auto; overscroll-behavior-x: contain;
-    background: var(--rm-surface);
-    border: 2px solid color-mix(in srgb, var(--tb-2) 45%, transparent);
-    box-shadow: 0 3px 0 color-mix(in srgb, var(--tb-2) 28%, transparent), 0 10px 22px -18px rgba(150, 80, 105, .55);
-    scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--tb-2) 60%, transparent) transparent;
-}
-html :is(.rm-md, [data-live-edit], .rm-case-body) table:not(.table-responsive table):not(.rm-slot-table) { display: block; width: max-content; max-width: 100%; min-width: 60%; }
-/* Khung ôm vừa bảng (bảng 2 cột không bị kéo giãn trống trải), bảng rộng thì chạm mép cột rồi vuốt ngang */
-html :is(.rm-md, [data-live-edit], .rm-case-body) .table-responsive { width: fit-content; max-width: 100%; min-width: min(100%, 22rem); }
-html :is(.rm-md, [data-live-edit], .rm-case-body) .table-responsive > table {
-    display: table; width: 100%; margin: 0 !important; border: 0 !important; border-radius: 0 !important;
-    box-shadow: none !important; background: transparent !important; overflow: visible !important;
-}
-html :is(.rm-md, [data-live-edit], .rm-case-body) table:not(.rm-slot-table) { border-collapse: separate; border-spacing: 0; font-size: .95em; }
-html :is(.rm-md, [data-live-edit], .rm-case-body) table:not(.rm-slot-table) :is(th, td) {
-    min-width: 6.5rem; padding: .65rem .95rem !important; text-align: left; vertical-align: top;
-    line-height: 1.6; text-wrap: pretty; border: 0 !important;
-}
-/* Đầu cột: mỗi cột một màu kẹo, gạch chân đậm hơn một bậc */
-html :is(.rm-md, [data-live-edit], .rm-case-body) table:not(.rm-slot-table) th { --th: var(--tb-1); --thi: var(--tb-1i); }
-html :is(.rm-md, [data-live-edit], .rm-case-body) table:not(.rm-slot-table) th:nth-child(6n+2) { --th: var(--tb-2); --thi: var(--tb-2i); }
-html :is(.rm-md, [data-live-edit], .rm-case-body) table:not(.rm-slot-table) th:nth-child(6n+3) { --th: var(--tb-3); --thi: var(--tb-3i); }
-html :is(.rm-md, [data-live-edit], .rm-case-body) table:not(.rm-slot-table) th:nth-child(6n+4) { --th: var(--tb-4); --thi: var(--tb-4i); }
-html :is(.rm-md, [data-live-edit], .rm-case-body) table:not(.rm-slot-table) th:nth-child(6n+5) { --th: var(--tb-5); --thi: var(--tb-5i); }
-html :is(.rm-md, [data-live-edit], .rm-case-body) table:not(.rm-slot-table) th:nth-child(6n+6) { --th: var(--tb-6); --thi: var(--tb-6i); }
-html :is(.rm-md, [data-live-edit], .rm-case-body) table:not(.rm-slot-table) th {
-    --rm-bold: var(--thi);
-    background: color-mix(in srgb, var(--th) 32%, var(--rm-surface)) !important;
-    color: var(--thi) !important; font-weight: 700; letter-spacing: .01em; text-wrap: balance;
-    border-bottom: 3px solid color-mix(in srgb, var(--th) 70%, var(--rm-surface)) !important;
-}
-html :is(.rm-md, [data-live-edit], .rm-case-body) table:not(.rm-slot-table) thead tr { background: none !important; }
-html :is(.rm-md, [data-live-edit], .rm-case-body) table:not(.rm-slot-table) td {
-    background: var(--rm-surface) !important; color: var(--rm-ink) !important;
-    border-bottom: 1.5px dashed color-mix(in srgb, var(--tb-2) 32%, transparent) !important;
-}
-html :is(.rm-md, [data-live-edit], .rm-case-body) table:not(.rm-slot-table) tbody tr:nth-child(even) > td { background: color-mix(in srgb, var(--tb-2) 9%, var(--rm-surface)) !important; }
-html :is(.rm-md, [data-live-edit], .rm-case-body) table:not(.rm-slot-table) tbody tr:last-child > td { border-bottom: 0 !important; }
-@media (hover: hover) {
-    html :is(.rm-md, [data-live-edit], .rm-case-body) table:not(.rm-slot-table) tbody tr:hover > td { background: color-mix(in srgb, var(--tb-3) 24%, var(--rm-surface)) !important; }
-}
-/* Cột đầu = nhãn hàng: đậm, dính mép trái khi vuốt ngang (nền đặc che chữ trượt dưới) */
-html :is(.rm-md, [data-live-edit], .rm-case-body) table:not(.rm-slot-table) :is(th, td):first-child {
-    position: sticky; left: 0; z-index: 1; min-width: 5.5rem;
-    box-shadow: 2px 0 0 color-mix(in srgb, var(--tb-2) 30%, transparent);
-}
-html :is(.rm-md, [data-live-edit], .rm-case-body) table:not(.rm-slot-table) td:first-child { font-weight: 600; color: var(--tb-1i) !important; }
-html :is(.rm-md, [data-live-edit], .rm-case-body) table:not(.rm-slot-table) :is(td, th) p { margin: 0; }
-/* Bảng trong phiếu ca: chữ vừa phiếu, khung bớt một bậc */
-html .rm-case-body :is(.table-responsive, table:not(.table-responsive table)) { margin: .6rem 0 .3rem; }
-/* Cột sổ tay hẹp: ô gọn hơn chút, vẫn không vỡ từng chữ */
-html .rm-notebook table:not(.rm-slot-table) :is(th, td) { min-width: 6rem; padding: .55rem .8rem !important; }
-@media (max-width: 640px) {
-    html :is(.rm-md, [data-live-edit], .rm-case-body) table:not(.rm-slot-table) :is(th, td) { min-width: 6.2rem; padding: .5rem .7rem !important; font-size: .9em; }
-    html :is(.rm-md, [data-live-edit], .rm-case-body) table:not(.rm-slot-table) :is(th, td):first-child { min-width: 4.8rem; max-width: 8.5rem; }
-}
-
-/* ---- Sơ đồ Mermaid ---- */
-html .mermaid-container {
-    position: relative; margin: 1.15rem 0 1rem !important;
-    padding: 2rem 1.1rem 1.1rem !important;             /* hàng trên chừa cho băng keo + nút ⤢ / Sửa */
-    border-radius: 1.25rem !important;
-    background: radial-gradient(circle, color-mix(in srgb, var(--tb-5) 35%, transparent) 1px, transparent 1.4px) 0 0 / 16px 16px, #FFFDF8 !important;
-    border: 2px dashed color-mix(in srgb, var(--tb-5) 70%, transparent) !important;
-    box-shadow: 0 3px 0 color-mix(in srgb, var(--tb-5) 30%, transparent) !important;
-    scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--tb-5) 70%, transparent) transparent;
-}
-html .mermaid-container::before {                    /* băng keo xanh trời dán mép trên (nằm TRONG khung: khung cuộn ngang cắt mọi thứ thò ra) */
-    content: ""; position: absolute; top: .45rem; left: 1.2rem; width: 70px; height: 17px; rotate: -4deg;
-    background: radial-gradient(circle, rgba(255, 255, 255, .7) 1.1px, transparent 1.5px) 0 0 / 7px 7px, color-mix(in srgb, var(--tb-5) 75%, #fff);
-    clip-path: polygon(3% 0%, 97% 0%, 100% 50%, 97% 100%, 3% 100%, 0% 50%);
-    pointer-events: none;
-}
-/* Sơ đồ không bị ép bé tí trong cột hẹp: tối thiểu 80% cỡ gốc (tối đa 34rem), hẹp hơn thì vuốt ngang */
-html .mermaid { min-width: min(calc(var(--mm-w, 0px) * .8), 34rem); }
-html .mermaid svg { min-width: 0; }
-html .mermaid-container foreignObject { overflow: visible; }
-/* ĐỪNG đặt font-weight / line-height cho .nodeLabel ở đây: Mermaid đo chữ TRƯỚC khi CSS trang có hiệu lực -> chữ chạm viền ô.
-   Độ đậm + giãn dòng nằm trong themeCSS (quiz-helpers.js ensureMermaidInit); trang chỉ đổi MÀU. */
-/* Ô sơ đồ luồng: mỗi ô một màu kẹo xoay vòng (ô tác giả tự tô bằng style / classDef thì giữ nguyên) */
-html svg[id^="mm"] g.nodes > g.node { --n: var(--tb-1); --nt: #8E2F57; }
-html svg[id^="mm"] g.nodes > g.node:nth-child(6n+2) { --n: var(--tb-2); --nt: #9A4A12; }
-html svg[id^="mm"] g.nodes > g.node:nth-child(6n+3) { --n: var(--tb-5); --nt: #2A5E8C; }
-html svg[id^="mm"] g.nodes > g.node:nth-child(6n+4) { --n: var(--tb-4); --nt: #1F6B4C; }
-html svg[id^="mm"] g.nodes > g.node:nth-child(6n+5) { --n: var(--tb-6); --nt: #5B45A8; }
-html svg[id^="mm"] g.nodes > g.node:nth-child(6n+6) { --n: var(--tb-3); --nt: #7A5E1E; }
-html svg[id^="mm"] g.node > :is(rect, polygon, circle, ellipse, path):not([style*="fill"]) {
-    fill: color-mix(in srgb, var(--n) 30%, #fff) !important;
-    stroke: color-mix(in srgb, var(--n) 80%, #fff) !important;
-    stroke-width: 2px !important;
-}
-html svg[id^="mm"] g.node > rect:not([style*="fill"]) { rx: 12px; ry: 12px; }
-html svg[id^="mm"] g.node .nodeLabel:not([style*="color"]) { color: var(--nt) !important; }
-html svg[id^="mm"] .flowchart-link { stroke-width: 2px !important; stroke-linecap: round; }
-/* nhãn trên mũi tên: bản 53 (cuối file) — chữ viết thẳng lên đường, không đóng viên */
-html svg[id^="mm"] g.cluster > rect:not([style*="fill"]) {
-    fill: #F7F2FF !important; stroke: #C9B8F5 !important; stroke-width: 2px !important; stroke-dasharray: 6 5; rx: 14px; ry: 14px;
-}
-html svg[id^="mm"] g.cluster .nodeLabel, html svg[id^="mm"] g.cluster-label span { color: #5B45A8 !important; }
-
 /* Hình SVG vẽ bằng mã (quiz-helpers svgFigureHtml -> <img data:image/svg+xml>): thẻ giấy như sơ đồ, bấm để phóng to */
 html .svg-fig {
     margin: 1rem 0; padding: .9rem; border-radius: 1.15rem; text-align: center; overflow-x: auto;
@@ -6291,18 +6147,6 @@ html #room-note-pop .rnp-input:focus { box-shadow: inset 0 0 0 1.5px var(--rm-la
     html body.rm-notes-off :is(.rm-md, [data-live-edit], .rm-case-body) span[data-note]:hover::before { animation: none; }
 }
 
-/* ---- 4. Sơ đồ Mermaid (đồng bộ quiz-stationery.css §16): ý nghĩa bằng màu + nổi như nhãn dán + rê chuột để lần theo logic ----
-   (nhãn trên mũi tên: bản 49 từng vẽ viên kẹo bơ — đã gỡ; nay là chữ viết thẳng lên đường, themeCSS trong quiz-helpers.js) */
-html svg[id^="mm"] g.nodes > g.node.node:has(> polygon) { --n: var(--tb-3); --nt: #7A5E1E; }     /* hình thoi = chỗ rẽ nhánh: vàng bơ */
-html svg[id^="mm"] g.nodes > g.node.node:has(> circle) { --n: var(--tb-4); --nt: #1F6B4C; }      /* mốc đầu / cuối tròn: bạc hà */
-@media (pointer: fine) {
-    html svg[id^="mm"] g.node > :is(rect, polygon, circle, ellipse, path):not([style*="fill"]) { filter: drop-shadow(0 2px 0 color-mix(in srgb, var(--n, #F5A3BF) 55%, transparent)); }
-    html svg[id^="mm"] :is(g.node, g.edgePaths, g.edgeLabels) { transition: opacity .18s ease; }
-    html svg[id^="mm"]:has(g.node:hover) g.node:not(:hover) { opacity: .4; }
-    html svg[id^="mm"]:has(g.node:hover) :is(g.edgePaths, g.edgeLabels) { opacity: .55; }
-    html svg[id^="mm"] g.node:hover > :is(rect, polygon, circle, ellipse, path):not([style*="fill"]) { stroke-width: 3.2px !important; filter: drop-shadow(0 3px 0 color-mix(in srgb, var(--n, #F5A3BF) 75%, transparent)); }
-}
-@media (prefers-reduced-motion: reduce) { html svg[id^="mm"] :is(g.node, g.edgePaths, g.edgeLabels) { transition: none; } }
 
 /* ═══════════════ BẢN 54 (2026-10-06): ĐIỆN THOẠI / IPAD — DẢI SỐ CÂU MẢNH, ÍT CHIẾM CHỖ · BẢN ĐỒ CÂU GỌN ═══════════════
    Người dùng: "thanh hiện ô số các câu hỏi thô, chiếm diện tích không cần thiết · giao diện mượt, ấn tượng, dễ thương hơn".
@@ -6892,11 +6736,6 @@ html .rm-notebook .rm-toc { padding: .2rem .5rem .2rem .38rem; }
    Giữ hàng ở khay ô (việc chính); ô sổ tay chỉ hiện khi đang gõ trong ô, hoặc đang mở một khối (chip .on). */
 html .rm-hub-exp.is-empty:not(:has(> .rm-md:focus)):not(:has(.rm-why-tpl.on)) .rm-why-tools { display: none; }
 
-/* Gạch đầu dòng trong ô bảng markdown ("- ý<br>- ý" -> quiz-helpers.js tableCellHtml): chấm hồng nhỏ, mỗi mục một dòng */
-.cute-table td .cell-ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.22rem; }
-.cute-table td .cell-ul li { position: relative; padding-left: 0.95rem; line-height: 1.45; }
-.cute-table td .cell-ul li::before { content: ""; position: absolute; left: 0.1rem; top: 0.52em; width: 0.4rem; height: 0.4rem; border-radius: 50%; background: #FF8FB8; }
-.cute-table td .cell-p { margin-bottom: 0.2rem; font-weight: 600; }
 
 /* Ảnh riêng một dòng + dòng ghi nguồn (quiz-helpers parseMarkdown → .quiz-fig): chú thích nhỏ, mờ, sát dưới ảnh */
 .quiz-fig { margin: 1rem 0; text-align: center; }

@@ -1,4 +1,3 @@
-import { pick5050 } from '../quiz/page/quiz-answer-personal.js';
 import { struckNow, strikeStore, strikeAdd } from './room-polish.js';
 import { toggleDictation } from '../quiz/page/quiz-dictation.js';
 import { showMemeFor, getCatMemeEnabled, setMemeEnabled } from '../quiz/page/quiz-cat-meme.js';
@@ -8,6 +7,7 @@ import { canAnswer, effectiveIndex } from './room-quiz-stage.js';
 import { loadPersonalCss } from './room-personal.js';
 
 let current = null;
+let listening = false;
 let editTarget = null;
 let savedRange = null;
 const seenUnrevealed = new Set();
@@ -31,7 +31,7 @@ const used5050 = () => { try { return JSON.parse(localStorage.getItem(usedKey())
 
 export function onRender(ctx) {
     current = ctx;
-    const key = `${ctx.quizId}:${ctx.index}`;
+    const key = `${strikeStore()}:${ctx.index}`;       // theo phiên: làm lại đề thì meme hiện lại
     if (!isAnnounced(ctx.index)) seenUnrevealed.add(key);
     else if (getCatMemeEnabled() && seenUnrevealed.has(key) && !memeShown.has(key)) {
         const mine = ctx.optionsEl?.querySelector('.rm-ocard.is-mine[data-card]');
@@ -54,12 +54,17 @@ export function run(id) {
         const used = used5050();
         if (used.includes(current.index)) { showToast('Đã dùng 50:50 ở câu này'); return; }
         const already = struckNow().filter(i => i >= 0 && i < count && i !== correct);
-        strikeAdd(pick5050(count, correct, already).slice(0, Math.max(0, count - 2 - already.length)));
+        const need = count - 2 - already.length;            // gạch tới khi còn đúng 2 phương án (câu 5 ý phải gạch 3)
+        if (need <= 0) { showToast('Chỉ còn 2 phương án rồi'); return; }
+        const pool = [...Array(count).keys()].filter(i => i !== correct && !already.includes(i)).sort(() => Math.random() - 0.5);
+        strikeAdd(pool.slice(0, need));
         try { localStorage.setItem(usedKey(), JSON.stringify([...used, current.index])); } catch (e) {}
     } else if (id === 'dictate') {
         if (!window.SpeechRecognition && !window.webkitSpeechRecognition) { showToast('Trình duyệt này chưa hỗ trợ đọc chính tả', 'info'); return; }
-        if (!editTarget?.isConnected) { showToast('Chạm đúp vào ô ghi chú trước', 'info'); return; }
-        toggleDictation(() => editTarget, { on() { showToast('Đang nghe — bấm lại để dừng', 'info'); }, off() {}, interim() {} }, { insert: text => {
+        const live = () => editTarget?.isConnected && editTarget.classList.contains('is-editing');
+        if (!listening && !live()) { showToast('Chạm đúp vào ô ghi chú trước', 'info'); return; }   // đang nghe thì vẫn cho bấm dừng
+        toggleDictation(() => editTarget, { on() { listening = true; showToast('Đang nghe — bấm lại để dừng', 'info'); }, off() { listening = false; }, interim() {} }, { insert: text => {
+            if (!live()) return;                            // ô đã thôi sửa — đừng chèn vào chữ đã lưu
             const target = editTarget;
             const range = savedRange;
             target.focus();

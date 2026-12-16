@@ -137,12 +137,17 @@ function initStrike() {
         if (!c || e.target.closest('[contenteditable], input, textarea, .rm-odisc')) return;
         sx = e.clientX; sy = e.clientY;
         clear();
-        timer = setTimeout(() => { timer = 0; fired = true; toggleStrike(Number(c.dataset.card)); setTimeout(() => { fired = false; }, 700); }, 520);
+        timer = setTimeout(() => { timer = 0; fired = true; toggleStrike(Number(c.dataset.card)); }, 520);
     });
     area.addEventListener('pointermove', (e) => { if (timer && Math.hypot(e.clientX - sx, e.clientY - sy) > 9) clear(); });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => area.addEventListener(t, clear));
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => area.addEventListener(t, () => { clear(); if (fired) setTimeout(() => { fired = false; }, 450); }));      // click sau khi nhấc tay vẫn bị chặn, dù giữ bao lâu
     // Cú click ngay sau khi giữ là của việc giữ, không phải chọn đáp án
-    area.addEventListener('click', (e) => { if (fired) { fired = false; e.stopPropagation(); e.preventDefault(); } }, true);
+    area.addEventListener('click', (e) => {
+        if (fired) { fired = false; e.stopPropagation(); e.preventDefault(); return; }
+        const b = e.target.closest('[data-opt]');
+        const c = b && !b.disabled && b.closest('.rm-ocard.is-struck');
+        if (c && !e.target.closest('[contenteditable], [data-edit-opt-text]')) toggleStrike(Number(c.dataset.card));     // chọn ô đã gạch = đổi ý: bỏ gạch
+    }, true);
     // Menu giữ-lâu của Android + chuột phải trên máy tính: chặn, chuột phải thì gạch luôn
     area.addEventListener('contextmenu', (e) => {
         const c = e.target.closest('.rm-ocard');

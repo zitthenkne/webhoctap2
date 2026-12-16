@@ -62,15 +62,13 @@
         @font-face { font-family: 'Quicksand'; font-style: normal; font-weight: 500 700; font-display: swap; src: url(fonts/quicksand-latin.woff2) format('woff2');
             unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
     </style>
-    <!-- Cormorant (chỉ chữ nghiêng đọc từ file) vẫn qua Google Fonts, không chặn vẽ: chưa gặp chữ nghiêng thì chưa tải file chữ -->
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cormorant+Upright:wght@700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
-    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Upright:wght@700&display=swap"></noscript>
     <!-- Font Awesome tự host, chỉ còn icon phòng dùng (sinh bởi fa-dong-bang.mjs): 249KB -> ~21KB -->
     <link rel="preload" as="font" type="font/woff2" href="fa-phong/solid.woff2" crossorigin>
     <link rel="stylesheet" href="study-room.css">
     <link rel="stylesheet" href="fa-phong/fa-phong.css">
     <link rel="stylesheet" href="tailwind-phong.css">
     <link rel="stylesheet" href="study-room-layout.css">
+    <link rel="stylesheet" href="../quiz/md-chung.css">   <!-- chữ đậm/nghiêng, bảng, sơ đồ: DÙNG CHUNG với trang làm bài riêng -->
     <link rel="stylesheet" href="study-room-min.css">   <!-- chế độ "Giao diện tinh gọn": mọi luật nằm dưới html.ui-min, không bật thì không có tác dụng -->
     <link rel="stylesheet" href="study-room-flow.css">
     <link rel="stylesheet" href="study-room-lobby.css">
@@ -116,7 +114,7 @@
     <link rel="modulepreload" href="../../core/offline-write.js">
     <link rel="modulepreload" href="../../core/utils.js">
 </head>
-<body class="h-[100dvh] flex flex-col text-sm overflow-hidden">
+<body class="rm-page h-[100dvh] flex flex-col text-sm overflow-hidden">
 
 <!-- ================= HEADER: MỘT HÀNG DUY NHẤT =================
      Công tắc Đề / Bảng trắng nằm luôn trên đầu (trước đây chiếm nguyên một hàng riêng);

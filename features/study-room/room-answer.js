@@ -461,7 +461,7 @@ function toMd(html) {
     box.querySelectorAll('b, strong').forEach(b => b.replaceWith(`**${b.textContent.trim()}**`));
     box.querySelectorAll('mark').forEach(m => m.replaceWith(`==${m.textContent}==`));
     box.querySelectorAll('br').forEach(b => b.replaceWith('\n'));
-    box.querySelectorAll('li').forEach(li => { li.prepend('- '); li.append('\n'); });
+    box.querySelectorAll('li').forEach(li => { const ol = li.parentElement?.tagName === 'OL'; li.prepend(ol ? `${[...li.parentElement.children].indexOf(li) + 1}. ` : '- '); li.append('\n'); });     // danh sách đánh số giữ 1. 2. 3.
     box.querySelectorAll('p, div').forEach(p => p.append('\n'));
     return box.textContent.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
@@ -480,7 +480,7 @@ async function copyNotebook(i) {
     const q = questionAt(i);
     const secs = nbSections(i);
     if (!secs.length) return void showToast('Sổ tay câu này đang trống.', 'info', 1600);
-    const md = `### Câu ${i + 1}. ${plain(q.question)}\n\n${secs.map(([lb, h]) => `**${lb}:**\n${toMd(h)}`).join('\n\n')}\n`;
+    const md = `### Câu ${i + 1}. ${plain(q.question).replace(/^\s*câu\s*\d+\s*[.:)\-–]\s*/i, '')}\n\n${secs.map(([lb, h]) => `**${lb}:**\n${toMd(h)}`).join('\n\n')}\n`;
     try { await navigator.clipboard.writeText(md); }
     catch (e) {
         const ta = Object.assign(document.createElement('textarea'), { value: md });
@@ -636,7 +636,7 @@ function allRows() {
     return (room.session?.questions || []).map((_, k) => {
         const st = nbState(k);
         const mine = getNote(st.q.question);
-        const expHtml = st.essay ? noteOf(k) : st.exp.html;
+        const expHtml = st.essay ? (hasRich(noteOf(k)) ? noteOf(k) : st.model) : st.exp.html;      // tự luận đã hiện đáp án mẫu cũng là có ghi chép
         const has = {
             exp: hasRich(expHtml),
             expanded: st.x.expanded.shown && hasRich(st.x.expanded.html),
@@ -664,7 +664,7 @@ function filledCount() {
     const total = room.session?.questions?.length || 0;
     for (let k = 0; k < total; k++) {
         const st = nbState(k);
-        if (hasRich(st.essay ? noteOf(k) : st.exp.html) || (st.x.expanded.shown && hasRich(st.x.expanded.html))
+        if ((st.essay ? hasRich(noteOf(k)) || hasRich(st.model) : hasRich(st.exp.html)) || (st.x.expanded.shown && hasRich(st.x.expanded.html))
             || (st.x.note.shown && hasRich(st.x.note.html)) || hasRich(getNote(st.q.question))) n++;
     }
     return n;

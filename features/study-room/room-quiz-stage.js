@@ -105,6 +105,14 @@ export const setViewIndex = (i) => {
     renderQuiz();
 };
 export const followHost = () => { viewIndex = null; movedSelf = true; renderQuiz(); };
+// Chip "Nhóm ở câu N" nhún một nhịp khi nhóm sang câu mà mình đang ở câu khác (chip được renderLive hiện ngay sau đó)
+let pingT = 0;
+function pingFocusChip() {
+    const fc = el('focus-chip');
+    if (!fc) return;
+    fc.classList.remove('is-ping'); void fc.offsetWidth; fc.classList.add('is-ping');
+    clearTimeout(pingT); pingT = setTimeout(() => fc.classList.remove('is-ping'), 1800);
+}
 // Lúc câu CẢ PHÒNG đang bàn đổi lần gần nhất (bất kể ai đổi) — nút "Câu tiếp" của chủ trì dựa vào đây để KHÔNG nhảy đôi
 let focusAt = 0;
 export const focusChangedAt = () => focusAt;
@@ -126,28 +134,42 @@ const startOf = (i) => room.session?.qStarts?.['q' + i] || 0;
 const myAnswer = (i) => {
     const server = answerOf(myMember(), i);
     const local = optimistic['q' + i];
-    if (!local) return server;
+    if (!local || local.sid !== sidOf(room.curRaw)) return server;      // phiếu chờ của phiên trước không được lọt sang phiên mới
     if (server && server.i === local.i) { delete optimistic['q' + i]; return server; }
     return { ...server, ...local };
 };
-export const canAnswer = (i) => hasSession() && !room.session.ended && !isAnnounced(i) && (isCoop() || !room.session.locked);
+// Bản 77: hết giờ câu nhóm đang bàn là khoá luôn ở MỌI máy (giờ đã đồng bộ theo máy chủ) — trước đây chỉ khoá khi máy chủ trì
+// kịp ghi locked, chủ trì rớt mạng / để tab chạy nền là cả phòng vẫn nộp sau giờ.
+export const timeUp = (i = currentIndex()) => !isCoop() && i === currentIndex() && !!room.session?.deadline && Date.now() > room.session.deadline + 800;
+export const canAnswer = (i) => hasSession() && !room.session.ended && !isAnnounced(i) && (isCoop() || (!room.session.locked && !timeUp(i)));
 
 async function submitAnswer(i, idx, extra = {}) {
-    if (!canAnswer(i) || isEssay(questionAt(i))) return;
+    if (isEssay(questionAt(i))) return;
+    if (!canAnswer(i)) {                    // trước đây chạm vào là im re -> tưởng máy đơ
+        if (hasSession() && !room.session.ended && !isAnnounced(i)) showToast(timeUp(i) ? '⏰ Hết giờ câu này rồi.' : '🔒 Chủ trì đang khoá nộp.', 'info', 1600);
+        return;
+    }
     const cur = myAnswer(i);
     if (cur?.i === idx) return;
     // Đổi ý: giữ dấu vết "từ ý nào sang" (bàn tròn hiện "đổi từ B") — ai thuyết phục được ai.
     // Lý do cũ viết cho ý cũ nên không mang sang.
     const moved = typeof cur?.i === 'number' ? { from: cur.i, n: (cur.n || 0) + 1 } : {};
     // Sơn ngay tại máy mình rồi mới gửi Firestore — không đợi mạng quay về nữa.
-    optimistic['q' + i] = { i: idx, at: Date.now(), guess: !!cur?.guess, why: '', ...moved, ...extra };
+    optimistic['q' + i] = { i: idx, at: Date.now(), guess: !!cur?.guess, why: '', ...moved, ...extra, sid: sidOf(room.curRaw) };
     haptic(8);
     beep('tap');
     renderQuiz();
     writeCursor(i);                                     // câu đang ở: doc hiện diện nhỏ (bản 70c), không kèm vào doc đáp án
-    await memberWrite({
+    const sent = await memberWrite({
         [`answers.q${i}`]: { i: idx, at: Date.now(), guess: !!cur?.guess, ...moved, ...extra },
-    }).catch(err => console.error('Lỗi gửi đáp án:', err));
+    }).then(() => true, (err) => {
+        console.error('Lỗi gửi đáp án:', err);
+        // Ghi hỏng: thu hồi phiếu đang sơn (nếu chưa bị lượt chọn sau thay) để chạm lại là gửi lại
+        if (optimistic['q' + i]?.i === idx) { delete optimistic['q' + i]; renderQuiz(); }
+        showToast('Chưa gửi được đáp án — chạm lại nhé.', 'error', 2600);
+        return false;
+    });
+    if (!sent) return;
 
     // Tự nhảy tới câu chưa chọn (chỉ khi bạn được tự đi câu và câu này chưa chốt).
     // Đổi phiếu từ khay bàn luận (🔄 Theo) thì đứng yên — đang đọc dở luồng.
@@ -262,11 +284,22 @@ export function renderQuiz() {
         // chế độ cầm trịch: bám theo chủ trì · chế độ cùng làm: ai bật "Bám câu nhóm đang bàn" cũng tới theo
         // Bản 66: "Bám câu nhóm" không giật màn hình khỏi tay người đang gõ ghi chú / lý do / sửa chữ (mất chỗ đang viết) —
         // lúc đó để nguyên, chip "Nhóm ở câu N" vẫn báo; còn bám thật thì có một dòng nói rõ vừa sang câu mấy.
+        // Bản 77: chỉ đưa theo người đang Ở CÂU NHÓM. Ai đã tự đi câu khác thì để yên (trước đây cầm trịch kéo cả phòng về,
+        // người đã lỡ sang câu sau bị giật ngược) — chip "Nhóm ở câu N" nhún báo. Ai tự tới trước câu mới thì nối lại nhóm, không giật.
         const editing = !!currentEditKey();
-        const follow = lastFocus !== null && followOn() && !canControl() && !editing;
-        if ((!isCoop() && !canRoam()) || follow) viewIndex = null;
-        else if (editing && viewIndex === null && lastFocus !== null) viewIndex = lastFocus;     // đang gõ dở: ghim lại câu đang xem (viewIndex null = tự theo nhóm)
-        if (follow && lastFocus !== null) showToast(`Nhóm vừa sang câu ${s.currentQuestionIndex + 1}`, 'info', 1500);
+        const cur = s.currentQuestionIndex;
+        if (lastFocus !== null && !canControl()) {
+            const away = viewIndex !== null && viewIndex !== cur && (isCoop() || viewIndex !== lastFocus);
+            if (viewIndex === cur) viewIndex = null;
+            else if (editing) { if (viewIndex === null) viewIndex = lastFocus; }      // đang gõ dở: ghim lại câu đang xem
+            else if (!away || followOn()) {
+                if (away) showToast(`Nhóm vừa sang câu ${cur + 1}`, 'info', 1500);
+                viewIndex = null;
+            } else {
+                pingFocusChip();
+                if (!isCoop()) showToast(`Nhóm sang câu ${cur + 1} · bạn vẫn ở câu ${viewIndex + 1}`, 'info', 2200);
+            }
+        }
         if (lastFocus !== null) focusAt = Date.now();
         lastFocus = s.currentQuestionIndex;
     }
@@ -315,7 +348,8 @@ function renderLive() {
         s.caseEdits, s.caseBy,                                        // ca lâm sàng nhóm sửa (chung cả chùm)
         allOpen ? [s.notes, s.notesBy, s.optNotes, s.issues, s.extra, s.extraBy, s.grades, s.parts]
             : [at(s.notes), at(s.notesBy), at(s.optNotes), at(s.issues), at(s.extra), at(s.extraBy), at(s.grades), at(s.parts)],
-        s.quizTitle, s.hostId, s.hostName, s.cohosts, s.questions.length, s.ended,
+        s.quizTitle, s.hostId, s.hostName, s.cohosts, s.questions.length, s.ended, timeUp(),
+        s.questions.map((q, k) => (isEssay(q) && doneOf(null, k) ? 1 : 0)).join(''),     // tự luận câu KHÁC vừa có bài chung -> dải câu / bản đồ / đường đua đổi màu
         editorOf(i) ? Math.floor(Date.now() / 2000) : 0,
         Object.entries(optimistic).map(([k, v]) => k + ':' + v.i),
         room.members.map(m => m.uid === meId
@@ -411,7 +445,14 @@ function renderLive() {
     renderExplainer(i);
 
     const map = el('question-map');
-    if (map && !map.classList.contains('hidden')) map.innerHTML = questionMapHtml(i);
+    if (map && !map.classList.contains('hidden')) {
+        const html = questionMapHtml(i);
+        if (map.__h !== html) {                                // giữ chỗ đang cuộn trong lưới bản đồ đề dài
+            const st = map.querySelector('.rm-mgrid')?.scrollTop || 0;
+            map.__h = html; map.innerHTML = html;
+            const g = map.querySelector('.rm-mgrid'); if (g) g.scrollTop = st;
+        }
+    }
 
     // --- Dòng thông tin câu ---
     // Trước đây tất cả nối bằng dấu `·` thành một dải chữ xám dài 3 dòng: đường dẫn nguồn
@@ -694,6 +735,7 @@ function renderOptions(i, q, opts, mine, chosen, announced, shown, refIdx, stats
         if ((vh?.outerHTML || '') !== v.vh) { vh?.remove(); if (v.vh) btn.querySelector('.rm-otext')?.insertAdjacentHTML('beforeend', v.vh); }
         return true;
     })) return void renderOptionTalk(i);           // khay "ai chọn gì" tự so chữ ký, đổi mới vẽ
+    const fk = document.activeElement?.closest?.('#options-area [data-opt]')?.dataset.opt;     // dùng bàn phím: dựng lại xong trả tiêu điểm về đúng ô
     area.innerHTML = opts.map((opt, idx) => {
         const { picked, isCorrect, isWrong, isRef, pct, wasPct, side, tagHtml, vh, tst } = view(idx);
         const cls = ['rm-option'];
@@ -727,6 +769,7 @@ function renderOptions(i, q, opts, mine, chosen, announced, shown, refIdx, stats
             ${side}
         </button><div class="rm-odisc hidden" data-odisc="${idx}"></div></div>`;
     }).join('');
+    if (fk != null) area.querySelector(`[data-opt="${fk}"]`)?.focus({ preventScroll: true });
     renderMath(area);
     renderOptionTalk(i, true);
     if (editingOpt !== null) {
@@ -792,7 +835,7 @@ function renderCase(i, q) {
     const revs = [];
     for (let k = a; k <= i; k++) { const r = questionAt(k)?.caseReveal; if (r && String(r).trim()) revs.push([k, String(r)]); }
     const revBox = box.querySelector('.rm-case-reveals');
-    const revSig = JSON.stringify(revs);
+    const revSig = JSON.stringify([i, revs]);          // nhãn 'mới' theo câu đang xem
     if (revBox.dataset.sig !== revSig) {
         revBox.dataset.sig = revSig;
         revBox.innerHTML = revs.map(([k, r]) => `<div class="rm-case-rev${k === i ? ' is-new' : ''}">
@@ -1280,12 +1323,18 @@ function renderMyBlock(i, q, opts) {
 }
 
 // ---------- Đồng hồ bàn luận của cả nhóm ----------
+let talkDone = 0, wasUp = false;
 export function tickTalk() {
     const chip = el('talk-chip');
     if (!chip) return;
     const until = talkUntil();
     const left = Math.round((until - Date.now()) / 1000);
-    if (!until || left < 0) { chip.classList.add('hidden'); return; }
+    if (!until || left < 0) {
+        chip.classList.add('hidden');
+        // Hết giờ bàn: báo một lần (trước đây chip lặng lẽ biến mất) — chỉ khi vừa hết, không báo lại lúc mới vào phòng
+        if (until && until !== talkDone && Date.now() - until < 4000) { talkDone = until; beep('join'); showToast('⏰ Hết giờ bàn.', 'info', 2200); }
+        return;
+    }
     chip.classList.remove('hidden');
     el('talk-left').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
     chip.classList.toggle('urgent', left <= 10);
@@ -1304,6 +1353,8 @@ export function tickTimer() {
     ring.querySelector('span').textContent = left > 0 ? Math.ceil(left) : '0';
     ring.classList.toggle('urgent', left <= 5 && left > 0);
     if (left <= 0 && !s.locked && canControl()) updateDoc(refs.session(), { locked: true }).catch(() => {});
+    const up = timeUp();
+    if (up !== wasUp) { wasUp = up; renderQuiz(); }          // vừa hết giờ: ô đáp án mờ đi ngay, không đợi snapshot
 }
 
 // ---------- Sự kiện ----------

@@ -321,12 +321,15 @@ export const doneOf = (member, i) => {
 // (đường đua còn gọi trong cả hàm so sánh của sort -> n log n lần). Hết hiệu lực khi snapshot mới trả về đối tượng answers mới.
 const doneMemo = new WeakMap();
 export const doneCount = (member) => {
-    const ans = member?.answers;
-    if (!ans) return 0;
-    const hit = doneMemo.get(ans);
+    const key = member?.answers || member;
+    if (!key) return 0;
+    const hit = doneMemo.get(key);
     if (hit && hit.sess === room.session) return hit.n;
-    const n = Object.keys(ans).filter(k => doneOf(member, Number(k.slice(1)))).length;
-    doneMemo.set(ans, { sess: room.session, n });
+    // Đếm theo DANH SÁCH CÂU (không theo khoá answers): câu tự luận nhóm đã viết bài chung cũng là đã làm, kể cả với người chưa chọn câu nào
+    const total = room.session?.questions?.length || 0;
+    let n = 0;
+    for (let k = 0; k < total; k++) if (doneOf(member, k)) n++;
+    doneMemo.set(key, { sess: room.session, n });
     return n;
 };
 

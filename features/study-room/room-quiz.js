@@ -52,6 +52,7 @@ function summarize(questions, title) {
 }
 const publishNext = () => draft?.questions?.length
     && updateDoc(refs.room(), { next: summarize(draft.questions, draft.title) }).catch(() => {});
+const clearNext = () => updateDoc(refs.room(), { next: null }).catch(() => {});   // bỏ chọn -> phòng thôi thấy đề cũ
 
 // ---------- Đề dùng gần đây (máy này) — một chạm chọn lại ----------
 const RECENT_KEY = 'roomRecentQuizzes';
@@ -139,6 +140,7 @@ async function handleQuizFile(file) {
         publishNext();
         renderLobby();
     } catch (err) {
+        if (seq !== pickSeq) return;          // lượt chọn cũ — đã chọn đề khác rồi
         console.error(err);
         showToast('Lỗi khi đọc file. Kiểm tra lại định dạng nhé.', 'error');
         el('quizFileInfo').classList.add('hidden');
@@ -391,13 +393,19 @@ const takeoutOf = (data) => ({ sourceOwner: data?.userId || null, noTakeout: !!d
 function useLibraryData(quizId, data) {
     // "Làm lại đề này" do đồng chủ trì (không phải chủ đề) bấm với đề bị khóa mang đi → không phát lại được
     if (data?.userId && data.userId !== uid() && data.allowTakeout !== true) {
-        return void showToast('Chủ bộ đề không cho mở đề này sang phòng làm cùng.', 'warning', 4000);
+        showToast('Chủ bộ đề không cho mở đề này sang phòng làm cùng.', 'warning', 4000);
+        return false;
+    }
+    if (!data?.questions?.length) {
+        showToast('Đề này chưa có câu nào.', 'warning');
+        return false;
     }
     draft = { questions: data.questions || [], title: data.title || 'Đề ôn tập', fromLibrary: true, quizId, ...takeoutOf(data) };
     showDraft(draft.title, draft.questions);
     publishNext();
     rememberQuiz(quizId, draft.title, draft.questions.length);
     renderLobby();
+    return true;
 }
 
 async function pickFromLibrary(quizId) {
@@ -408,10 +416,10 @@ async function pickFromLibrary(quizId) {
     if (seq !== pickSeq) return;
     if (local?.questions?.length) {
         noteInfo(quizId, local);
-        useLibraryData(quizId, local);
-        showToast('Đã chọn đề. Bấm "Bắt đầu cho cả phòng" nhé!', 'success');
+        if (useLibraryData(quizId, local)) showToast('Đã chọn đề. Bấm "Bắt đầu cho cả phòng" nhé!', 'success');
     } else {
         draft = null;
+        clearNext();
         el('quizFileInfo').classList.remove('hidden');
         el('quizFileName').textContent = lib?.find(r => r.id === quizId)?.title || 'Đề trong thư viện';
         el('quiz-question-count-info').textContent = '· đang tải…';
@@ -426,7 +434,10 @@ async function pickFromLibrary(quizId) {
             return;
         }
         if (local?.questions?.length && sameQuiz(local, data)) return;
-        useLibraryData(quizId, data);
+        if (!useLibraryData(quizId, data)) {
+            if (!draft) { el('quizFileInfo').classList.add('hidden'); renderLobby(); }
+            return;
+        }
         showToast(local ? 'Đề vừa được cập nhật bản mới nhất.' : 'Đã chọn đề. Bấm "Bắt đầu cho cả phòng" nhé!', local ? 'info' : 'success');
     }).catch(err => {
         if (seq !== pickSeq || local) return;   // có bản máy thì mất mạng vẫn dùng được
@@ -514,17 +525,24 @@ export async function startFromSolo() {
 
 // ---------- Bắt đầu phiên ----------
 // solo = { answers, session } khi đánh tiếp bài làm 1 mình (không xáo lại — chỉ số câu phải khớp bản lưu)
+let starting = false;           // chặn bấm đúp / Enter liên tiếp: 2 lần phát chạy song song sẽ ghi đè nhau
 async function startSession(solo = null, fromSolo = false) {
+    if (starting) return;
+    starting = true;
+    try { await runStart(solo, fromSolo); } finally { starting = false; }
+}
+async function runStart(solo, fromSolo) {
     // Đề thư viện đang hỏi lại máy chủ -> đợi tối đa 3s cho chắc phát đúng bản mới nhất
     if (fresh) await Promise.race([fresh, new Promise(r => setTimeout(r, 3000))]);
-    if (!draft?.questions?.length) return;
+    const d = draft;             // chụp lại: đổi đề giữa lúc đang phát không được trộn tên/nguồn của đề khác
+    if (!d?.questions?.length) return;
     pickSeq++;                   // phát rồi thì kết quả về muộn không được đụng vào nữa
     fresh = null;
     const mode = document.querySelector('input[name="room-mode"]:checked')?.value || 'coop';
     try { localStorage.setItem(PREFS_KEY, JSON.stringify(readForm())); } catch (e) {}
     const timerSec = mode === 'lead' ? (Number(el('setup-timer').value) || 0) : 0;
     // Xáo theo KHỐI ca lâm sàng: câu chùm cùng caseId luôn đứng liền nhau, không bị xé lẻ
-    const questions = !solo && el('setup-shuffle').checked ? shuffleArray(groupQuestionsByCase(draft.questions)).flat() : draft.questions;
+    const questions = !solo && el('setup-shuffle').checked ? shuffleArray(groupQuestionsByCase(d.questions)).flat() : d.questions;
     el('loading-overlay').classList.remove('hidden');
     try {
         // Xóa đáp án phiên trước của mọi người để bảng điểm bắt đầu từ 0
@@ -536,7 +554,7 @@ async function startSession(solo = null, fromSolo = false) {
         if (qid) await setDoc(refs.questions(), { qid, list: questions });
         await setDoc(refs.session(), {
             ...(qid ? { qid, qCount: questions.length } : { questions }),
-            quizTitle: draft.title,
+            quizTitle: d.title,
             mode,
             timerSec,
             liveStats: el('setup-live-stats').checked,
@@ -552,10 +570,10 @@ async function startSession(solo = null, fromSolo = false) {
             teamOn: false, buzzOn: false, buzz: {}, blind: {}, spotlight: {}, thanks: {},
             locked: false, ended: false,
             pinnedNote: '',
-            fromLibrary: !!draft.fromLibrary,
-            sourceQuizId: draft.quizId || null,
-            sourceOwner: draft.sourceOwner || null,
-            noTakeout: !!draft.noTakeout,
+            fromLibrary: !!d.fromLibrary,
+            sourceQuizId: d.quizId || null,
+            sourceOwner: d.sourceOwner || null,
+            noTakeout: !!d.noTakeout,
             savedQuizId: null,
             startedAt: serverTimestamp(),
             startedAtMs: Date.now(),
@@ -565,10 +583,10 @@ async function startSession(solo = null, fromSolo = false) {
         // Tóm tắt cho khu "Phòng học của tôi" ở trang chủ: thẻ phòng đọc field này nên
         // không phải tải cả bộ đề (doc quizSession có thể vài trăm KB) chỉ để hiện trạng thái.
         updateDoc(refs.room(), {
-            live: { title: draft.title, qCount: questions.length, startedAt: Date.now(), ended: false, people: room.members.length, sourceQuizId: draft.quizId || null },
+            live: { title: d.title, qCount: questions.length, startedAt: Date.now(), ended: false, people: room.members.length, sourceQuizId: d.quizId || null },
             next: null, scheduledAt: null, rollCall: null,
         }).catch(() => {});
-        systemMessage(`${hostName()} đã mở phiên đánh đề "${draft.title}" (${questions.length} câu).`);
+        systemMessage(`${hostName()} đã mở phiên đánh đề "${d.title}" (${questions.length} câu).`);
         showToast(solo ? `Đánh tiếp từ câu ${solo.session.currentQuestionIndex + 1}, đáp án đã chọn vẫn giữ nguyên — bấm Mời để rủ bạn vào.`
             : fromSolo ? 'Đã mở đề — bấm Mời để rủ bạn vào làm cùng.' : 'Đã bắt đầu cho cả phòng!', 'success', fromSolo ? 4200 : 3000);
     } catch (err) {
@@ -592,7 +610,7 @@ async function gotoQuestion(i) {
     await updateDoc(refs.session(), patch).catch(err => console.error(err));
 }
 
-const setLocked = (v) => updateDoc(refs.session(), { locked: v }).catch(() => {});
+const setLocked = (v) => updateDoc(refs.session(), { locked: v, ...(v ? {} : { deadline: null }) }).catch(() => {});     // Mở lại sau khi hết giờ: bỏ hạn cũ, không thì khoá lại ngay
 
 export function setAllow5050(on) {
     if (!isHost() || !room.session) return;
@@ -689,7 +707,7 @@ async function quickChot() {
     let n = 0;
     try { n = Number(localStorage.getItem('roomChotHint') || 0); localStorage.setItem('roomChotHint', String(n + 1)); } catch (e) {}
     const lt = d.picks.map(k => String.fromCharCode(65 + k)).join(' + ');
-    showUndo(n < 3 ? `Đã chốt ${lt} theo ${d.why} · giữ nút Chốt để chọn cách khác` : `Đã chốt ${lt} (${d.why})`, () => chot('none'), n < 3 ? 7000 : 5000);
+    showUndo(n < 3 ? `Đã chốt ${lt} theo ${d.why} · giữ nút Chốt để chọn cách khác` : `Đã chốt ${lt} (${d.why})`, () => chot('none', { i }), n < 3 ? 7000 : 5000);
 }
 function openChotMenu({ toggle = false } = {}) {
     const menu = el('chot-menu');
@@ -712,7 +730,7 @@ function openChotMenu({ toggle = false } = {}) {
 
 async function chot(value, opts = {}) {
     if (value === 'revote') return revote();
-    const i = effectiveIndex();
+    const i = opts.i ?? effectiveIndex();          // Hoàn tác truyền câu đã chốt: chủ trì có thể đã sang câu khác
     const q = questionAt(i);
     const st = questionStats(i);
     const letter = (k) => String.fromCharCode(65 + k);
@@ -769,7 +787,7 @@ async function revote() {
 const TALK_STEPS = [120, 180, 300, 0];
 async function cycleTalk() {
     const left = Math.max(0, Math.round((talkUntil() - Date.now()) / 1000));
-    const cur = TALK_STEPS.findIndex(v => v && Math.abs(v - left) < 15);
+    const cur = left ? TALK_STEPS.findIndex(v => v && left <= v + 2) : -1;
     const next = TALK_STEPS[(cur + 1) % TALK_STEPS.length];
     await updateDoc(refs.session(), { talkUntil: next ? Date.now() + next * 1000 : 0 }).catch(() => {});
     const lbl = el('host-talk-label');
@@ -790,7 +808,8 @@ async function moveGroup(step) {
     await gotoQuestion(currentIndex() + step);
     followHost();
 }
-const nextQuestion = () => moveGroup(1);
+// Bản 77: ở câu cuối, "Câu tiếp" thành "Tổng kết" (hộp xác nhận vẫn chặn bấm nhầm)
+const nextQuestion = () => currentIndex() >= (room.session?.questions?.length || 1) - 1 ? endSession() : moveGroup(1);
 
 // Đặt "câu cả phòng đang bàn" = câu chủ trì đang xem
 async function setFocusHere() {
@@ -806,9 +825,9 @@ async function appendQuestions(list) {
     const start = s.questions.length;
     const next = [...s.questions, ...list];
     const done = s.qid
-        ? updateDoc(refs.questions(), { list: next }).then(() => updateDoc(refs.session(), { qCount: next.length }).catch(() => {}))
+        ? updateDoc(refs.questions(), { list: next }).then(() => updateDoc(refs.session(), { qCount: next.length }))
         : updateDoc(refs.session(), { questions: next });         // phiên cũ nhúng sẵn câu hỏi
-    await done.catch(() => showToast('Chưa thêm được câu.', 'error'));
+    if (!await done.then(() => true, () => false)) return void showToast('Chưa thêm được câu.', 'error');
     systemMessage(`${hostName()} thêm ${list.length} câu mới (câu ${start + 1}${list.length > 1 ? `–${start + list.length}` : ''}).`);
     setViewIndex(start);
 }
@@ -828,7 +847,8 @@ async function cycleTimer() {
 
 async function endSession() {
     if (!await showConfirm('Kết thúc phiên và xem tổng kết cho cả phòng?', { confirmText: 'Kết thúc', tone: 'warning' })) return;
-    await updateDoc(refs.session(), { ended: true, locked: true }).catch(() => {});
+    if (!await updateDoc(refs.session(), { ended: true, locked: true }).then(() => true, () => false))
+        return showToast('Chưa kết thúc được — thử lại nhé.', 'error');
     // Chốt tóm tắt buổi học cho thẻ phòng ở trang chủ (độ chính xác tính lại từ dữ liệu, không lưu sẵn)
     const rows = computeScores().filter(r => r.answered > 0);
     const avg = rows.length ? Math.round(rows.reduce((a, r) => a + r.correct / r.answered * 100, 0) / rows.length) : null;
@@ -841,9 +861,9 @@ async function endSession() {
 
 async function restartSession() {
     if (!await showConfirm('Làm lại từ câu 1? Đáp án của mọi người sẽ được xóa.', { confirmText: 'Làm lại' })) return;
-    await Promise.all(room.members.map(m => memberWrite({ answers: {}, flags: {} }, m.uid).catch(() => {})));
+    await Promise.all(room.members.map(m => memberWrite({ answers: {}, flags: {}, ready: {}, dissent: {} }, m.uid).catch(() => {})));
     await updateDoc(refs.session(), {
-        currentQuestionIndex: 0, ended: false, locked: false, chosen: {}, alsoOk: {}, split: {},
+        currentQuestionIndex: 0, ended: false, locked: false, chosen: {}, alsoOk: {}, split: {}, shown: {}, prevVote: {},
         qStarts: { q0: Date.now() },
         deadline: room.session?.timerSec ? Date.now() + room.session.timerSec * 1000 : null,
         startedAtMs: Date.now(),
@@ -1127,6 +1147,7 @@ function paintPaste() {
         ${pasted.length > 30 ? `<p class="rm-hint">… và ${pasted.length - 30} câu nữa</p>` : ''}`;
 }
 function usePasted() {
+    paintPaste();                         // đọc lại ngay — gõ/xoá rồi bấm liền thì kết quả 220ms trước đã cũ
     const questions = pasted;
     if (!canControl() || !questions.length) return;
     el('paste-modal').classList.add('hidden');
@@ -1148,7 +1169,8 @@ function usePasted() {
 function onKey(e) {
     const t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-    if (!hasSession()) return;
+    if (!hasSession() || room.session.ended) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;              // Ctrl+S / Ctrl+N / Alt+← là của trình duyệt
     const s = room.session;
     if (/^[1-9]$/.test(e.key)) { answerCurrent(Number(e.key) - 1); return; }
     if (/^[a-dA-D]$/.test(e.key) && !e.ctrlKey && !e.metaKey) {
@@ -1192,7 +1214,10 @@ export function initQuizControl() {
     drop?.addEventListener('drop', (e) => {
         e.preventDefault();
         drop.classList.remove('bg-pink-50', 'border-[#FF69B4]');
-        handleQuizFile(e.dataTransfer.files[0]);
+        if (!canControl()) return;
+        const f = [...(e.dataTransfer?.files || [])].find(x => /\.(xlsx|xls|csv)$/i.test(x.name));
+        if (f) handleQuizFile(f);
+        else showToast('Chỉ nhận file đề Excel / CSV.', 'warning');
     });
     el('quizFileInput')?.addEventListener('change', (e) => handleQuizFile(e.target.files[0]));
     const libBtn = el('library-quiz-btn');
@@ -1320,7 +1345,8 @@ export function initQuizControl() {
     if (autoSave && !el('host-allow-5050')) {
         const toggle = autoSave.cloneNode(false);
         toggle.id = 'host-allow-5050';
-        toggle.innerHTML = 'Cho dùng 50:50<small>mỗi người 1 lần/câu, chỉ mình thấy</small>';
+        toggle.innerHTML = '<i class="fas fa-scissors"></i><span>50:50</span><small>mỗi người 1 lần/câu, chỉ mình thấy</small>';
+        toggle.title = 'Cho cả phòng dùng 50:50 (bấm để bật/tắt)';
         toggle.addEventListener('click', () => setAllow5050(room.session?.allow5050 !== true));
         autoSave.after(toggle);
     }
@@ -1404,7 +1430,18 @@ export function syncHostBar() {
     const mode = el('host-mode');
     if (mode) mode.textContent = coop ? 'Cùng làm' : 'Cầm trịch';
     const next = el('host-next');
-    if (next) next.disabled = currentIndex() >= (s.questions?.length || 1) - 1;
+    if (next) {
+        // Bản 77: nút ghi rõ câu sẽ tới; câu cuối -> Tổng kết; số bạn online chưa chọn hiện thành chấm số (chưa chốt mới đếm)
+        const last = currentIndex() >= (s.questions?.length || 1) - 1;
+        const wait = (last || chosenOf(currentIndex()) !== null) ? 0
+            : room.members.filter(m => m.uid !== uid() && isOnline(m) && typeof answerOf(m, currentIndex())?.i !== 'number').length;
+        const html = last
+            ? '<span>Tổng kết</span><i class="fas fa-flag-checkered"></i>'
+            : `<span>Câu ${currentIndex() + 2}</span><i class="fas fa-arrow-right"></i>${wait ? `<b class="rm-next-wait">${wait}</b>` : ''}`;
+        if (next.__h !== html) { next.__h = html; next.innerHTML = html; }
+        next.disabled = false;
+        next.title = last ? 'Kết thúc và xem tổng kết' : `Sang câu ${currentIndex() + 2} cho cả phòng (phím N)${wait ? ` · ${wait} bạn chưa chọn` : ''}`;
+    }
     const focus = el('host-focus');
     if (focus) focus.classList.toggle('hidden', i === currentIndex());
     paintCoach(coachOf(i, essay, shown, chosen));

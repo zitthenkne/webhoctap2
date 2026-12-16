@@ -288,7 +288,8 @@ function renderRichRaw(v) {
     const bare = v.replace(/<svg[\s>][\s\S]*?<\/svg>/gi, '');
     const looksHtml = /<(b|strong|i|em|u|mark|code|div|p|ul|ol|li|span|img|a|table|h4|hr)\b/i.test(bare)
         || (/<br\b/i.test(bare) && !bare.includes('\n'));
-    return looksHtml ? expandDiagrams(sanitizeHtml(v)) : parseMarkdown(v);
+    // bảng HTML (dán từ Excel / chèn tay) mặc cùng vẻ bảng Markdown (../quiz/md-chung.css); sanitize gỡ class nên lưu không dính
+    return looksHtml ? expandDiagrams(sanitizeHtml(v)).replace(/<table(?=[\s>])(?![^>]*\bclass=)/gi, '<table class="cute-table"') : parseMarkdown(v);
 }
 
 /** extra: { qi, appendHtml } — nối thêm vào nội dung ĐANG LƯU của câu qi (dùng khi ảnh tải xong

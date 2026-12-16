@@ -9,6 +9,7 @@
 // Nạp LƯỜI từ room-editor.js: chỉ khi có người bấm nút Ghi chú hoặc bấm vào chip.
 import { showToast } from '../../core/utils.js';
 import { showUndo } from './room-ui.js';
+import { effectiveIndex } from './room-quiz-stage.js';
 
 const MAX_WORDS = 10;
 const MAX_QUOTE = 160;                         // cụm được ghi chú: chữ, không phải cả đoạn
@@ -107,7 +108,14 @@ export function openNoteForSpan(span) {
         note: span.getAttribute('data-note') || '', rect: span.getBoundingClientRect() });
 }
 
+// Ô đang ghi chú có thể bị vẽ lại: chỉ tìm lại theo khoá khi VẪN ở đúng câu (khoá như "explain" câu nào cũng có)
+const nodeOf = (ctx, key = ctx.key, qi = ctx.qi) => (ctx.node?.isConnected ? ctx.node
+    : effectiveIndex() === qi ? document.querySelector(`[data-live-edit="${CSS.escape(key)}"]`) : null);
+const sameText = (node, text) => [...node.querySelectorAll('span[data-note]')].filter(s => s.textContent.replace(/\s+/g, ' ').trim() === text);
+
 function openEditor(ctx) {
+    ctx.qi = effectiveIndex();
+    if (ctx.span) { const l = sameText(ctx.node, ctx.text); ctx.nth = l.indexOf(ctx.span); ctx.cnt = l.length; }
     closeNoteEditor();
     const box = document.createElement('div');
     box.id = 'room-note-pop';
@@ -176,8 +184,10 @@ function openEditor(ctx) {
 /** Tìm lại thẻ ghi chú đang sửa (ô có thể đã được vẽ lại vì người khác vừa sửa). */
 function findSpan(ctx) {
     if (ctx.span?.isConnected) return ctx.span;
-    const node = ctx.node?.isConnected ? ctx.node : document.querySelector(`[data-live-edit="${CSS.escape(ctx.key)}"]`);
-    return node ? [...node.querySelectorAll('span[data-note]')].find(s => s.textContent.replace(/\s+/g, ' ').trim() === ctx.text) || null : null;
+    const node = nodeOf(ctx);
+    if (!node) return null;
+    const l = sameText(node, ctx.text);       // hai chip cùng chữ: lấy đúng chip thứ nth, số chip đổi thì thôi (khỏi sửa nhầm của cả phòng)
+    return l.length === 1 ? l[0] : l.length === ctx.cnt ? l[ctx.nth] || null : null;
 }
 
 function save() {
@@ -193,7 +203,7 @@ function save() {
         pulse(sp);
         fireInput(sp.closest('[data-live-edit]') || ctx.node);
     } else if (note) {
-        const node = ctx.node.isConnected ? ctx.node : document.querySelector(`[data-live-edit="${CSS.escape(ctx.key)}"]`);
+        const node = nodeOf(ctx);
         if (!node) { closeNoteEditor(); return void showToast('Ô này vừa được vẽ lại — chọn chữ rồi ghi chú lại nhé.', 'info', 2800); }
         let { start, end } = ctx;
         const full = node.textContent;
@@ -218,7 +228,7 @@ function remove() {
         if (sp) {
             const node = sp.closest('[data-live-edit]') || ctx.node;
             // Bản 69: xóa ghi chú là xóa của CẢ PHÒNG và không hỏi lại -> có thanh Hoàn tác (dựng lại đúng cụm chữ + ghi chú cũ)
-            const keep = { raw: sp.textContent, note: sp.getAttribute('data-note') || '', start: offsetIn(node, sp, 0), key: node.dataset.liveEdit };
+            const keep = { raw: sp.textContent, note: sp.getAttribute('data-note') || '', start: offsetIn(node, sp, 0), key: node.dataset.liveEdit, qi: ctx.qi };
             sp.replaceWith(...sp.childNodes);
             node.normalize();
             fireInput(node);
@@ -229,8 +239,8 @@ function remove() {
 }
 
 /** Hoàn tác xóa: bọc lại đúng cụm chữ (dò lại gần chỗ cũ nếu người khác vừa sửa ô). */
-function restore(node, { raw, note, start, key }) {
-    const n = node.isConnected ? node : document.querySelector(`[data-live-edit="${CSS.escape(key)}"]`);
+function restore(node, { raw, note, start, key, qi }) {
+    const n = nodeOf({ node }, key, qi);
     if (!n || !raw || !note) return void showToast('Không khôi phục được ghi chú — ô đã đổi.', 'info', 2600);
     const full = n.textContent;
     let at = start;

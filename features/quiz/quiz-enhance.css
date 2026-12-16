@@ -3547,23 +3547,7 @@ html.theme-dark .qe-opt-exp:focus {
     transform: translateY(0);
 }
 
-/* ============================================================
-   13) CHỮ IN ĐẬM / NGHIÊNG — cùng họ Quicksand với cả trang (2026-09-27)
-   Đã bỏ Be Vietnam Pro + Cormorant Upright: người dùng chê "cứng", lại tốn thêm 2 lần tải phông.
-   Nhấn bằng MÀU: đậm = hồng đậm (quiz-stationery.css), nghiêng = xanh dương.
-   Áp cho markdown tự sinh (.obsidian-*) lẫn chữ người dùng tự bôi (.quiz-annot).
-   TUYỆT ĐỐI không chọn theo thẻ <i>/<em>/<strong> vì icon Font Awesome dùng thẻ <i>.
-   ============================================================ */
-.obsidian-bold,
-strong.quiz-annot {
-    font-weight: 700 !important;
-}
-
-.obsidian-italic,
-em.quiz-annot {
-    font-style: italic !important;
-    font-weight: 600;
-}
+/* 13) Chữ đậm / nghiêng -> md-chung.css (dùng chung với phòng làm đề chung) */
 
 /* ============================================================
    14) TÊN BỘ ĐỀ TRÊN MÀN LÀM BÀI — "eyebrow" nhỏ phía trên "Câu hỏi N"

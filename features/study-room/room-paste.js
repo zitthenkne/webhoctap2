@@ -10,7 +10,7 @@ const L = (k) => String.fromCharCode(65 + k);
 // "Giải thích: …" là tùy chọn. Dấu * / (đúng) đánh ngay trên phương án cũng được (autofix gỡ).
 const HEAD_RE = /^\s*(?:câu|cau|question|bài|bai)\s*\d{1,3}\s*[:.)\-–]?\s*/i;
 const NUM_RE = /^\s*\d{1,3}\s*[.)]\s+/;
-const OPT_RE = /^\s*([A-F])\s*[.)]\s*(.*)$/;
+const OPT_RE = /^\s*(\*?)\s*([A-F])\s*[.)]\s*(.*)$/;      // "*C. …" = đánh dấu đúng trước chữ cái
 const ANS_RE = /^\s*(?:đáp\s*án(?:\s*đúng)?|dap\s*an(?:\s*dung)?|đ\/a|answer|key)\s*[:：]\s*(.*)$/i;
 const EXP_RE = /^\s*(?:giải\s*thích|giai\s*thich|explanation|gợi\s*ý|goi\s*y)\s*[:：]\s*(.*)$/i;
 
@@ -51,8 +51,8 @@ export function parseQuizText(raw) {
                 let m;
                 if ((m = p.match(ANS_RE))) { mode = 'ans'; ans = m[1]; return; }
                 if ((m = p.match(EXP_RE))) { mode = 'exp'; if (m[1].trim()) exp.push(m[1]); return; }
-                if ((mode === 'q' || mode === 'opt') && (m = p.match(OPT_RE)) && m[1].charCodeAt(0) - 65 === opts.length) {
-                    mode = 'opt'; opts.push(m[2]); return;
+                if ((mode === 'q' || mode === 'opt') && (m = p.match(OPT_RE)) && m[2].charCodeAt(0) - 65 === opts.length) {
+                    mode = 'opt'; opts.push(m[1] ? m[3] + ' *' : m[3]); return;   // dấu * đầu dòng -> đưa ra sau như "4*" cho autofix
                 }
                 if (mode === 'opt') { if (p.trim()) opts[opts.length - 1] += ' ' + p.trim(); return; }
                 if (mode === 'ans') { ans += '\n' + p; return; }

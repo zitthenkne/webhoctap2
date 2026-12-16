@@ -9,7 +9,7 @@ const playwright = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE 
 const browserType = playwright[process.env.ANNOTATION_BROWSER || 'chromium'];
 const source = (await readFile(new URL('../page/quiz-annotations.js', import.meta.url), 'utf8'))
     .replace(/^import .*;\r?$/gm, '').replace(/^export /gm, '');
-const css = await readFile(new URL('../quiz-stationery.css', import.meta.url), 'utf8');
+const css = (await readFile(new URL('../md-chung.css', import.meta.url), 'utf8')) + (await readFile(new URL('../quiz-stationery.css', import.meta.url), 'utf8'));
 const mdSource = (await readFile(new URL('../page/quiz-note-md.js', import.meta.url), 'utf8')).replace(/^export /gm, '');
 const notesSource = await readFile(new URL('../page/quiz-notes-panel.js', import.meta.url), 'utf8');
 const noteTags = notesSource.slice(notesSource.indexOf('export const NOTE_TAGS'), notesSource.indexOf('// Một ghi chú → HTML')).replace(/^export /gm, '');

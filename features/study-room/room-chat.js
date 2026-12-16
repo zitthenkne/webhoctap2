@@ -80,7 +80,7 @@ export function sendChat(text, { withQuestion = true } = {}) {
         type: 'chat', text: t, uid: uid(), displayName: myName(),
         ...(withQuestion && hasSession() && scope !== 'all' ? { qIdx: effectiveIndex() } : {}),
         createdAt: serverTimestamp(),
-    }).catch(() => showToast('Không gửi được tin nhắn.', 'error'));
+    }).then(() => true, () => { showToast('Không gửi được tin nhắn.', 'error'); return false; });
 }
 
 /** Gửi một tin GẮN CÂU i (ảnh / chữ) — từ luồng nhận xét của khối "Đáp án & bàn luận". */
@@ -248,7 +248,7 @@ export function renderChat() {
     if (!box) return;
     const qi = effectiveIndex();
     if (!changed('chat', [qi, scope, canControl(), hasSession(), room.session?.chosen, room.session?.alsoOk,
-        messages.map(m => [m.id, m.text, m.images, m.reply, m.title, m.ans]),
+        messages.map(m => [m.id, m.text, m.images, m.reply, m.title, m.ans, m.createdAt?.seconds || 0]),       // giờ máy chủ về sau -> vẽ lại giờ/thứ tự
         room.members.map(x => [x.uid, x.likes, x.displayName, x.emoji])])) return;
     const list = scope === 'doc'
         ? messages.filter(m => m.type === 'doc' || (m.images || []).length)
@@ -299,6 +299,7 @@ function makeTray(host) {
             paint();
         },
         busy: () => items.some(it => it.status === 'up'),
+        failed: () => items.some(it => it.status === 'err'),
         wait: () => Promise.all(items.map(it => it.done)),
         images: () => items.filter(it => it.status === 'ok' && it.res).map(it => it.res),
         clear() { items.forEach(it => URL.revokeObjectURL(it.preview)); items = []; paint(); },
@@ -441,8 +442,13 @@ export function initChat() {
         const text = input.value.trim();
         if (!text && !tray.images().length && !tray.busy()) return;
         sending = true;
+        // Dọn ô NGAY: gõ tin kế trong lúc chờ ảnh / mạng không bị xoá. Hỏng thì trả chữ cũ về — chỉ khi ô đang trống (không đè chữ mới)
+        const back = () => { if (!input.value.trim()) { input.value = text; autoGrow(input); } };
+        input.value = '';
+        autoGrow(input);
         try {
             if (tray.busy()) { showToast('Đợi ảnh tải xong rồi gửi…', 'info', 1500); await tray.wait(); }
+            if (tray.failed()) { back(); return void showToast('Còn ảnh chưa tải lên được — bấm × bỏ nó rồi gửi lại.', 'warning', 2600); }
             const images = tray.images();
             if (!text && !images.length) return;
             const qi = hasSession() && scope !== 'all' ? effectiveIndex() : null;
@@ -455,17 +461,11 @@ export function initChat() {
                 ...(replyTo ? { reply: { id: replyTo.id, name: replyTo.name, text: replyTo.text.slice(0, 120) } } : {}),
                 createdAt: serverTimestamp(),
             };
-            input.value = '';
-            autoGrow(input);
-            tray.clear();
-            replyTo = null;
-            paintReply();
-            await addDoc(refs.messages(), msg).catch((err) => {
-                showToast('Không gửi được tin nhắn.', 'error');
-                input.value = text;
-                throw err;
-            });
-        } catch (e) { /* đã báo */ } finally { sending = false; }
+            const rep = replyTo;
+            await addDoc(refs.messages(), msg);
+            tray.clear();                                     // ảnh + trả lời chỉ bỏ khi đã gửi được
+            if (replyTo === rep) { replyTo = null; paintReply(); }
+        } catch (e) { showToast('Không gửi được tin nhắn.', 'error'); back(); } finally { sending = false; }
     }
 
     form?.addEventListener('submit', (e) => { e.preventDefault(); send(); });
@@ -510,6 +510,13 @@ export function initChat() {
 
     document.getElementById('chat-messages')?.addEventListener('click', (e) => {
         const byId = (id) => messages.find(x => x.id === id);
+        // Máy cảm ứng: hàng nút của tin chỉ hiện ở tin vừa chạm (trước đây tin nào cũng kèm 5 nút -> khung chat dài gấp đôi)
+        const tapped = e.target.closest('.rm-msg');
+        if (tapped && !e.target.closest('button, a, img')) {
+            const was = tapped.classList.contains('is-acts');
+            e.currentTarget.querySelectorAll('.rm-msg.is-acts').forEach(m => m.classList.remove('is-acts'));
+            tapped.classList.toggle('is-acts', !was);
+        }
         if (chatMsgAction(e)) return;
         const rp = e.target.closest('[data-reply]');
         if (rp) {

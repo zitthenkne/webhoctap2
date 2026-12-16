@@ -13,6 +13,24 @@ const isPhone = () => window.matchMedia('(max-width: 767px)').matches;
 
 // 'tools' = cột ghi chú/giải thích · 'host' = thanh chủ trì · 'more' = menu · 'panel' = bảng bên
 let openSheet = null;
+let openPanel = null;                              // tab bảng bên đang mở trong khay 'panel' (discuss/members/rank)
+let cancelDrag = () => {};
+// Nút Back của điện thoại đóng khay thay vì rời phòng: mở khay = thêm 1 mục lịch sử
+let histOn = false, skipPop = 0, pendPush = false;
+const pushHist = () => {
+    if (histOn || !isPhone()) return;
+    if (skipPop) { pendPush = true; return; }       // back() của khay cũ chưa chạy xong — đẩy sau, kẻo nó lùi mất mục mới
+    histOn = true;
+    history.pushState({ rmSheet: 1 }, '');
+};
+addEventListener('popstate', () => {
+    if (skipPop) {                                  // do chính ta gọi history.back()
+        skipPop--;
+        if (!skipPop && pendPush) { pendPush = false; if (openSheet) pushHist(); }
+        return;
+    }
+    if (histOn) { histOn = false; closeSheet(true); }
+});
 const SHEET_KEY = 'roomSheetH';                    // chiều cao khay người dùng đã kéo (px)
 
 const sheetNode = () => (
@@ -29,7 +47,9 @@ function clearSheetSize(node) {
     node.style.maxHeight = '';
 }
 
-function closeSheet() {
+function closeSheet(keepHist = false) {
+    cancelDrag();
+    if (histOn && !keepHist) { histOn = false; skipPop++; history.back(); }
     clearSheetSize(sheetNode());
     document.body.classList.remove('sheet-tools', 'sheet-host');
     el('m-more')?.classList.add('hidden');
@@ -37,13 +57,15 @@ function closeSheet() {
     const panel = el('side-panel');
     if (panel && isPhone()) { panel.classList.add('hidden'); panel.classList.remove('flex'); }
     openSheet = null;
+    openPanel = null;
     paintDock();
 }
 
 function showSheet(name) {
     if (openSheet === name) return closeSheet();
-    closeSheet();
+    closeSheet(true);
     openSheet = name;
+    pushHist();
     el('m-scrim')?.classList.remove('hidden');
     if (name === 'tools') document.body.classList.add('sheet-tools');
     else if (name === 'host') document.body.classList.add('sheet-host');
@@ -52,7 +74,7 @@ function showSheet(name) {
         let h = 0;
         try { h = Number(localStorage.getItem(SHEET_KEY)) || 0; } catch (e) {}
         const node = sheetNode();
-        if (h && node) { node.style.maxHeight = 'none'; node.style.height = h + 'px'; }
+        if (h && node) { node.style.maxHeight = 'none'; node.style.height = Math.min(h, innerHeight * 0.92) + 'px'; }   // lưu từ màn dọc, mở lại ở màn ngang
     }
     paintDock();
 }
@@ -60,6 +82,12 @@ function showSheet(name) {
 // ---------- Kéo tay nắm để đổi chiều cao khay ----------
 function initSheetDrag() {
     let node = null, y0 = 0, h0 = 0;
+    cancelDrag = () => {
+        if (!node) return;
+        node.style.transition = '';
+        node = null;
+        document.querySelectorAll('.rm-sheet-grip.is-drag').forEach(g => g.classList.remove('is-drag'));
+    };
 
     document.addEventListener('pointerdown', (e) => {
         const grip = e.target.closest?.('.rm-sheet-grip');
@@ -125,9 +153,11 @@ export function paintDock() {
 }
 
 function openPanelSheet(name) {
-    if (openSheet === 'panel' && !el('side-panel').classList.contains('hidden')) return closeSheet();
-    closeSheet();
+    if (openSheet === 'panel' && openPanel === name && !el('side-panel').classList.contains('hidden')) return closeSheet();
+    closeSheet(true);
     openSheet = 'panel';
+    openPanel = name;
+    pushHist();
     el('m-scrim')?.classList.remove('hidden');
     window.dispatchEvent(new CustomEvent('room:panel', { detail: name }));
     paintDock();
@@ -173,7 +203,7 @@ export function initMobile() {
         if (!b.hasAttribute('data-keep')) closeSheet();          // công tắc (âm thanh, tự chuyển câu…) giữ khay mở để bật nhiều mục liền
         if (k === 'board' || k === 'quiz') return void document.querySelector(`#stage-tabs [data-stage="${k}"]`)?.click();
         if (k === 'chat') return void openPanelSheet('discuss');
-        if (k === 'members' || k === 'rank') return void window.dispatchEvent(new CustomEvent('room:panel', { detail: k }));
+        if (k === 'members' || k === 'rank') return void openPanelSheet(k);
         if (k === 'invite') return void el('share-room-btn')?.click();
         if (k.startsWith('p:')) return void window.dispatchEvent(new CustomEvent('room:tool', { detail: k }));
         if (k === 'find' || k === 'sound' || k === 'minutes' || k === 'follow' || k === 'notes' || k === 'speak' || k === 'zen' || k === 'autonext' || k === 'help') return void window.dispatchEvent(new CustomEvent('room:tool', { detail: k }));

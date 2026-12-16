@@ -153,3 +153,4 @@ const markup = `/* SINH TỰ ĐỘNG bởi sinh-ca-nhan.mjs — đừng sửa ta
 writeFileSync(resolve(room, 'ca-nhan.css'), css);
 writeFileSync(resolve(room, 'ca-nhan-markup.js'), markup);
 console.log(`${ruleCount} rule / ${[...used].filter(name => roots.has(name) || dark.has(name)).length} biến / ${Buffer.byteLength(css) + Buffer.byteLength(markup)} byte`);
+
