@@ -183,6 +183,7 @@ function pingTyping(i) {
 
 // ---------- Vẽ chính ----------
 let nudgeSeen = Date.now();       // lời nhắc cũ hơn lúc mở trang thì bỏ qua
+window.addEventListener('room:clock', (e) => { nudgeSeen += e.detail; });     // đồng hồ chung vừa chỉnh (room-state.js)
 export function renderQuiz() {
     const s = room.session;
     const active = hasSession();
@@ -337,6 +338,7 @@ function renderLive() {
             main.classList.remove('rm-slide-next', 'rm-slide-prev');
             void main.offsetWidth;
             main.classList.add(dir);
+            main.__slideAt = performance.now();
         }
         area?.classList.add('is-new');
         setTimeout(() => area?.classList.remove('is-new'), 600);
@@ -619,13 +621,17 @@ function renderOptions(i, q, opts, mine, chosen, announced, shown, refIdx, stats
     const voters = (k) => room.members.filter(m => answerOf(m, i)?.i === k);
     const topN = Math.max(0, ...stats.counts);      // ý đang dẫn đầu, để đánh dấu ngay trên ô
     const soloLead = topN > 0 && stats.counts.filter(n => n === topN).length === 1;
-    // Vẽ lại phương án là phần tốn nhất (innerHTML + KaTeX) -> chỉ vẽ khi thật sự đổi
-    if (!changed('opts', [
-        i, opts, mine, chosen, announced, shown, refIdx, editingOpt, canAnswer(i), ek,
-        showStats ? [stats, room.members.map(m => [m.uid, m.displayName, m.emoji, answerOf(m, i)?.i])] : 0,
+    // Vẽ lại phương án là phần tốn nhất (innerHTML + KaTeX) -> chỉ vẽ khi thật sự đổi.
+    // Bản 76: tách 2 chữ ký. Chỉ PHIẾU đổi (người khác vừa chọn — 5–10 lần/giây khi phòng đông) thì vá tại chỗ: thanh % (tự trượt bằng
+    // transition), số phiếu, mặt người chọn, nhãn "Số đông". Trước đây dựng lại cả 4 ô (chữ, KaTeX, khay bàn luận) mỗi lần -> tốn CPU,
+    // nhãn nảy lại liên tục, và nút đang dưới ngón tay bị thay giữa chừng (iOS huỷ cú chạm).
+    const structChanged = changed('opts', [
+        i, opts, mine, chosen, announced, shown, refIdx, editingOpt, canAnswer(i), ek, showStats,
         optimistic['q' + i] ? optimistic['q' + i].i : null,
         room.session?.optNotes?.['q' + i], q.optionExplanations, room.session?.alsoOk?.['q' + i],
-    ])) return;
+    ]);
+    const votesChanged = changed('opts-v', showStats ? [stats, room.members.map(m => [m.uid, m.displayName, m.emoji, m.photoURL, answerOf(m, i)?.i])] : 0);
+    if (!structChanged && !votesChanged) return;
     // Đang xem mà câu VỪA chốt (lần vẽ trước chưa chốt) -> ô đúng / ô mình sai đóng dấu một lần
     const justAnn = announced && annSeen.get(i) === false;
     annSeen.set(i, announced);
@@ -633,7 +639,7 @@ function renderOptions(i, q, opts, mine, chosen, announced, shown, refIdx, stats
     if (myPick !== null && pickSeen.has(i) && pickSeen.get(i) !== myPick) pickFx = { i, k: myPick, until: Date.now() + 700 };
     pickSeen.set(i, myPick);
     const justPick = !!pickFx && pickFx.i === i && pickFx.k === myPick && Date.now() < pickFx.until;
-    area.innerHTML = opts.map((opt, idx) => {
+    const view = (idx) => {
         const picked = mine?.i === idx;
         const isCorrect = announced && isAccepted(i, idx);
         const isWrong = announced && picked && !isAccepted(i, idx);
@@ -644,18 +650,7 @@ function renderOptions(i, q, opts, mine, chosen, announced, shown, refIdx, stats
         const [was, wasPct] = voteSeen.get(vk) || [null, 0];
         if (showStats) voteSeen.set(vk, [stats.counts[idx], pct]);
         const bump = showStats && was !== null && stats.counts[idx] > was;
-        const cls = ['rm-option'];
-        if (isCorrect) cls.push('correct');
-        else if (isWrong) cls.push('wrong');
-        else if (picked) cls.push('picked');
-        if (isRef) cls.push('shown-ref');
-        if (!canAnswer(i)) cls.push('rm-locked');
-        if (editingOpt === idx) cls.push('is-editing');
-        if (optimistic['q' + i] && optimistic['q' + i].i === idx) cls.push('is-sending');
         const names = showStats ? voters(idx) : [];
-        const textHtml = editingOpt === idx
-            ? `<span class="rm-md" contenteditable="true" data-live-edit="opttext:${idx}" data-placeholder="Nội dung phương án ${L(idx)}…">${renderRich(opt)}</span>`
-            : `<span class="rm-md">${renderRich(opt)}</span>`;
         // Số phiếu + mặt người chọn dồn về MỘT cột bên phải (trước đây avatar chiếm
         // riêng một dòng dưới chữ -> mỗi ô cao thêm ~30px, điện thoại chỉ thấy 2-3 ô).
         // 0 phiếu thì khỏi ghi "0 · 0%" — 4 ô cùng lặp số 0 chỉ làm rối mắt
@@ -666,8 +661,6 @@ function renderOptions(i, q, opts, mine, chosen, announced, shown, refIdx, stats
                 ${names.length ? `<span class="rm-voters">${avatarStack(names, 3)}</span>` : ''}
                </span>`
             : '';
-        // Thẻ = ô chọn + KHAY gắn ngay dưới (giải thích · lý do · ai chọn gì · nhận xét, do
-        // room-answer.js · renderOptionTalk đổ vào). Khay nằm NGOÀI <button> vì có ô gõ bên trong.
         // Nhãn trạng thái (bản 59→61): mỗi ô mang tối đa 2 NHÃN DÁN (sticker bo tròn, nền pastel, có bong bóng biểu tượng) ở góc trên phải.
         // Phân biệt bằng màu pastel + BIỂU TƯỢNG + chữ: bạn chọn (xanh dương, ✓) · đáp án nhóm / bạn chọn đúng / cũng đúng (xanh bạc hà, ★ ✓ ＋)
         // · bạn chọn sai (hồng đào, ✕) · đáp án file (vàng bơ nét đứt, tờ giấy) · đa số (oải hương, nhóm người). Nhãn đầu quyết định màu viền ô.
@@ -678,8 +671,44 @@ function renderOptions(i, q, opts, mine, chosen, announced, shown, refIdx, stats
         else if (picked) tags.push(['pick', 'Bạn chọn', 'fa-check']);
         if (isRef) tags.push(['ref', 'Đáp án file', 'fa-file-lines']);
         if (showStats && !announced && soloLead && stats.counts[idx] === topN) tags.push(['lead', 'Số đông', 'fa-users']);
-        const tst = tags.length ? tags[0][0] : '';
-        const tagHtml = tags.slice(0, 2);
+        const tagHtml = tags.length ? `<span class="rm-tags" aria-hidden="true">${tags.slice(0, 2).map(([k, t, ic]) => `<b class="rm-tg is-${k}"><i class="fas ${ic}"></i>${t}</b>`).join('')}</span>` : '';
+        const vh = tags.length ? `<span class="rm-vh">${tags.map(([, t]) => t.toLowerCase()).join(', ')}</span>` : '';
+        return { picked, isCorrect, isWrong, isRef, pct, wasPct, side, tagHtml, vh, tst: tags.length ? tags[0][0] : '' };
+    };
+    if (!structChanged && area.querySelectorAll(':scope > .rm-ocard').length === opts.length && opts.every((_, idx) => {
+        const v = view(idx);
+        const card = area.querySelector(`:scope > [data-card="${idx}"]`);
+        const btn = card?.querySelector(':scope > .rm-option');
+        if (!btn) return false;
+        if ((card.dataset.st || '') !== v.tst) { if (v.tst) card.dataset.st = v.tst; else delete card.dataset.st; }
+        const tg = card.querySelector(':scope > .rm-tags');
+        if ((tg?.outerHTML || '') !== v.tagHtml) { tg?.remove(); if (v.tagHtml) card.insertAdjacentHTML('afterbegin', v.tagHtml); }
+        const fill = btn.querySelector(':scope > .rm-fill');
+        if (fill) { fill.classList.remove('is-grow'); setVar(fill, '--p', v.pct / 100); }     // hết hoạt ảnh mọc -> transition tự trượt
+        const sd = btn.querySelector(':scope > .rm-oside');
+        if ((sd?.__h ?? sd?.outerHTML ?? '') !== v.side) {              // khỏi chèn lại khi không đổi (nhãn dẫn đầu nảy lại mỗi lần)
+            sd?.remove();
+            if (v.side) { btn.insertAdjacentHTML('beforeend', v.side); btn.lastElementChild.__h = v.side; }
+        }
+        const vh = btn.querySelector('.rm-otext > .rm-vh');
+        if ((vh?.outerHTML || '') !== v.vh) { vh?.remove(); if (v.vh) btn.querySelector('.rm-otext')?.insertAdjacentHTML('beforeend', v.vh); }
+        return true;
+    })) return void renderOptionTalk(i);           // khay "ai chọn gì" tự so chữ ký, đổi mới vẽ
+    area.innerHTML = opts.map((opt, idx) => {
+        const { picked, isCorrect, isWrong, isRef, pct, wasPct, side, tagHtml, vh, tst } = view(idx);
+        const cls = ['rm-option'];
+        if (isCorrect) cls.push('correct');
+        else if (isWrong) cls.push('wrong');
+        else if (picked) cls.push('picked');
+        if (isRef) cls.push('shown-ref');
+        if (!canAnswer(i)) cls.push('rm-locked');
+        if (editingOpt === idx) cls.push('is-editing');
+        if (optimistic['q' + i] && optimistic['q' + i].i === idx) cls.push('is-sending');
+        const textHtml = editingOpt === idx
+            ? `<span class="rm-md" contenteditable="true" data-live-edit="opttext:${idx}" data-placeholder="Nội dung phương án ${L(idx)}…">${renderRich(opt)}</span>`
+            : `<span class="rm-md">${renderRich(opt)}</span>`;
+        // Thẻ = ô chọn + KHAY gắn ngay dưới (giải thích · lý do · ai chọn gì · nhận xét, do
+        // room-answer.js · renderOptionTalk đổ vào). Khay nằm NGOÀI <button> vì có ô gõ bên trong.
         const card = ['rm-ocard', 'o' + (idx % 4)];
         if (isCorrect) card.push('is-correct'); else if (isWrong) card.push('is-wrong'); else if (picked) card.push('is-picked');
         // Đã chốt: ô không đúng mà mình cũng không chọn -> mờ đi, mắt dồn vào ô xanh (đúng) / đỏ (mình sai)
@@ -687,13 +716,13 @@ function renderOptions(i, q, opts, mine, chosen, announced, shown, refIdx, stats
         if (picked) card.push('is-mine');          // ô mình chọn (kể cả khi đã thành xanh / đỏ) -> dấu ✓ / ✗ ở chữ cái
         if (justAnn && (isCorrect || isWrong)) card.push('is-stamp');
         if (justPick && picked) card.push('is-justpicked');
-        return `<div class="${card.join(' ')}" data-card="${idx}"${tst ? ` data-st="${tst}"` : ''}>${tagHtml.length ? `<span class="rm-tags" aria-hidden="true">${tagHtml.map(([k, t, ic]) => `<b class="rm-tg is-${k}"><i class="fas ${ic}"></i>${t}</b>`).join('')}</span>` : ''}<button type="button" data-opt="${idx}" class="${cls.join(' ')}" title="${canAnswer(i) ? `Chọn ${L(idx)} (phím ${L(idx)})` : ''}">
+        return `<div class="${card.join(' ')}" data-card="${idx}"${tst ? ` data-st="${tst}"` : ''}>${tagHtml}<button type="button" data-opt="${idx}" class="${cls.join(' ')}" title="${canAnswer(i) ? `Chọn ${L(idx)} (phím ${L(idx)})` : ''}">
             ${showStats ? `<span class="rm-fill ${wasPct !== pct ? 'is-grow' : ''}" style="--p:${pct / 100};--from:${wasPct / 100}"></span>` : ''}
             <span class="rm-opt-edit" data-edit-opt-text="${idx}" title="Sửa nội dung phương án ${L(idx)}"><i class="fas fa-pen"></i></span>
             <span class="rm-letter">${L(idx)}</span>
             <span class="rm-otext">
                 ${textHtml}
-                ${tags.length ? `<span class="rm-vh">${tags.map(([, t]) => t.toLowerCase()).join(', ')}</span>` : ''}
+                ${vh}
             </span>
             ${side}
         </button><div class="rm-odisc hidden" data-odisc="${idx}"></div></div>`;

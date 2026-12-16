@@ -268,9 +268,20 @@ export function sanitizeHtml(html) {
 }
 
 /** Nội dung của phòng có thể là HTML (sửa tại chỗ) hoặc Markdown (từ file đề). */
+// Mỗi snapshot dựng lại Giải thích / Ghi nhớ / Mở rộng của câu đang xem bằng parseMarkdown dù chữ không đổi — nhớ sẵn kết quả
+const richMemo = new Map();
 export function renderRich(text) {
     const v = String(text ?? '');
     if (!v.trim()) return '';
+    let html = richMemo.get(v);
+    if (html === undefined) {
+        html = renderRichRaw(v);
+        if (richMemo.size > 300) richMemo.delete(richMemo.keys().next().value);
+        richMemo.set(v, html);
+    }
+    return html;
+}
+function renderRichRaw(v) {
     // Có ```svg / <svg> (từ file) thì là Markdown -> parseMarkdown dựng khung hình; <div data-svg> là HTML đã lưu
     // <br> riêng lẻ KHÔNG đủ để coi là HTML: Markdown từ file hay có "- ý<br>- ý" trong ô bảng — coi nhầm là HTML thì
     // mọi dấu xuống dòng, **đậm**, bảng của cả Ghi nhớ / Mở rộng dính thành một cục. HTML đã lưu không có ký tự xuống dòng.

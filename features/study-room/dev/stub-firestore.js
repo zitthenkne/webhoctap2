@@ -316,7 +316,8 @@ if (new URLSearchParams(location.search).get('split') && Array.isArray(sess.ques
 
 const listeners = [];
 window.__stubStore = store;   // cho script kiểm thử đọc thẳng dữ liệu giả (vd. đếm vật trên bảng trắng)
-const notify = () => listeners.forEach(l => l());
+// Giống Firestore thật: một lần ghi chỉ báo cho listener nghe ĐÚNG doc đó hoặc collection chứa nó (không truyền paths = báo tất cả)
+const notify = (paths) => listeners.forEach(l => l(paths));
 const pathOf = (r) => r.path;
 
 export const doc = (_db, ...p) => ({ path: p.join('/') });
@@ -327,18 +328,20 @@ export const query = (ref, ...cs) => ({ ...ref, __w: cs.filter(c => c && c.__w).
 export const where = (field, op, value) => ({ __w: [field, op, value] });
 export const orderBy = (field, dir = 'asc') => ({ __o: [field, dir] });
 export const limit = () => ({});
-export const serverTimestamp = () => { const t = Date.now(); return { toDate: () => new Date(t), toMillis: () => t }; };
+// ?skew=<ms>: giờ "máy chủ" lệch so với máy này — thử đồng hồ chung (room-state.js). Giờ thật lấy từ performance (Date.now đã bị trang phòng chỉnh)
+const SKEW = Number(new URLSearchParams(location.search).get('skew')) || 0;
+export const serverTimestamp = () => { const t = Math.round(performance.timeOrigin + performance.now()) + SKEW; return { toDate: () => new Date(t), toMillis: () => t }; };
 export const arrayUnion = (v) => ({ __union: v });
 export const arrayRemove = (v) => ({ __remove: v });
 export const deleteField = () => ({ __delete: true });
 // Lô ghi thật (bảng trắng ghi theo lô): gom thao tác rồi áp một lượt khi commit
 export const writeBatch = () => {
-    const ops = [];
+    const ops = [], touched = [];
     return {
-        set(ref, data, opts) { ops.push(() => { store[pathOf(ref)] = (opts?.merge || opts?.mergeFields) ? { ...(store[pathOf(ref)] || {}), ...data } : { ...data }; }); },
-        update(ref, patch) { ops.push(() => { store[pathOf(ref)] = store[pathOf(ref)] || {}; applyPatch(store[pathOf(ref)], patch); }); },
-        delete(ref) { ops.push(() => { delete store[pathOf(ref)]; }); },
-        commit: async () => { ops.forEach(f => f()); notify(); },
+        set(ref, data, opts) { touched.push(pathOf(ref)); ops.push(() => { store[pathOf(ref)] = (opts?.merge || opts?.mergeFields) ? { ...(store[pathOf(ref)] || {}), ...data } : { ...data }; }); },
+        update(ref, patch) { touched.push(pathOf(ref)); ops.push(() => { store[pathOf(ref)] = store[pathOf(ref)] || {}; applyPatch(store[pathOf(ref)], patch); }); },
+        delete(ref) { touched.push(pathOf(ref)); ops.push(() => { delete store[pathOf(ref)]; }); },
+        commit: async () => { ops.forEach(f => f()); notify(touched); },
     };
 };
 
@@ -360,22 +363,22 @@ function applyPatch(target, patch) {
 
 export async function setDoc(ref, data, opts) {
     store[pathOf(ref)] = opts?.merge ? { ...(store[pathOf(ref)] || {}), ...data } : { ...data };
-    notify();
+    notify([pathOf(ref)]);
 }
 export class FieldPath { constructor(...seg) { this.seg = seg; } }
 export async function updateDoc(ref, patch, value) {
     if (patch instanceof FieldPath) patch = { [patch.seg.join('.')]: value };      // dạng updateDoc(ref, new FieldPath(...), giá trị)
     store[pathOf(ref)] = store[pathOf(ref)] || {};
     applyPatch(store[pathOf(ref)], patch);
-    notify();
+    notify([pathOf(ref)]);
 }
 export async function addDoc(col, data) {
     const id = 'x' + Math.random().toString(36).slice(2, 8);
     store[`${pathOf(col)}/${id}`] = data;
-    notify();
+    notify([`${pathOf(col)}/${id}`]);
     return { id };
 }
-export async function deleteDoc(ref) { delete store[pathOf(ref)]; notify(); }
+export async function deleteDoc(ref) { delete store[pathOf(ref)]; notify([pathOf(ref)]); }
 export async function getDoc(ref) {
     const d = store[pathOf(ref)];
     return { exists: () => !!d, data: () => d, id: pathOf(ref).split('/').pop() };
@@ -398,11 +401,15 @@ export async function getDocs(q) {
 }
 export function onSnapshot(refOrQuery, cb) {
     const path = pathOf(refOrQuery);
-    const emit = () => {
+    const emit = (paths) => {
+        const hit = !paths || paths.some(p => (refOrQuery.isCol ? p.startsWith(path + '/') && !p.slice(path.length + 1).includes('/') : p === path));
+        if (!hit) return;
         if (refOrQuery.isCol) {
             const docs = docsIn(path, refOrQuery.__w, refOrQuery.__o);
-            cb({ forEach: (f) => docs.forEach(f), size: docs.length, docs, metadata: { hasPendingWrites: false },
-                docChanges: () => docs.map(d => ({ type: 'added', doc: d })) });      // bản stub: coi mọi doc là "thêm/đổi" mỗi lần phát
+            const ch = paths ? docs.filter(d => paths.includes(path + '/' + d.id)).map(d => ({ type: 'modified', doc: d }))
+                .concat(paths.filter(p => p.startsWith(path + '/') && !store[p]).map(p => ({ type: 'removed', doc: { id: p.split('/').pop(), data: () => undefined } })))
+                : docs.map(d => ({ type: 'added', doc: d }));
+            cb({ forEach: (f) => docs.forEach(f), size: docs.length, docs, metadata: { hasPendingWrites: false }, docChanges: () => ch });
         } else {
             const d = store[path];
             cb({ exists: () => !!d, data: () => d, metadata: { hasPendingWrites: false } });

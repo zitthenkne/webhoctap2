@@ -569,7 +569,8 @@ function placeNotebook() {
     if (!nb || !side || !pane || !main || !hub) return;
     // Đang lật trang (đổi câu: .rm-col-main trượt bằng transform) thì số đo lệch -> tưởng màn hẹp, sổ tay rơi vào cột chính và nằm luôn
     // ở đó (transform không gọi ResizeObserver). Đo lại khi hoạt ảnh xong.
-    if (main.getAnimations?.().some(a => a.playState === 'running')) return void main.addEventListener('animationend', () => placeNotebook(), { once: true });
+    // getAnimations() ép tính style cả trang — chỉ hỏi trong 1s sau khi vừa lật câu (renderLive ghi __slideAt)
+    if (performance.now() - (main.__slideAt || -1e9) < 1000 && main.getAnimations?.().some(a => a.playState === 'running')) return void main.addEventListener('animationend', () => placeNotebook(), { once: true });
     const mr = main.getBoundingClientRect();
     if (!mr.width) return;                                         // màn làm bài đang ẩn — chờ lần sau
     // ĐỌC hết số đo trước rồi mới GHI vào DOM: đọc sau khi ghi là ép trình duyệt dàn lại cả màn

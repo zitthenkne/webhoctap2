@@ -5,7 +5,41 @@
 // KHÔNG thêm cổng đăng nhập cho trang phòng, KHÔNG siết luật study_rooms/** bằng request.auth (xem khối STUDY ROOMS trong
 // firestore.rules). Chỉ tạo phòng / xóa phòng / liệt kê "phòng của tôi" mới cần đăng nhập.
 import { db } from '../../core/firebase-init.js';
-import { doc, collection, query, where, setDoc, updateDoc } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+import { doc, collection, query, where, setDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+
+// ---------- Đồng hồ chung (bản 76) ----------
+// Mốc dùng chung (giờ mở câu, hạn nộp, đếm ngược 3-2-1, hẹn giờ, lastSeen, bong bóng cảm xúc…) đều là Date.now() của máy GHI, còn máy đọc
+// so với Date.now() của CHÍNH NÓ: máy lệch giờ vài giây là đồng hồ đếm lệch, 3-2-1 không hiện, bạn bị coi là offline. Sửa một chỗ: đo độ
+// lệch với giờ máy chủ Firestore (serverTimestamp trong doc hiện diện của mình; giữ mẫu có vòng đi-về ngắn nhất) rồi cho Date.now() của
+// TRANG PHÒNG trả giờ máy chủ. Hiệu hai lần gọi (khoảng thời gian) không đổi; lệch dưới 150ms thì thôi, khỏi nhảy.
+const realNow = Date.now.bind(Date);
+let clockOff = 0, clockRtt = Infinity, clockSent = 0, clockTag = '';
+Date.now = () => realNow() + clockOff;
+/** Trộn vào lệnh ghi hiện diện của mình: `{ ...clockFields() }`. Mã `sk` để chỉ nhận đúng bản ghi của lần đo này
+ *  (tab khác cùng tài khoản ghi chung doc p_<uid>, hoặc snapshot còn mang `st` cũ). */
+export function clockFields() {
+    clockSent = realNow();
+    clockTag = Math.random().toString(36).slice(2, 8);
+    return { st: serverTimestamp(), sk: clockTag };
+}
+/** Doc hiện diện của mình về từ máy chủ, `st` đã có giá trị thật. Trả true nếu đồng hồ vừa được chỉnh. */
+export function noteServerClock(stMs, tag) {
+    if (!clockSent || tag !== clockTag || !(stMs > 0)) return false;
+    const sent = clockSent, got = realNow();
+    clockSent = 0;
+    const rtt = got - sent;
+    if (rtt < 0 || rtt > 5000) return false;
+    const off = Math.round(stMs - (sent + got) / 2);
+    // Mẫu đi-về ngắn hơn thì tin hơn; người dùng chỉnh giờ máy giữa buổi (lệch > 2s) thì nhận luôn mẫu đủ nhanh
+    if (rtt >= clockRtt && !(rtt < 2000 && Math.abs(off - clockOff) > 2000)) return false;
+    clockRtt = rtt;
+    if (Math.abs(off - clockOff) < 150) return false;
+    const delta = off - clockOff;
+    clockOff = off;
+    window.dispatchEvent(new CustomEvent('room:clock', { detail: delta }));      // mốc "từ lúc mở trang" đã lưu thì dời theo
+    return true;
+}
+export const clockOffset = () => clockOff;
 import { formatOf } from '../quiz/quiz-essay-core.js';
 
 export const room = {

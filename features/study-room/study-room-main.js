@@ -5,7 +5,7 @@ import { auth, db } from '../../core/firebase-init.js';
 import { doc, setDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
 import { showToast } from '../../core/utils.js';
-import { room, refs, setState, subscribe, uid, canControl, hasSession, SPLIT_PRESENCE, writePresence, overlayPresence } from './room-state.js';
+import { room, refs, setState, subscribe, uid, canControl, hasSession, SPLIT_PRESENCE, writePresence, overlayPresence, clockFields, noteServerClock } from './room-state.js';
 import { AVATAR_EMOJIS, randomEmoji, avatarHtml } from './room-ui.js';
 import { initMembers, renderMembers, flushReactions, flushJoins } from './room-members.js';
 import { initLobby } from './room-lobby.js';
@@ -473,7 +473,7 @@ async function joinRoom() {
         joinedAt: Date.now(),
     }, { merge: true }).catch((e) => console.warn('Ghi thành viên chưa tới máy chủ:', e?.code || e));
     if (SPLIT_PRESENCE) writePresence({
-        online: true, lastSeen: Date.now(), cap: CAP,
+        online: true, lastSeen: Date.now(), cap: CAP, ...clockFields(),
         displayName: room.user.displayName || room.user.email?.split('@')[0] || `Khách_${uid().slice(0, 5)}`,
         emoji: room.user.emoji || null, photoURL: room.user.photoURL || null,
     });
@@ -482,7 +482,7 @@ async function joinRoom() {
 
     // Nhịp tim 60s/lần (trước 30s): mỗi nhịp là một lần ghi tới MỌI máy trong phòng — 14 người × 2 nhịp/phút ≈ 360 lượt đọc/phút.
     // Ngưỡng "quá hạn" (STALE_MS ở room-members / rooms-hub) nâng 90s -> 150s cho khớp.
-    const beat = setInterval(() => writePresence({ lastSeen: Date.now(), online: true }), 60000);
+    const beat = setInterval(() => writePresence({ lastSeen: Date.now(), online: true, ...clockFields() }), 60000);
     unsubs.push(() => clearInterval(beat));
 
     const goOffline = () => {
@@ -493,7 +493,7 @@ async function joinRoom() {
     window.addEventListener('pagehide', goOffline);
     window.addEventListener('beforeunload', goOffline);
     document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') { leaving = false; writePresence({ online: true, lastSeen: Date.now() }); }
+        if (document.visibilityState === 'visible') { leaving = false; writePresence({ online: true, lastSeen: Date.now(), ...clockFields() }); }
     });
 }
 let leaving = false;                 // tab này đang đóng (đã tự ghi offline) — đừng tự "chữa" lại thành online
@@ -585,6 +585,8 @@ function listenAll() {
             else if (v?.kind === 'mshard') { mshards[id] = v; shardsChanged = true; }
             else if (v?.uid && v.kind === 'presence') {
                 pres[v.uid] = v; liveMeta[id] = { kind: 'presence', uid: v.uid }; presChanged = true;
+                // đồng hồ chung: vừa chỉnh giờ -> ghi lại lastSeen ngay (bản đầu ghi bằng giờ máy, lệch nhiều thì cả phòng tưởng mình offline)
+                if (v.uid === uid() && v.st?.toMillis && !ch.doc.metadata?.hasPendingWrites && noteServerClock(v.st.toMillis(), v.sk)) writePresence({ online: true, lastSeen: Date.now() });
                 // Cùng tài khoản mở 2 máy/tab: máy kia đóng thì ghi online:false vào CHUNG doc p_<uid> -> cả phòng thấy mình rời dù máy này
                 // còn mở (tới nhịp tim 60s sau). Bản offline đến từ máy chủ (không phải lệnh ghi của tab này) mà tab đang hiện -> ghi lại online.
                 if (v.uid === uid() && v.online === false && !ch.doc.metadata?.hasPendingWrites && !leaving && document.visibilityState === 'visible') heal = true;
