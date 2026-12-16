@@ -1,4 +1,5 @@
 import { showToast } from '../../core/utils.js';
+import { room } from './room-state.js';
 
 const tools = () => import('./room-tools.js');
 const extras = () => import('./room-extras.js');
@@ -37,8 +38,20 @@ export function runPersonalTool(id) {
     return load(id).then(m => m.run(id), () => showToast('Tính năng đang cập nhật', 'info'));
 }
 
+// Nút công cụ đầu thẻ đề: bấm lần nữa khi khung đang mở = đóng
+document.addEventListener('click', (e) => {
+    const b = e.target.closest?.('[data-qtool]');
+    if (!b) return;
+    const id = b.dataset.qtool;
+    const panel = document.getElementById(id === 'calc' ? 'qt-calc' : 'qt-scratch');
+    if (id !== '5050' && panel && !panel.hidden && panel.getBoundingClientRect().width) return void panel.querySelector('.qt-x')?.click();
+    runPersonalTool(id);
+});
+
 export function stageRendered(ctx) {
     latestCtx = ctx;
+    const b5 = document.querySelector('[data-qtool="5050"]');
+    if (b5) b5.hidden = room.session?.allow5050 !== true;
     for (const m of new Set(loaded.values())) m.onRender?.(ctx);
     if (!preloaded) {
         preloaded = true;

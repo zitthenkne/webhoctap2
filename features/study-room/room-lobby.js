@@ -157,7 +157,8 @@ function paintRollcall() {
     if (!box) return;
     const rc = room.roomDoc?.rollCall;
     const show = inLobby() && rc?.at && Date.now() - rc.at < 120000 && rc.at > rollAck
-        && rc.byUid !== uid() && !me()?.lobbyReady;
+        && rc.byUid !== uid() && !me()?.lobbyReady
+        && el('name-modal')?.classList.contains('hidden') !== false;   // khách đang nhập tên: đừng che nút Vào phòng
     box.classList.toggle('hidden', !show);
     if (show && rollShown !== rc.at) {
         rollShown = rc.at;
@@ -171,6 +172,7 @@ function paintRollcall() {
 let cheered = false;                 // đã bắn pháo giấy cho lượt "cả phòng sẵn sàng" này chưa
 let prevReady = null;                // uid -> sẵn sàng? (để ghi "X đã sẵn sàng" vào khung trò chuyện)
 let bubbleTimer = null;
+const seenSeats = new Set();         // ghế đã vẽ (để chỉ ghế mới có hiệu ứng vào bàn)
 
 export function renderLobby() {
     const grid = el('lobby-members');
@@ -187,6 +189,7 @@ export function renderLobby() {
             if (nowReady.get(m.uid) && prevReady.get(m.uid) === false) pushLobbyLog(`✅ ${m.displayName || 'Một bạn'} đã sẵn sàng`);
         });
     }
+    const wasReady = prevReady;
     prevReady = nowReady;
 
     // --- Tên phòng (đặt ở trang chủ) lên băng-rôn ---
@@ -199,12 +202,18 @@ export function renderLobby() {
     const list = room.members.slice().sort((a, b) =>
         (isOnline(b) - isOnline(a)) || ((b.lobbyReady ? 1 : 0) - (a.lobbyReady ? 1 : 0)));
     let bubbling = false;
-    const seats = list.map(m => {
+    // Ghế xếp quanh bàn tròn: chia đều trên vành elip, bắt đầu từ đỉnh bàn
+    const N = list.length;
+    const seats = list.map((m, k) => {
+        const a = (-90 + 360 * k / Math.max(N, 1)) * Math.PI / 180;
+        const pos = `--x:${(50 + 50 * Math.cos(a)).toFixed(1)}%;--y:${(50 + 50 * Math.sin(a)).toFixed(1)}%`;
         const mine = m.uid === uid();
         const role = roleOf(m);
         const bub = m.reaction?.e && Date.now() - (m.reaction.at || 0) < BUBBLE_MS;
         if (bub) bubbling = true;
-        return `<div class="rm-seat ${mine ? 'is-me' : ''} ${isOnline(m) ? '' : 'rm-offline'} ${m.lobbyReady ? 'is-ready' : ''}" data-uid="${escapeHtml(m.uid)}">
+        // Hiệu ứng CHỈ cho ghế mới vào / người vừa bấm sẵn sàng (vẽ lại cả lưới mỗi lần, đừng để mọi ghế nảy lại)
+        const fx = (!seenSeats.has(m.uid) ? ' is-new' : '') + (m.lobbyReady && wasReady?.get(m.uid) === false ? ' is-justready' : '');
+        return `<div class="rm-seat ${mine ? 'is-me' : ''} ${isOnline(m) ? '' : 'rm-offline'} ${m.lobbyReady ? 'is-ready' : ''}${fx}" data-uid="${escapeHtml(m.uid)}" style="${pos};--i:${k}">
             ${bub ? `<span class="rm-seat-bubble">${escapeHtml(m.reaction.e)}</span>` : ''}
             <div class="rm-seat-av">
                 ${role === 'host' || role === 'owner' ? '<span class="rm-seat-crown">👑</span>' : ''}
@@ -217,6 +226,8 @@ export function renderLobby() {
         </div>`;
     });
     grid.innerHTML = seats.join('');
+    grid.classList.toggle('is-crowded', N > 8);
+    list.forEach(m => seenSeats.add(m.uid));
     clearTimeout(bubbleTimer);
     if (bubbling) bubbleTimer = setTimeout(renderLobby, BUBBLE_MS + 150);
 
@@ -226,15 +237,17 @@ export function renderLobby() {
     const pct = online.length ? Math.round(100 * ready.length / online.length) : 0;
     const fill = el('lobby-ready-fill');
     if (fill) fill.style.width = pct + '%';
+    el('lobby-table')?.style.setProperty('--pct', pct);
     const track = fill?.parentElement;
     const allReady = online.length >= 2 && ready.length === online.length;
     track?.classList.toggle('is-full', allReady);
     const label = el('lobby-ready-label');
     if (label) {
-        label.textContent = !online.length ? 'Đang chờ mọi người…'
-            : allReady ? '🎉 Cả phòng sẵn sàng!'
-            : !ready.length ? 'Chưa ai bấm sẵn sàng'
-            : `${ready.length}/${online.length} đã sẵn sàng`;
+        // Mặt bàn: số to + một dòng nhỏ
+        const [big, small] = !online.length ? ['…', 'đang chờ mọi người']
+            : allReady ? ['🎉', 'cả phòng sẵn sàng!']
+            : [`${ready.length}/${online.length}`, 'đã sẵn sàng'];
+        label.innerHTML = `<b>${big}</b><small>${small}</small>`;
     }
     if (allReady && !cheered) {
         cheered = true;
@@ -255,7 +268,7 @@ export function renderLobby() {
         s.classList.toggle('is-now', n === cur);
     });
     const sq = el('step-quiz-text');
-    if (sq) sq.textContent = next ? `${next.title} · ${next.qCount} câu` : (canControl() ? 'Bạn chọn đề ở khối bên dưới' : 'Chủ trì đang chọn…');
+    if (sq) sq.textContent = next ? `${next.title} · ${next.qCount} câu` : (canControl() ? 'Chọn đề ở tab 📖 Đề' : 'Chủ trì đang chọn đề…');
 
     // --- Nút "Tôi sẵn sàng" ---
     const btn = el('lobby-ready-btn');
@@ -307,6 +320,7 @@ export function renderLobby() {
     if (recap) {
         const show = !!(live?.ended && live.title);
         recap.classList.toggle('hidden', !show);
+        document.querySelector('[data-ltab="recap"]')?.toggleAttribute('hidden', !show);
         if (show && changed('recap', [live, canControl()])) {
             const when = live.endedAt ? new Date(live.endedAt) : null;
             recap.innerHTML = `<span class="rm-recap-ic">🗂️</span>
@@ -322,10 +336,46 @@ export function renderLobby() {
     paintSchedule();
     paintRollcall();
     renderFeed();
+    if (inLobby()) requestAnimationFrame(paintTabInk);
+}
+
+// Vệt nền trượt dưới tab đang chọn (đo khi sảnh đang hiện — sảnh ẩn thì đo ra 0)
+function paintTabInk() {
+    const bar = document.querySelector('.rm-lt-tabs');
+    const on = bar?.querySelector('.rm-lt-tab.on');
+    if (!on || !on.offsetWidth) return;
+    bar.style.setProperty('--ink-x', on.offsetLeft + 'px');
+    bar.style.setProperty('--ink-w', on.offsetWidth + 'px');
+    bar.classList.add('has-ink');
+}
+addEventListener('resize', () => requestAnimationFrame(paintTabInk));
+
+// ---------- Tab dưới bàn tròn: Đề · Trò chuyện · Mục tiêu · Buổi trước ----------
+function setLTab(t) {
+    document.querySelectorAll('[data-ltab]').forEach(b => {
+        const on = b.dataset.ltab === t;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-selected', String(on));
+        if (on) b.classList.remove('has-new');
+    });
+    document.querySelectorAll('[data-lpane]').forEach(p => { p.hidden = p.dataset.lpane !== t; });
+    paintTabInk();
+    const box = el('lobby-log');
+    if (t === 'chat' && box) box.scrollTop = box.scrollHeight;
 }
 
 // ---------- Khởi tạo ----------
 export function initLobby() {
+    document.querySelector('.rm-lt-tabs')?.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-ltab]');
+        if (b) setLTab(b.dataset.ltab);
+    });
+    // Tin mới khi đang ở tab khác -> chấm hồng trên tab Trò chuyện
+    const log = el('lobby-log');
+    if (log) new MutationObserver(() => {
+        const b = document.querySelector('[data-ltab="chat"]');
+        if (b && !b.classList.contains('on')) b.classList.add('has-new');
+    }).observe(log, { childList: true });
     // Băng cảm xúc: bấm là emoji bay lên cho cả phòng thấy (+ nổi trên ghế của mình)
     const bar = el('lobby-emoji');
     if (bar) {
@@ -406,7 +456,7 @@ export function initLobby() {
         if (!b) return;
         const act = b.dataset.wait;
         if (act === 'board') document.querySelector('#stage-tabs [data-stage="board"]')?.click();
-        else if (act === 'chat') el('lobby-chat-input')?.focus();
+        else if (act === 'chat') { setLTab('chat'); el('lobby-chat-input')?.focus(); }
         else if (act === 'poke') {
             systemMessage(`${myName()} hối chủ trì mở đề rồi kìa! 🔔`);
             showToast('Đã nhắc chủ trì!', 'success', 1600);

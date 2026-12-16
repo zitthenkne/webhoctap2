@@ -226,6 +226,19 @@ if (view === 'lobby' && new URLSearchParams(location.search).get('rich')) {
             { question: 'ADH tác động chủ yếu ở đâu?', answers: ['Ống lượn gần', 'Quai Henle', 'Ống góp', 'Cầu thận'], correct: 2, topic: 'Lọc cầu thận', level: 'Thông hiểu' },
         ],
     };
+    // thư viện có nhiều đề + thư mục để thử khung "Đề trong thư viện"
+    const lib = [
+        ['quiz_tim_2', 'Sinh lý tim mạch — đề ôn tập 2', 40, 'f_tim', 1], ['quiz_tim_1', 'Sinh lý tim mạch — đề 1', 35, 'f_tim', 3],
+        ['quiz_ecg', 'Đọc ECG cơ bản: rối loạn nhịp, block, thiếu máu cơ tim', 24, 'f_tim', 6], ['quiz_than_2', 'Thận — tiết niệu (đề 2)', 30, 'f_than', 8],
+        ['quiz_nt', 'Nội tiết: đái tháo đường, tuyến giáp, thượng thận', 50, 'f_nt', 12], ['quiz_hh', 'Hô hấp — khí máu động mạch', 18, '', 20],
+        ['quiz_nhi', 'Nhi khoa — sốt co giật, tiêu chảy cấp', 0, 'f_nhi', 30],
+    ];
+    lib.forEach(([id, title, n, folderId, d]) => { store['quiz_sets/' + id] = { title, userId: 'u1', questionCount: n, folderId, createdAt: { seconds: Math.floor((now - d * 86400000) / 1000) }, questions: [] }; });
+    Object.assign(store['quiz_sets/quiz_than_1'], { questionCount: 3, folderId: 'f_than', createdAt: { seconds: Math.floor((now - 9 * 86400000) / 1000) } });
+    try {
+        localStorage.setItem('libFolderCache_u1', JSON.stringify({ v: 3, at: now, list: [{ id: 'f_tim', name: 'Tim mạch' }, { id: 'f_than', name: 'Thận' }, { id: 'f_nt', name: 'Nội tiết' }, { id: 'f_nhi', name: 'Nhi' }] }));
+        localStorage.setItem('quizAttemptCache_u1', JSON.stringify({ lastSync: now, map: { quiz_tim_1: { s: 28, t: 35 }, quiz_than_1: { s: 2, t: 3 } } }));
+    } catch (e) {}
     store['study_rooms/demo/messages/l1'] = { type: 'chat', uid: 'u2', displayName: 'Minh Anh', text: 'Mọi người ơi 8h mình bắt đầu nha 🙌', createdAt: at(30) };
     store['study_rooms/demo/messages/l2'] = { type: 'chat', uid: 'u3', displayName: 'Bảo Ngọc', text: 'Ok, mình ôn lại **điện thế hoạt động** trước đã', createdAt: at(40) };
     store['study_rooms/demo/messages/l3'] = { type: 'chat', uid: 'u1', displayName: 'Việt Thành', text: 'Đề 40 câu, có 6 ca lâm sàng nha', createdAt: at(50) };

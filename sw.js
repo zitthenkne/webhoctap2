@@ -4,7 +4,7 @@
 //    có mạng là máy tự lấy bản mới. Chỉ tăng khi thêm / bớt / đổi tên file trong urlsToCache (để nạp sẵn đúng bộ cho offline).
 //  - CDN_CACHE: thư viện + phông từ CDN (URL có phiên bản, gần như bất biến) → GIỮ qua các phiên bản.
 //  - IMG_CACHE: ảnh tải lúc chạy (nền, avatar, ảnh bệnh án) → giữ qua các phiên bản, tối đa IMG_MAX mục.
-const CACHE_NAME = 'zitthenkne-v406';
+const CACHE_NAME = 'zitthenkne-v407';
 const CDN_CACHE = 'zitthenkne-cdn';
 const IMG_CACHE = 'zitthenkne-img';
 const IMG_MAX = 600;
@@ -191,6 +191,7 @@ const urlsToCache = [
   'features/study-room/tailwind-phong.css',
   'features/study-room/study-room-min.css',
   'features/study-room/study-room-flow.css',
+  'features/study-room/study-room-lobby.css',
   'features/study-room/fa-phong/fa-phong.css',
   'features/study-room/fa-phong/solid.woff2',
   'features/study-room/fa-phong/regular.woff2',

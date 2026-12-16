@@ -175,6 +175,8 @@ let lib = null;          // [{id, title, n, at, folder}] đã lọc thùng rác,
 let libAt = 0;           // lần làm tươi gần nhất
 let libHits = [];        // các dòng đang hiện (sau khi lọc)
 let libSel = 0;          // dòng đang chọn bằng phím ↑/↓
+let libFolder = '';      // thư mục đang lọc ('' = tất cả)
+let libNeedle = '';
 const LIB_MAX = 80;      // vẽ tối đa ngần này dòng — gõ tìm để thu hẹp
 const canUseLib = () => room.user && !room.user.isAnonymous && !room.user.isGuest;
 const msOf = (t) => t?.toMillis?.() ?? (t?.seconds ? t.seconds * 1000 : Date.parse(t) || 0);
@@ -193,6 +195,8 @@ function refreshLibrary() {
     return (libWarm = fetchAllQuizMeta(uid()).then(list => {
         writeMetaCache(uid(), list);      // thư viện trang chủ cũng mở nhanh hơn nhờ lượt này
         lib = toRows(list);
+        const n = el('lib-launch-n');
+        if (n) n.textContent = `${lib.length} đề · gõ tên hoặc thư mục`;
         paintLibrary();
     }).catch(err => {
         console.error('Lỗi tải thư viện:', err);
@@ -225,21 +229,31 @@ function noteInfo(id, data, fromServer) {
 const readAttempts = () => { try { return JSON.parse(localStorage.getItem('quizAttemptCache_' + uid()) || 'null'); } catch (e) { return null; } };
 const day = (ms) => ms ? new Date(ms).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '';
 
+// Màu ô theo thư mục — cùng thư mục cùng màu, nhìn là nhận ra
+const hueOf = (t) => { let h = 0; for (const c of t || '') h = (h * 31 + c.charCodeAt(0)) % 360; return t ? h : 340; };
+const foldKeep = (t) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
+function hl(text) {
+    const f = foldKeep(text);
+    const i = libNeedle && f.length === text.length ? f.indexOf(libNeedle) : -1;
+    if (i < 0) return escapeHtml(text);
+    const k = i + libNeedle.length;
+    return `${escapeHtml(text.slice(0, i))}<mark>${escapeHtml(text.slice(i, k))}</mark>${escapeHtml(text.slice(k))}`;
+}
 function rowInner(r, fast, att) {
     const inf = readInfo()[r.id];
     const n = inf?.n ?? r.n;
     const a = att?.map?.[r.id];
     const sub = [
-        r.folder && '📁 ' + escapeHtml(r.folder),
+        a ? `<span class="is-ok">✓ ${a.s}/${a.t}</span>` : att?.lastSync > 0 ? '<span class="is-new">chưa làm</span>' : '',
+        r.folder && !libFolder && `<span class="is-dir" style="--h:${hueOf(r.folder)}">${hl(r.folder)}</span>`,
         inf?.c && `<span class="is-case">${inf.c} ca chùm</span>`,
         inf?.e && `${inf.e} tự luận`,
-        inf?.k && `<span class="is-warn">⚠ ${inf.k} câu thiếu đáp án</span>`,
-        a ? `<span class="is-ok">✓ lần trước ${a.s}/${a.t}</span>` : att?.lastSync > 0 ? 'chưa làm' : '',
+        inf?.k && `<span class="is-warn">⚠ ${inf.k} thiếu đáp án</span>`,
         day(r.at),
-    ].filter(Boolean).join(' · ');
-    return `<span class="rm-lib-ic">${fast.has(r.id) ? '<i class="fas fa-bolt"></i>' : '<i class="fas fa-file-lines"></i>'}</span>
-        <span class="rm-lib-main"><b>${escapeHtml(r.title)}</b><small>${sub}</small></span>
-        <span class="rm-lib-n${n ? '' : ' is-wait'}"><b>${n || '…'}</b>câu</span>`;
+    ].filter(Boolean).join('<i class="rm-lib-dot"></i>');
+    return `<span class="rm-lib-ic${n ? '' : ' is-wait'}" style="--h:${hueOf(r.folder)}"><b>${n || '…'}</b>câu${fast.has(r.id) ? '<i class="fas fa-bolt" title="Có sẵn trên máy"></i>' : ''}</span>
+        <span class="rm-lib-main"><b>${hl(r.title)}</b><small>${sub}</small></span>
+        <i class="fas fa-arrow-right rm-lib-go"></i>`;
 }
 
 // Chỉ thay RUỘT một dòng (không thay cả nút): đang nhấn chuột xuống mà nút bị thay thì cú bấm mất
@@ -252,15 +266,20 @@ function patchRow(id) {
 function paintLibrary() {
     const rows = el('lib-rows');
     if (!rows || !lib) return;
-    const needle = fold(el('lib-search')?.value || '');
-    libHits = needle ? lib.filter(r => fold(r.title + ' ' + r.folder).includes(needle)) : lib;
+    libNeedle = fold(el('lib-search')?.value || '').trim();
+    const dirs = new Map();
+    lib.forEach(r => r.folder && dirs.set(r.folder, (dirs.get(r.folder) || 0) + 1));
+    if (!dirs.has(libFolder)) libFolder = '';
+    el('lib-folders').innerHTML = dirs.size ? [['', lib.length], ...[...dirs].sort((a, b) => b[1] - a[1])].map(([f, c]) =>
+        `<button type="button" class="rm-lib-dir${f === libFolder ? ' on' : ''}" data-lib-folder="${escapeHtml(f)}" aria-pressed="${f === libFolder}"${f ? ` style="--h:${hueOf(f)}"` : ''}>${f ? escapeHtml(f) : 'Tất cả'}<b>${c}</b></button>`).join('') : '';
+    libHits = lib.filter(r => (!libFolder || r.folder === libFolder) && (!libNeedle || fold(r.title + ' ' + r.folder).includes(libNeedle)));
     libSel = Math.min(libSel, Math.max(0, libHits.length - 1));
-    el('lib-count').textContent = needle ? `${libHits.length}/${lib.length} đề` : `${lib.length} đề`;
+    el('lib-count').textContent = libHits.length === lib.length ? `${lib.length} đề` : `${libHits.length}/${lib.length}`;
     const fast = getOfflineIdsSync();
     const att = readAttempts();
-    rows.innerHTML = !lib.length ? '<p class="rm-lib-empty">Thư viện của bạn đang trống.</p>'
-        : !libHits.length ? '<p class="rm-lib-empty">Không có đề nào khớp.</p>'
-        : libHits.slice(0, LIB_MAX).map((r, k) => `<button type="button" role="option" data-quiz="${escapeHtml(r.id)}" class="rm-lib-row${k === libSel ? ' is-sel' : ''}" aria-selected="${k === libSel}"${fast.has(r.id) ? ' title="Đã lưu trên máy — mở tức thì"' : ''}>
+    rows.innerHTML = !lib.length ? '<p class="rm-lib-empty"><span>📭</span>Thư viện trống — tải file hoặc dán đề bên dưới.</p>'
+        : !libHits.length ? `<p class="rm-lib-empty"><span>🔍</span>Không có đề nào khớp${libNeedle ? ` “${escapeHtml(el('lib-search').value.trim())}”` : ''}.</p>`
+        : libHits.slice(0, LIB_MAX).map((r, k) => `<button type="button" role="option" data-quiz="${escapeHtml(r.id)}" class="rm-lib-row${k === libSel ? ' is-sel' : ''}" aria-selected="${k === libSel}">
             ${rowInner(r, fast, att)}</button>`).join('')
             + (libHits.length > LIB_MAX ? `<p class="rm-lib-empty">… còn ${libHits.length - LIB_MAX} đề — gõ tên để tìm.</p>` : '');
     fillInfo();
@@ -293,14 +312,19 @@ async function fillInfo() {
 function toggleLibraryList() {
     const box = el('library-quiz-list');
     if (!box) return;
-    if (box.childElementCount) { box.innerHTML = ''; return; }
+    if (box.childElementCount) return closeLib();
     if (!canUseLib()) return showToast('Đăng nhập để dùng thư viện của bạn.', 'warning');
     box.innerHTML = `<div class="rm-lib">
-        <label class="rm-lib-head"><i class="fas fa-magnifying-glass"></i>
-            <input id="lib-search" type="search" placeholder="Tìm đề hoặc thư mục…" title="Gõ không dấu cũng được · ↑↓ chọn · Enter mở" autocomplete="off" enterkeyhint="go">
-            <span id="lib-count" class="rm-lib-count"></span></label>
-        <div id="lib-rows" class="rm-lib-rows rm-scroll" role="listbox"></div></div>`;
+        <div class="rm-lib-head">
+            <label class="rm-lib-search"><i class="fas fa-magnifying-glass"></i>
+                <input id="lib-search" type="search" placeholder="Tìm đề…" title="Gõ không dấu cũng được · ↑↓ chọn · Enter mở" autocomplete="off" enterkeyhint="go">
+                <span id="lib-count" class="rm-lib-count"></span></label>
+            <button type="button" class="rm-lib-x" data-lib-close aria-label="Đóng thư viện"><i class="fas fa-xmark"></i></button>
+        </div>
+        <div id="lib-folders" class="rm-lib-dirs"></div>
+        <div id="lib-rows" class="rm-lib-rows rm-scroll" role="listbox" aria-label="Đề trong thư viện"></div></div>`;
     libSel = 0;
+    libFolder = '';
     if (!lib) { const c = readMetaCache(uid()); if (c) lib = toRows(c); }
     if (lib) paintLibrary();
     else el('lib-rows').innerHTML = '<span class="rm-sk rm-lib-sk"></span>'.repeat(4);
@@ -309,8 +333,12 @@ function toggleLibraryList() {
     if (matchMedia('(pointer: fine)').matches) el('lib-search').focus();
 }
 
+function closeLib() {
+    el('library-quiz-list').innerHTML = '';
+    el('library-quiz-btn')?.focus({ preventScroll: true });
+}
 function onLibKey(e) {
-    if (e.key === 'Escape') { el('library-quiz-list').innerHTML = ''; el('library-quiz-btn')?.focus(); return; }
+    if (e.key === 'Escape') return closeLib();
     if (e.key === 'Enter') { e.preventDefault(); if (libHits[libSel]) pickFromLibrary(libHits[libSel].id); return; }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     e.preventDefault();
@@ -1174,6 +1202,9 @@ export function initQuizControl() {
     ['library-quiz-list', 'recent-quizzes'].forEach(id => {
         const box = el(id);
         box?.addEventListener('click', (e) => {
+            if (e.target.closest('[data-lib-close]')) return closeLib();
+            const f = e.target.closest('[data-lib-folder]');
+            if (f) { libFolder = f.dataset.libFolder; libSel = 0; paintLibrary(); return; }
             const b = e.target.closest('[data-quiz]');
             if (b) pickFromLibrary(b.dataset.quiz);
         });

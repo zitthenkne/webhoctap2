@@ -239,6 +239,7 @@ export function renderQuiz() {
     toggle(el('quiz-result'), ended);
     toggle(el('host-bar'), active && !ended && canControl());
     toggle(el('lobby-host-setup'), !active && canControl());
+    toggle(el('lobby-start-bar'), !active && canControl());
     toggle(el('lobby-waiting'), !active && !canControl());
 
     const badge = el('session-badge');
@@ -322,7 +323,7 @@ function renderLive() {
             : [m.uid, m.displayName, m.emoji, m.online, at(m.answers), at(m.flags), at(m.marks), at(m.ready), at(m.unclear), at(m.dissent), at(m.diff),
                 mapOpen ? m.cursor : m.cursor === i, m.team, at(m.args), m.agree, m.slow, m.rf?.[qk]?.elim, doneCount(m)]),   // doneCount = đường đua
     ])) {
-        try { flowRendered({ index: i, phase: isAnnounced(i) ? 'done' : (isEssay(q) || myAnswer(i)) ? 'talk' : 'pick', total: room.session?.questions?.length || 0 }); } catch (e) {}
+        try { flowRendered({ index: i, phase: isShown(i) ? 'done' : (isEssay(q) || myAnswer(i)) ? 'talk' : 'pick', total: room.session?.questions?.length || 0 }); } catch (e) {}
         try { stageRendered({ index: i, q, quizId: studyQuizId(), questionEl: document.getElementById('question-text'), optionsEl: document.getElementById('options-area') }); } catch (e) {}
         return;
     }
@@ -495,7 +496,7 @@ function renderLive() {
         }
     }
     firstLive = false;
-    try { flowRendered({ index: i, phase: isAnnounced(i) ? 'done' : (isEssay(q) || myAnswer(i)) ? 'talk' : 'pick', total: room.session?.questions?.length || 0 }); } catch (e) {}
+    try { flowRendered({ index: i, phase: isShown(i) ? 'done' : (isEssay(q) || myAnswer(i)) ? 'talk' : 'pick', total: room.session?.questions?.length || 0 }); } catch (e) {}
     try { stageRendered({ index: i, q, quizId: studyQuizId(), questionEl: document.getElementById('question-text'), optionsEl: document.getElementById('options-area') }); } catch (e) {}
 }
 

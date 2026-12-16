@@ -73,6 +73,7 @@
     <link rel="stylesheet" href="study-room-layout.css">
     <link rel="stylesheet" href="study-room-min.css">   <!-- chế độ "Giao diện tinh gọn": mọi luật nằm dưới html.ui-min, không bật thì không có tác dụng -->
     <link rel="stylesheet" href="study-room-flow.css">
+    <link rel="stylesheet" href="study-room-lobby.css">
     <!-- Nạp song song CẢ cây module, kể cả Firebase SDK (trước đây gstatic chỉ lộ ra sau
          3 tầng import: main -> room-state -> firebase-init -> gstatic). Biên bản, dán đề,
          đọc file Excel, bảng trắng nạp lười — không có ở đây. -->
@@ -216,50 +217,51 @@
             <div id="quiz-lobby" class="rm-lobby hidden">
                 <div class="rm-bubbles" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
 
-                <!-- Băng-rôn GỌN MỘT HÀNG: linh vật · tên buổi · thanh sẵn sàng + nút.
-                     Bản cũ cao ~350px, đẩy khối chủ trì (việc chính) xuống tận đáy trang. -->
-                <section class="rm-hero">
-                    <img src="../../assets/opt/squirrel_group-256.webp" alt="" width="256" height="256" loading="lazy" decoding="async" class="rm-hero-mascot rm-bobbing">
-                    <div class="rm-hero-main">
-                        <span class="rm-hero-tag"><span class="rm-live-dot"></span> Zitthenkne · Sảnh chờ</span>
+                <!-- BÀN TRÒN (bản 60): ai ngồi quanh bàn · mặt bàn = đề + giờ + số đã sẵn sàng · MỘT nút chính.
+                     Việc phụ (chọn đề, mục tiêu, trò chuyện, buổi trước) gom vào tab bên cạnh / bên dưới. -->
+                <div class="rm-lt-grid">
+                <section class="rm-lt-stage" aria-label="Bàn học">
+                    <header class="rm-lt-head">
+                        <span class="rm-hero-tag"><span class="rm-live-dot"></span> Sảnh chờ</span>
                         <h1 id="lobby-title" class="rm-hero-title">Cùng nhau đánh đề</h1>
-                        <p class="rm-hero-sub">Mỗi người một máy, tự làm rồi bàn với nhau. Đáp án trong file chỉ là tham khảo.</p>
+                        <span id="lobby-count" class="rm-chip accent">0</span>
+                    </header>
+                    <div id="lobby-table" class="rm-lt-table">
+                        <div class="rm-lt-top">
+                            <img src="../../assets/opt/squirrel_group-256.webp" alt="" width="256" height="256" loading="lazy" decoding="async" class="rm-lt-mascot">
+                            <span id="lobby-ready-label" class="rm-lt-ready">Đang chờ mọi người…</span>
+                            <span id="step-quiz-text" class="rm-lt-quiz">Chủ trì đang chọn…</span>
+                            <span id="step-start-text" class="rm-lt-time">khi chủ trì bấm</span>
+                            <span id="lobby-ready-fill" hidden></span>
+                        </div>
+                        <div id="lobby-members" class="rm-seats rm-lt-ring"></div>
                     </div>
-                    <div class="rm-hero-side">
-                        <div class="rm-hero-actions">
+                    <div class="rm-lt-acts">
+                        <div class="rm-lt-me">
                             <button id="lobby-ready-btn" class="rm-cta rm-big-btn" title="Phím tắt: R"><i class="fas fa-hand-sparkles"></i>Tôi sẵn sàng</button>
                             <button id="lobby-avatar-btn" class="rm-ghost-btn" title="Đổi mặt đại diện / tên"><i class="fas fa-face-smile"></i><span>Đổi mặt</span></button>
                         </div>
+                    <div id="lobby-start-bar" class="rm-setup-foot rm-lt-start hidden">
+                        <p id="start-ready-hint" class="rm-setup-hint">Chọn đề để mở nút bắt đầu.</p>
+                        <button id="rollcall-btn" type="button" class="rm-ghost-btn" title="Hỏi cả phòng: có mặt chưa?"><i class="fas fa-bell"></i>Điểm danh</button>
+                        <button id="start-quiz-collaboration-btn" disabled class="rm-cta rm-big-btn" title="Enter"><i class="fas fa-play"></i> Bắt đầu cho cả phòng</button>
                     </div>
-
-                    <!-- Buổi học đang ở bước nào: 1 Tập hợp → 2 Chọn đề → 3 Bắt đầu (ai cũng thấy như nhau) -->
-                    <ol class="rm-steps" aria-label="Tiến trình buổi học">
-                        <li id="step-gather" class="rm-stp">
-                            <span class="rm-stp-no">1</span>
-                            <div class="rm-stp-body">
-                                <b>Tập hợp</b>
-                                <div class="rm-ready-track">
-                                    <div id="lobby-ready-fill" class="rm-ready-fill" style="width:0%"></div>
-                                    <span id="lobby-ready-label" class="rm-ready-label">Đang chờ mọi người…</span>
-                                </div>
-                            </div>
-                        </li>
-                        <li id="step-quiz" class="rm-stp">
-                            <span class="rm-stp-no">2</span>
-                            <div class="rm-stp-body"><b>Chọn đề</b><span id="step-quiz-text">Chủ trì đang chọn…</span></div>
-                        </li>
-                        <li id="step-start" class="rm-stp">
-                            <span class="rm-stp-no">3</span>
-                            <div class="rm-stp-body"><b>Bắt đầu</b><span id="step-start-text">khi chủ trì bấm</span></div>
-                        </li>
-                    </ol>
+                    </div>
+                    <div class="rm-invite-row rm-lt-invite">
+                            <div class="rm-invite-code"><span>Mã phòng</span><b id="lobby-code">…</b></div>
+                            <button id="lobby-copy-link" type="button" class="rm-ghost-btn"><i class="fas fa-link"></i>Chép link</button>
+                            <button id="lobby-qr-btn" type="button" class="rm-ghost-btn" title="Mã QR để quét bằng điện thoại"><i class="fas fa-qrcode"></i><span>QR</span></button>
+                        </div>
                 </section>
 
-                <!-- Lưới 2 cột (máy tính): TRÁI = việc chính (mở đề / chờ mở đề) · PHẢI = phòng.
-                     Màn hẹp xếp dọc theo đúng thứ tự đó -> việc chính luôn nằm ngay dưới băng-rôn. -->
-                <div class="rm-lobby-grid">
-                <div class="rm-lobby-main">
-
+                <div class="rm-lt-side">
+                    <nav class="rm-lt-tabs" role="tablist" aria-label="Sảnh chờ">
+                        <button type="button" class="rm-lt-tab on" data-ltab="de" role="tab" aria-selected="true">📖 Đề</button>
+                        <button type="button" class="rm-lt-tab" data-ltab="chat" role="tab" aria-selected="false">💬 Trò chuyện</button>
+                        <button type="button" class="rm-lt-tab" data-ltab="goal" role="tab" aria-selected="false">🎯 Mục tiêu</button>
+                        <button type="button" class="rm-lt-tab" data-ltab="recap" role="tab" aria-selected="false" hidden>🗂️ Buổi trước</button>
+                    </nav>
+                    <div class="rm-lt-pane" data-lpane="de">
                 <!-- Chủ trì mở đề: 3 bước -->
                 <div id="lobby-host-setup" class="hidden rm-panel rm-setup">
                     <div class="rm-setup-head">
@@ -274,14 +276,6 @@
                         <span class="rm-step-no">1</span>
                         <div class="rm-step-body">
                             <p class="rm-step-title">Chọn bộ đề</p>
-                            <div id="upload-quiz-file-area" class="rm-drop">
-                                <div class="rm-drop-ic"><i class="fas fa-file-arrow-up"></i></div>
-                                <div class="rm-drop-txt">
-                                    <div class="font-bold" style="color:var(--rm-accent-deep)">Thả file đề vào đây hoặc bấm để chọn</div>
-                                    <p class="text-xs text-muted mt-1">Excel/CSV — đọc theo TÊN cột như trang chủ. Câu để trống phương án = <b>câu tự luận</b> (ô đáp án ghi bài giải gợi ý).</p>
-                                </div>
-                                <input type="file" id="quizFileInput" accept=".xlsx,.xls,.csv" class="hidden">
-                            </div>
                             <div id="quizFileInfo" class="hidden mt-3">
                                 <div class="rm-file-chip">
                                     <i class="fas fa-file-excel text-green-500"></i>
@@ -290,13 +284,19 @@
                                 </div>
                             </div>
                             <div id="draft-preview" class="hidden"></div>
-                            <div class="flex flex-wrap gap-2 mt-3">
-                                <button id="paste-quiz-btn" type="button" class="rm-ghost-btn" title="Dán đề trắc nghiệm hoặc tự luận — không cần file Excel"><i class="fas fa-paste"></i> Dán đề</button>
-                                <button id="library-quiz-btn" type="button" class="rm-ghost-btn"><i class="fas fa-book"></i> Đề trong thư viện</button>
-                                <button id="download-quiz-template-btn" type="button" class="rm-ghost-btn"><i class="fas fa-download"></i> File mẫu</button>
-                            </div>
+                            <div id="library-quiz-list"></div>
+                            <button id="library-quiz-btn" type="button" class="rm-lib-launch">
+                                <span class="rm-lib-launch-ic"><i class="fas fa-magnifying-glass"></i></span>
+                                <span class="rm-lib-launch-txt"><b>Tìm đề trong thư viện</b><small id="lib-launch-n">Gõ tên đề hoặc thư mục</small></span>
+                                <i class="fas fa-chevron-down rm-lib-launch-go"></i>
+                            </button>
                             <div id="recent-quizzes" class="rm-recent hidden"></div>
-                            <div id="library-quiz-list" class="mt-3"></div>
+                            <div class="rm-src-row">
+                                <button id="upload-quiz-file-area" type="button" class="rm-src" title="Excel/CSV — đọc theo TÊN cột như trang chủ. Câu để trống phương án = câu tự luận. Kéo thả file vào trang cũng được."><i class="fas fa-file-arrow-up"></i> Tải file</button>
+                                <button id="paste-quiz-btn" type="button" class="rm-src" title="Dán đề trắc nghiệm hoặc tự luận — không cần file Excel"><i class="fas fa-paste"></i> Dán đề</button>
+                                <button id="download-quiz-template-btn" type="button" class="rm-src"><i class="fas fa-download"></i> File mẫu</button>
+                            </div>
+                            <input type="file" id="quizFileInput" accept=".xlsx,.xls,.csv" class="hidden">
                         </div>
                     </div>
 
@@ -361,13 +361,7 @@
                         </div>
                     </details>
 
-                    <div class="rm-setup-foot">
-                        <p id="start-ready-hint" class="rm-setup-hint">Chọn đề để mở nút bắt đầu.</p>
-                        <button id="rollcall-btn" type="button" class="rm-ghost-btn" title="Hỏi cả phòng: có mặt chưa?"><i class="fas fa-bell"></i>Điểm danh</button>
-                        <button id="start-quiz-collaboration-btn" disabled class="rm-cta rm-big-btn" title="Enter"><i class="fas fa-play"></i> Bắt đầu cho cả phòng</button>
-                    </div>
                 </div>
-
                 <!-- Không phải chủ trì: chờ mở đề -->
                 <div id="lobby-waiting" class="hidden rm-panel rm-wait">
                     <div class="rm-wait-ic">⏳</div>
@@ -382,44 +376,8 @@
                         </div>
                     </div>
                 </div>
-
-                <!-- Mục tiêu buổi học: ngay dưới việc chính (đặt mục tiêu TRƯỚC khi mở đề) -->
-                <section class="rm-panel rm-goal-panel" data-live-wrap>
-                    <div class="rm-panel-head">
-                        <span class="rm-label"><i class="fas fa-bullseye"></i> Mục tiêu buổi học</span>
-                        <span data-live-status></span>
-                        <div class="flex-1"></div>
-                        <span class="rm-live-hint">ai cũng sửa được</span>
                     </div>
-                    <div class="rm-md rm-goal" contenteditable="true" data-live-edit="goal"
-                         data-placeholder="Ví dụ: làm 30 câu Sinh lý tim mạch, câu nào sai thì bàn kỹ…"></div>
-                    <div id="goal-presets" class="rm-quick-bar mt-2"></div>
-                </section>
-
-                <!-- Buổi trước của phòng này (từ doc phòng: live) -->
-                <section id="lobby-recap" class="rm-panel rm-recap hidden"></section>
-                </div><!-- /rm-lobby-main -->
-
-                <div class="rm-lobby-aside">
-                    <!-- Bàn học: ai đang ngồi đâu + 1 ghế "Mời bạn" -->
-                    <section class="rm-panel rm-seats-panel">
-                        <div class="rm-panel-head">
-                            <span class="rm-label"><i class="fas fa-users"></i> Trong phòng</span>
-                            <span id="lobby-count" class="rm-chip accent">0</span>
-                            <div class="flex-1"></div>
-                            <span class="rm-live-hint">bấm vào bạn để xem thao tác</span>
-                        </div>
-                        <div id="lobby-members" class="rm-seats"></div>
-
-                        <!-- Lối mời DUY NHẤT trong sảnh: mã phòng + chép link + QR (đã bỏ nút "Rủ bạn" ở băng-rôn
-                             và ghế trống "Mời bạn" — cùng việc với hàng này và nút Mời trên đầu trang) -->
-                        <div class="rm-invite-row">
-                            <div class="rm-invite-code"><span>Mã phòng</span><b id="lobby-code">…</b></div>
-                            <button id="lobby-copy-link" type="button" class="rm-ghost-btn"><i class="fas fa-link"></i>Chép link</button>
-                            <button id="lobby-qr-btn" type="button" class="rm-ghost-btn" title="Mã QR để quét bằng điện thoại"><i class="fas fa-qrcode"></i><span>QR</span></button>
-                        </div>
-                    </section>
-
+                    <div class="rm-lt-pane" data-lpane="chat" hidden>
                     <!-- Trò chuyện NGAY TRONG SẢNH: tin nhắn + ai vào/ra/sẵn sàng gộp một dòng thời gian -->
                     <section class="rm-panel rm-log-panel">
                         <div class="rm-panel-head">
@@ -438,8 +396,27 @@
                             <div id="lobby-quick" class="rm-quick-bar"></div>
                         </div>
                     </section>
-                </div><!-- /rm-lobby-aside -->
-                </div><!-- /rm-lobby-grid -->
+                    </div>
+                    <div class="rm-lt-pane" data-lpane="goal" hidden>
+                <!-- Mục tiêu buổi học: ngay dưới việc chính (đặt mục tiêu TRƯỚC khi mở đề) -->
+                <section class="rm-panel rm-goal-panel" data-live-wrap>
+                    <div class="rm-panel-head">
+                        <span class="rm-label"><i class="fas fa-bullseye"></i> Mục tiêu buổi học</span>
+                        <span data-live-status></span>
+                        <div class="flex-1"></div>
+                        <span class="rm-live-hint">ai cũng sửa được</span>
+                    </div>
+                    <div class="rm-md rm-goal" contenteditable="true" data-live-edit="goal"
+                         data-placeholder="Ví dụ: làm 30 câu Sinh lý tim mạch, câu nào sai thì bàn kỹ…"></div>
+                    <div id="goal-presets" class="rm-quick-bar mt-2"></div>
+                </section>
+                    </div>
+                    <div class="rm-lt-pane" data-lpane="recap" hidden>
+                <!-- Buổi trước của phòng này (từ doc phòng: live) -->
+                <section id="lobby-recap" class="rm-panel rm-recap hidden"></section>
+                    </div>
+                </div>
+                </div><!-- /rm-lt-grid -->
                 <footer class="rm-quiz-footer">
                     <p class="rm-footer-cr">
                         <span>&copy; 2025</span>
@@ -507,6 +484,12 @@
                         <!-- Ca lâm sàng = phiếu riêng TRÊN thẻ đề: dùng chung cho cả chùm, sửa tại chỗ (room-quiz-stage renderCase) -->
                         <div id="case-box" class="hidden rm-case"></div>
                         <article class="rm-question">
+                            <!-- Công cụ của riêng mình, ngay đầu thẻ đề như trang làm 1 mình (float phải: chữ đề chảy quanh, không tốn hàng) -->
+                            <div class="rm-qtools" role="toolbar" aria-label="Công cụ của bạn">
+                                <button type="button" class="rm-qtool" data-qtool="scratch" title="Giấy nháp — chỉ mình bạn thấy" aria-label="Giấy nháp"><i class="fas fa-pen-to-square"></i></button>
+                                <button type="button" class="rm-qtool" data-qtool="calc" title="Máy tính &amp; công thức y khoa" aria-label="Máy tính"><i class="fas fa-calculator"></i></button>
+                                <button type="button" class="rm-qtool" data-qtool="5050" title="50:50 — loại 2 phương án sai, chỉ mình bạn thấy" aria-label="Trợ giúp 50:50" hidden><i class="fas fa-scissors"></i></button>
+                            </div>
                             <div id="question-text" contenteditable="true"></div>
                             <p id="q-meta" class="rm-qmeta hidden"></p>
                         </article>

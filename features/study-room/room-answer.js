@@ -264,7 +264,7 @@ export function renderAnswerHub(i, force = false) {
             <i class="fas fa-chevron-down"></i>
         </button>
         ${open ? `<div class="rm-otalk-body">
-            ${threadHtml(i, items, { t, rank: false })}
+            ${threadHtml(i, items, { t, rank: false }) || (side ? '<p class="rm-talk-empty">💬 Chưa ai bàn câu này — mở lời đầu tiên nhé.<br><span>Lý do chọn đáp án, thắc mắc, mẹo nhớ… cả phòng đều thấy.</span></p>' : '')}
             ${composerHtml(i, 'g', essay ? 'Nhận xét bài làm chung…' : 'Ý kiến về câu này… (Ctrl+V dán ảnh)')}
         </div>` : peekHtml('g', items, t)}`;
     box.classList.toggle('is-open', essay || open);
@@ -433,7 +433,7 @@ export function renderNotebook(i, force = false) {
     requestAnimationFrame(() => nb.querySelectorAll('[data-nb-sec]').forEach(sec => {
         const body = sec.querySelector('.rm-md');
         const btn = sec.querySelector('[data-nb-more]');
-        if (!body || !btn || nbPref[`${i}:${sec.dataset.nbSec}`]) return;
+        if (!body || !btn || st.revealed || nbPref[`${i}:${sec.dataset.nbSec}`]) return;   // đã hiện đáp án: mở hết, không gập
         const long = body.scrollHeight > 300;
         sec.classList.toggle('is-clamped', long);
         btn.classList.toggle('hidden', !long);
