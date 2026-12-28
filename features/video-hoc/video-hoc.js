@@ -319,7 +319,7 @@ function createSlideElement(slot, idx) {
     // Video và ảnh bìa CHƯA gắn src ở đây: loadAround() chỉ nạp tập đang xem và hai tập kề
     slide.innerHTML = `
       <div class="vh-stage">
-        <video class="vh-video" playsinline webkit-playsinline preload="none"></video>
+        <video class="vh-video" playsinline webkit-playsinline preload="none" controlslist="nodownload noremoteplayback" disablepictureinpicture disableremoteplayback></video>
         <div class="vh-context-strip">${badgeExtra}<button type="button" class="vh-rate-chip js-rate hidden" aria-label="Về tốc độ 1×"></button>${canQuiz ? '<button type="button" class="vh-quiz-pill js-srs"></button>' : ''}</div>
         <div class="vh-speed-pill"><i class="fas fa-forward" aria-hidden="true"></i> 2× <small>Vuốt xuống để khóa</small></div>
         <div class="vh-skip-pop" aria-hidden="true"></div>

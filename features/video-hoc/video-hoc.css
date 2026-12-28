@@ -302,6 +302,7 @@ html, body {
 }
 
 .vh-video {
+  pointer-events: none; /* ngón tay chạm vào khung, không chạm thẻ video: trình duyệt khỏi bật bảng tải phim và cướp cử chỉ */
   width: 100%;
   height: 100%;
   object-fit: contain;
