@@ -4,6 +4,7 @@ import {
     COMPLETION_THRESHOLD,
     DAY_MS,
     anonymizeUid,
+    applyQuizAnswer,
     assignRctArm,
     buildProgressCsv,
     buildSmartFeed,
@@ -12,6 +13,7 @@ import {
     evaluateVideoExit,
     groupVideosByLesson,
     insertRequeueCard,
+    pickQuestion,
     sortVideosCurriculum,
     summarizeRctMetrics,
 } from '../video-feed-core.js';
@@ -185,4 +187,55 @@ test('api/video-stream: phim không được CDN lưu, ảnh bìa thì được'
         assert.match(phim.headers.get('Cache-Control'), /^private/);
         assert.match((await goi('a.jpg')).headers.get('Cache-Control'), /^public/);
     } finally { globalThis.fetch = goc; }
+});
+
+const phat = (tr, tu, den, toc = 1) => { tr.resetCursor(); for (let t = tu; t <= den + 1e-9; t += 0.25 * toc) tr.onTimeUpdate(t, toc); };
+
+test('lượt xem: rê thanh tua không cộng giây, tua lui không cộng trùng, xem bù đúng đoạn thiếu là đủ', () => {
+    const re = createWatchTracker(60);
+    for (let t = 0; t < 60; t += 0.7) { re.resetCursor(); re.onTimeUpdate(t, 1); } // rê từ đầu tới cuối
+    assert.equal(re.getRatio(), 0);
+
+    const tr = createWatchTracker(60);
+    phat(tr, 0, 20);
+    phat(tr, 5, 20); // tua lui xem lại
+    assert.equal(tr.getSegments(), '0-20');
+    phat(tr, 40, 60); // tua tới, chạy tới hết phim
+    assert.equal(tr.hasCompleted(), false);
+    assert.deepEqual(tr.getGaps(), [{ from: 20, to: 40 }]);
+    phat(tr, 20, 40);
+    assert.equal(tr.hasCompleted(), true);
+
+    const mo = createWatchTracker(60);
+    mo.restoreSegments('0-20,40-60'); // mở lại máy: vẫn nhớ đúng đoạn thiếu
+    assert.deepEqual(mo.getGaps(), [{ from: 20, to: 40 }]);
+
+    tr.startViewing(); // xem lại từ đầu là lượt mới
+    assert.equal(tr.getRatio(), 0);
+    assert.ok(tr.getTotalWatchSec() > 70);
+});
+
+test('lượt xem: máy giật 4 giây vẫn tính là xem, nhảy 4 giây tức thì thì không', () => {
+    const giat = createWatchTracker(60);
+    giat.onTimeUpdate(10, 1, 1000);
+    giat.onTimeUpdate(14, 1, 5000);
+    assert.equal(giat.getSegments(), '10-14');
+    const nhay = createWatchTracker(60);
+    nhay.onTimeUpdate(10, 1, 1000);
+    nhay.onTimeUpdate(14, 1, 1250);
+    assert.equal(nhay.getSegments(), '');
+});
+
+test('câu hỏi: mỗi lượt một câu khác, câu sai quay lại, giải hết mới giãn lịch ôn', () => {
+    const v = { id: 'v', questionBank: ['a', 'b', 'c'].map((id) => ({ id, question: id, options: ['x', 'y'], correctIndex: 0 })) };
+    let p = { srsStage: 1 };
+    const hoi = (ok) => { const q = pickQuestion(v, p); const r = applyQuizAnswer(p, v, q.id, ok, 0); p = r.next; return [q.id, r.rating, r.solved]; };
+    assert.deepEqual(hoi(true), ['a', null, 1]);
+    assert.deepEqual(hoi(false), ['b', 'again', 1]);
+    assert.deepEqual(hoi(true), ['c', null, 2]);
+    assert.deepEqual(hoi(true), ['b', 'good', 3]);
+    assert.equal(p.intervalDays, 3);
+    assert.deepEqual(hoi(true), ['a', null, 3]); // giải hết rồi: xoay vòng để ôn, không giãn thêm
+    assert.equal(p.microQuizAttempts, 5);
+    assert.equal(pickQuestion({ microQuiz: { question: 'q', options: ['x', 'y'], correctIndex: 1 } }, null).id, 'mq');
 });

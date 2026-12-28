@@ -499,8 +499,9 @@ html, body {
   left: 0;
   height: 100%;
   border-radius: 99px;
-  background: rgba(34, 197, 94, 0.48);
-  width: 0%;
+  z-index: 1; /* xanh = đã xem thật; chỗ còn trắng là đoạn bị tua qua */
+  --vh-seen: #22c55e;
+  width: 100%;
 }
 
 .vh-progress-play {
@@ -509,8 +510,8 @@ html, body {
   left: 0;
   height: 100%;
   border-radius: 99px;
-  background: linear-gradient(90deg, var(--vh-cyan), var(--vh-primary));
-  box-shadow: 0 0 10px rgba(254, 44, 85, 0.55);
+  background: rgba(255, 255, 255, 0.38);
+  border-right: 3px solid #fff;
   width: 0%;
 }
 
@@ -660,7 +661,22 @@ html, body {
 }
 
 .vh-mq-q { font-size: 16px; font-weight: 700; line-height: 1.4; color: var(--vh-ink); }
-.vh-mq-feedback { margin-top: 10px; font-size: 14px; font-weight: 600; line-height: 1.45; }
+.vh-srs-bar .vh-btn-primary { position: sticky; bottom: 0; z-index: 1; }
+.vh-mq-q.is-long { font-size: 14px; font-weight: 600; }
+.vh-mq-tag { display: inline-block; margin: 6px 0; padding: 3px 9px; border-radius: 99px; font-size: 12px; font-weight: 700; color: #fde68a; background: rgba(251, 191, 36, 0.14); }
+.vh-mq-verdict { margin-top: 10px; font-size: 15px; font-weight: 800; }
+.vh-mq-verdict.ok { color: #4ade80; }
+.vh-mq-verdict.no { color: #ff7a95; }
+.vh-mq-opt small { display: block; margin-top: 4px; font-size: 13px; font-weight: 500; line-height: 1.45; color: var(--vh-ink-2); }
+.vh-mq-opt.correct small, .vh-mq-opt.wrong small { color: inherit; }
+.vh-mq-opt.dim { background: transparent; }
+.vh-mq-opt[aria-disabled] { cursor: default; align-items: flex-start; }
+.vh-mq-note { margin-top: 10px; padding: 10px 12px; border-radius: 12px; font-size: 13.5px; line-height: 1.55; color: var(--vh-ink); background: rgba(168, 85, 247, 0.14); }
+.vh-srs-bar mark { padding: 0 3px; border-radius: 4px; color: #fde68a; background: rgba(251, 191, 36, 0.18); }
+.vh-end-p { margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: var(--vh-ink-2); }
+.vh-pips { display: inline-flex; gap: 4px; margin-left: 6px; }
+.vh-pips i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, 0.18); }
+.vh-pips i.on { background: var(--vh-mint-bright); }
 .vh-next-btn { width: 100%; margin-top: 12px; min-height: 50px; font-size: 15px; }
 
 .vh-srs-row {

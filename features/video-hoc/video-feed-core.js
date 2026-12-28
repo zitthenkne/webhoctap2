@@ -139,56 +139,88 @@ export function computeNextForgettingSchedule(prevProg, rating = 'good', nowMs =
 }
 
 /**
- * Bộ đo thời gian xem thực theo từng giây rời rạc (Anti-Seek-Cheat Watch Tracker).
- * Chỉ tính những giây thực sự đã phát qua (không cho kéo thanh tua vọt lên 95% để qua cổng 90%!).
+ * Bộ đo xem thực theo từng LƯỢT XEM (từ đầu tới lúc bấm xem lại).
+ * - Giây nào phát qua ít nhất nửa giây mới tính; kéo tới, kéo lui, rê thanh tua đều KHÔNG cộng giây.
+ * - Tua lui xem lại một đoạn vẫn là lượt cũ, giây đã xem không cộng hai lần.
+ * - "Xem hết" = lượt này đã phủ >= 90% phim. Kéo thẳng tới cuối thì getGaps() chỉ ra đoạn còn thiếu.
  */
 export function createWatchTracker(durationSec = 0) {
     let duration = Math.max(0, Number(durationSec) || 0);
-    const watchedBuckets = new Set();
-    let lastTickTime = null;
+    let cover = []; // cover[giây] = số giây đã thật sự phát trong giây đó (lượt này)
+    let last = null;
+    let lastWall = null;
     let totalWatchSec = 0;
+    const seen = (s) => (cover[s] || 0) >= 0.5;
+    const total = () => Math.max(1, Math.floor(duration));
 
     return {
         setDuration(d) {
             if (Number.isFinite(d) && d > 0) duration = d;
         },
+        /** Gọi khi tua, tạm dừng, rời phim: nhịp kế tiếp chỉ đặt lại mốc, không cộng giây */
         resetCursor() {
-            lastTickTime = null;
+            last = null;
         },
-        /** Gọi liên tục trong sự kiện `timeupdate` khi video đang phát (không paused) */
-        onTimeUpdate(currentTimeSec, playbackRate = 1) {
-            if (!Number.isFinite(currentTimeSec) || currentTimeSec < 0) return this.getRatio();
-            if (lastTickTime !== null) {
-                const delta = currentTimeSec - lastTickTime;
-                // Cho phép bước nhảy tự nhiên theo tốc độ phát (tối đa ~2.5s khi tua 2x); nhảy lớn hơn coi là kéo thanh tua!
-                const maxNaturalDelta = Math.max(1.5, playbackRate * 1.4);
-                if (delta > 0 && delta <= maxNaturalDelta) {
-                    const startSec = Math.floor(lastTickTime);
-                    const endSec = Math.floor(currentTimeSec);
-                    for (let s = startSec; s <= endSec; s++) {
-                        if (s >= 0 && (duration <= 0 || s < Math.ceil(duration))) {
-                            watchedBuckets.add(s);
-                        }
+        /** Bắt đầu một lượt xem mới (xem lại từ đầu) */
+        startViewing() {
+            cover = [];
+            last = null;
+        },
+        /** Gọi trong `timeupdate` khi phim đang phát. nowMs giúp nhận ra máy giật (giờ thật cũng trôi) với tua (giờ thật không trôi) */
+        onTimeUpdate(cur, playbackRate = 1, nowMs = null) {
+            if (!Number.isFinite(cur) || cur < 0) return this.getRatio();
+            if (last !== null) {
+                const delta = cur - last;
+                const wallMax = nowMs !== null && lastWall !== null ? ((nowMs - lastWall) / 1000) * playbackRate * 1.2 + 0.3 : 0;
+                if (delta > 0 && delta <= Math.max(1.5, playbackRate * 1.4, wallMax)) {
+                    for (let s = Math.floor(last); s < cur; s++) {
+                        cover[s] = (cover[s] || 0) + Math.min(cur, s + 1) - Math.max(last, s);
                     }
                     totalWatchSec += delta / Math.max(0.5, playbackRate);
                 }
-            } else {
-                watchedBuckets.add(Math.floor(currentTimeSec));
             }
-            lastTickTime = currentTimeSec;
+            last = cur;
+            lastWall = nowMs;
             return this.getRatio();
         },
-        /** Khôi phục phần đã xem trước đó (khi user quay lại xem nốt) */
+        /** Bản ghi cũ chỉ có tỉ lệ, không có từng đoạn: đành coi là xem từ đầu */
         seedFromRatio(prevRatio) {
             if (duration <= 0 || !Number.isFinite(prevRatio) || prevRatio <= 0) return;
-            const capped = Math.min(0.89, prevRatio); // chưa xong thì tối đa seed tới 89%
-            const n = Math.floor(duration * capped);
-            for (let s = 0; s < n; s++) watchedBuckets.add(s);
+            const n = Math.floor(duration * Math.min(0.89, prevRatio));
+            for (let s = 0; s < n; s++) cover[s] = 1;
+        },
+        /** Các đoạn đã xem của lượt này, dạng "0-12,20-31" (giây cuối không tính) */
+        getSegments() {
+            const out = [];
+            for (let s = 0; s < total(); s++) {
+                if (!seen(s)) continue;
+                const from = s;
+                while (s + 1 < total() && seen(s + 1)) s++;
+                out.push(`${from}-${s + 1}`);
+            }
+            return out.join(',');
+        },
+        restoreSegments(str) {
+            for (const m of String(str || '').matchAll(/(\d+)-(\d+)/g)) {
+                for (let s = Number(m[1]); s < Math.min(Number(m[2]), 7200); s++) cover[s] = 1;
+            }
+        },
+        /** Các đoạn chưa xem, bỏ qua mẩu vụn dưới minSec */
+        getGaps(minSec = 2) {
+            const out = [];
+            for (let s = 0; s < total(); s++) {
+                if (seen(s)) continue;
+                const from = s;
+                while (s + 1 < total() && !seen(s + 1)) s++;
+                if (s + 1 - from >= minSec) out.push({ from, to: s + 1 });
+            }
+            return out;
         },
         getRatio() {
             if (duration <= 0) return 0;
-            const totalBuckets = Math.max(1, Math.floor(duration));
-            return Math.min(1, watchedBuckets.size / totalBuckets);
+            let n = 0;
+            for (let s = 0; s < total(); s++) if (seen(s)) n++;
+            return n / total();
         },
         getTotalWatchSec() {
             return Math.round(totalWatchSec * 10) / 10;
@@ -197,6 +229,50 @@ export function createWatchTracker(durationSec = 0) {
             return this.getRatio() >= COMPLETION_THRESHOLD;
         },
     };
+}
+
+/** Bộ câu hỏi của một tập: ưu tiên questionBank, chưa có thì dùng câu đố đơn cũ */
+export function getQuestionBank(video) {
+    const ok = (q) => q && Array.isArray(q.options) && q.options.length >= 2 && Number.isInteger(q.correctIndex);
+    if (Array.isArray(video?.questionBank) && video.questionBank.some(ok)) return video.questionBank.filter(ok);
+    const mq = video?.microQuiz;
+    return ok(mq) ? [{ id: 'mq', question: mq.question, options: mq.options, correctIndex: mq.correctIndex, note: mq.explanation || '' }] : [];
+}
+
+/** Đã giải đúng mấy câu của tập này */
+export function countSolved(video, prog) {
+    const solved = prog?.quizSolved || [];
+    const bank = getQuestionBank(video);
+    return { solved: bank.filter((q) => solved.includes(q.id)).length, total: bank.length };
+}
+
+/** Câu cho lượt xem này: câu chưa giải trước, trong đó câu lâu chưa hỏi nhất lên đầu. Giải hết rồi thì xoay vòng để ôn. */
+export function pickQuestion(video, prog) {
+    const bank = getQuestionBank(video);
+    const solved = prog?.quizSolved || [];
+    const asked = prog?.quizAsked || [];
+    const open = bank.filter((q) => !solved.includes(q.id));
+    return (open.length ? open : bank).reduce((best, q) => (best && asked.indexOf(best.id) <= asked.indexOf(q.id) ? best : q), null);
+}
+
+/**
+ * Ghi một lần trả lời. Lịch ôn chỉ giãn ra khi vừa giải xong câu cuối cùng; sai thì hẹn lại sau 1 ngày.
+ * (Lúc ôn đến hạn, xem hết phim đã giãn lịch rồi nên trả lời đúng không giãn thêm.)
+ */
+export function applyQuizAnswer(prev, video, questionId, ok, nowMs = Date.now()) {
+    const before = countSolved(video, prev);
+    const next = {
+        ...prev,
+        quizAsked: [...(prev.quizAsked || []).filter((id) => id !== questionId), questionId],
+        quizSolved: ok && !(prev.quizSolved || []).includes(questionId) ? [...(prev.quizSolved || []), questionId] : prev.quizSolved || [],
+        microQuizAttempts: (Number(prev.microQuizAttempts) || 0) + 1,
+        microQuizCorrect: (Number(prev.microQuizCorrect) || 0) + (ok ? 1 : 0),
+        lastWatchedAt: nowMs,
+    };
+    const after = countSolved(video, next);
+    const justFinished = after.solved === after.total && before.solved < before.total;
+    const rating = !ok ? 'again' : justFinished ? 'good' : null;
+    return { next: rating ? { ...next, ...computeNextForgettingSchedule(prev, rating, nowMs) } : next, rating, justFinished, ...after };
 }
 
 /**
@@ -212,6 +288,7 @@ export function evaluateVideoExit({
     wasReview = false,
     arm = 'intervention',
     sessionWatchSec = 0,
+    seenSegs = '',
     nowMs = Date.now(),
 }) {
     const prev = prevProg || {};
@@ -275,6 +352,9 @@ export function evaluateVideoExit({
         totalWatchSec: Math.round(((Number(prev.totalWatchSec) || 0) + (Number(sessionWatchSec) || 0)) * 10) / 10,
         microQuizAttempts: Number(prev.microQuizAttempts) || 0,
         microQuizCorrect: Number(prev.microQuizCorrect) || 0,
+        quizSolved: prev.quizSolved || [],
+        quizAsked: prev.quizAsked || [],
+        seenSegs: isNowCompleted ? '' : seenSegs || prev.seenSegs || '',
         lastWatchedAt: nowMs,
     };
 
@@ -417,13 +497,15 @@ export function buildSmartFeed({
 
     // Nếu người học đã thuộc hết mọi video -> nối vòng ôn củng cố theo thứ tự sắp quên nhất
     if (feed.length === 0) {
+        const left = (v) => { const c = countSolved(v, progressMap[v.id]); return c.total - c.solved; };
+        upcomingQueue.sort((a, b) => (left(b) > 0) - (left(a) > 0)); // tập còn câu chưa giải lên trước, giữ nguyên thứ tự sắp quên
         for (let i = 0; i < upcomingQueue.length; i++) {
             const uv = upcomingQueue[i];
             const up = progressMap[uv.id];
             feed.push({
                 video: uv,
                 slotType: 'rewatch',
-                badgeText: up?.intervalDays ? `Đã thuộc · Ôn định kỳ ${up.intervalDays} ngày` : 'Xem lại',
+                badgeText: left(uv) ? `Còn ${left(uv)} câu chưa giải` : up?.intervalDays ? `Đã thuộc · Ôn định kỳ ${up.intervalDays} ngày` : 'Xem lại',
                 slotKey: `${uv.id}__up_${i}`,
             });
         }

@@ -6,15 +6,19 @@ import { onSessionUser } from '../../core/auth-session.js';
 import {
     COMPLETION_THRESHOLD,
     anonymizeUid,
+    applyQuizAnswer,
     assignRctArm,
     buildProgressCsv,
     buildSmartFeed,
     computeNextForgettingSchedule,
+    countSolved,
     createWatchTracker,
     evaluateVideoExit,
+    getQuestionBank,
     groupVideosByLesson,
     insertRequeueCard,
     isReviewDue,
+    pickQuestion,
     summarizeRctMetrics,
 } from './video-feed-core.js';
 import {
@@ -278,28 +282,9 @@ function createSlideElement(slot, idx) {
             : slot.slotType === 'review'
                 ? `<span class="vh-badge vh-badge-review"><i class="fas fa-brain"></i> ${esc(slot.badgeText)}</span>`
                 : isDone
-                    ? `<span class="vh-badge vh-badge-done"><i class="fas fa-check"></i> Đã thuộc${prog?.intervalDays ? ` · +${prog.intervalDays} ngày` : ''}</span>`
+                    ? `<span class="vh-badge vh-badge-done"><i class="fas fa-check"></i> ${doneLabel(v, prog)}</span>`
                     : '';
 
-    const hasQuiz = v.microQuiz && Array.isArray(v.microQuiz.options) && v.microQuiz.options.length >= 2;
-    const endHtml = hasQuiz
-        ? `<div class="vh-mq-q">${esc(v.microQuiz.question)}</div>
-           <div class="vh-mq-opts">
-             ${v.microQuiz.options
-                 .map((opt, oi) => `<button type="button" class="vh-mq-opt" data-opt="${oi}"><b>${String.fromCharCode(65 + oi)}</b><span>${esc(opt)}</span></button>`)
-                 .join('')}
-           </div>
-           <div class="vh-mq-feedback" role="status" hidden></div>`
-        : `<div class="vh-mq-q">Bạn nhớ được bao nhiêu?</div>
-           <div class="vh-srs-row">
-             <button type="button" class="vh-rate-btn vh-rate-again" data-rate="again">Quên rồi</button>
-             <button type="button" class="vh-rate-btn vh-rate-hard" data-rate="hard">Hơi mờ</button>
-             <button type="button" class="vh-rate-btn vh-rate-good" data-rate="good">Nhớ rõ</button>
-           </div>`;
-
-    const watchedInitPct = Math.round((prog?.maxWatchedRatio || 0) * 100);
-    const ringFracInit = Math.min(1, (prog?.maxWatchedRatio || 0) / COMPLETION_THRESHOLD);
-    const ringOffsetInit = (RING_CIRC * (1 - (isDone ? 1 : ringFracInit))).toFixed(1);
     const isLiked = state.retention.likedIds.includes(v.id);
 
     // Video và ảnh bìa CHƯA gắn src ở đây: loadAround() chỉ nạp tập đang xem và hai tập kề
@@ -314,19 +299,18 @@ function createSlideElement(slot, idx) {
 
       <div class="vh-srs-bar js-srs-bar" role="dialog" aria-label="Chốt bài">
         <div class="vh-srs-head">
-          <span>${hasQuiz ? 'Đố nhanh · +15 XP' : 'Chốt bài'}</span>
+          <span class="js-end-head"></span>
           <button type="button" class="vh-icon-btn js-srs-close" aria-label="Đóng"><i class="fas fa-times" aria-hidden="true"></i></button>
         </div>
-        ${endHtml}
-        <button type="button" class="vh-btn vh-btn-primary vh-next-btn js-next" ${hasQuiz ? 'hidden' : ''}></button>
+        <div class="js-end-body"></div>
       </div>
 
       <div class="vh-bottom-dock">
         <div class="vh-progress-wrap js-scrub" title="Kéo để tua. Chỉ giây xem thật mới tính vào mốc 90%">
           <div class="vh-progress-track">
-            <div class="vh-progress-watched js-watched-bar" style="width:${watchedInitPct}%"></div>
+            <div class="vh-progress-watched js-watched-bar"></div>
             <div class="vh-progress-play js-play-bar"></div>
-            <div class="vh-mark-90 ${isDone ? 'reached' : ''} js-mark-90" title="Mốc hoàn thành 90%"></div>
+            <div class="vh-mark-90 js-mark-90" title="Mốc hoàn thành 90%"></div>
           </div>
         </div>
         <div class="vh-dock-row">
@@ -337,10 +321,10 @@ function createSlideElement(slot, idx) {
           <button type="button" class="vh-icon-btn js-like ${isLiked ? 'is-liked' : ''}" aria-label="Đã thấm" title="Đã thấm (chạm đúp)">
             <i class="${isLiked ? 'fas' : 'far'} fa-heart" aria-hidden="true"></i>
           </button>
-          <button type="button" class="vh-icon-btn vh-ring-btn js-srs ${isDone ? 'is-done' : ''}" aria-label="Câu đố và ôn tập" title="Vòng đầy = đã xem đủ 90%">
+          <button type="button" class="vh-icon-btn vh-ring-btn js-srs" aria-label="Câu hỏi của tập này" title="Vòng đầy = lượt này đã xem hết, câu hỏi mở">
             <svg class="vh-ring-svg" viewBox="0 0 44 44" aria-hidden="true">
               <circle class="vh-ring-bg" cx="22" cy="22" r="20"></circle>
-              <circle class="vh-ring-fg js-ring-fg" cx="22" cy="22" r="20" stroke-dasharray="${RING_CIRC}" stroke-dashoffset="${ringOffsetInit}"></circle>
+              <circle class="vh-ring-fg js-ring-fg" cx="22" cy="22" r="20" stroke-dasharray="${RING_CIRC}" stroke-dashoffset="${RING_CIRC}"></circle>
             </svg>
             <i class="fas fa-brain" aria-hidden="true"></i>
           </button>
@@ -353,8 +337,9 @@ function createSlideElement(slot, idx) {
 
     const videoEl = slide.querySelector('video');
     const tracker = createWatchTracker(v.durationSec || 0);
-    if (prog && !prog.completed && prog.maxWatchedRatio > 0) {
-        tracker.seedFromRatio(prog.maxWatchedRatio);
+    if (prog && !prog.completed) {
+        if (prog.seenSegs) tracker.restoreSegments(prog.seenSegs);
+        else tracker.seedFromRatio(prog.maxWatchedRatio);
     }
     state.trackers.set(slot.slotKey, tracker);
 
@@ -363,7 +348,10 @@ function createSlideElement(slot, idx) {
         slide,
         video: videoEl,
         tracker,
-        completedFired: false,
+        completedFired: false, // lượt xem này đã đủ 90% và đã ghi nhận
+        quiz: null, // { q, chosen } của lượt xem này
+        fillTo: null, // đang xem bù một đoạn bị tua qua, tới giây này thì nhảy đoạn kế
+        savedSec: 0,
         watchedBar: slide.querySelector('.js-watched-bar'),
         playBar: slide.querySelector('.js-play-bar'),
         mark90: slide.querySelector('.js-mark-90'),
@@ -378,9 +366,7 @@ function createSlideElement(slot, idx) {
     videoEl.addEventListener('loadedmetadata', () => {
         if (videoEl.duration && Number.isFinite(videoEl.duration)) {
             tracker.setDuration(videoEl.duration);
-            if (prog && !prog.completed && prog.maxWatchedRatio > 0) {
-                tracker.seedFromRatio(prog.maxWatchedRatio);
-            }
+            paintSeen(ref);
             // Xem dở thì mở lại đúng chỗ (-2s): thẻ nhắc xem nốt, tập vừa thoát giữa chừng, hoặc phim bị gỡ khi lướt xa
             const last = state.progressMap[v.id];
             if (last && !last.completed && last.lastPositionSec > 3 && last.lastPositionSec < videoEl.duration - 4) {
@@ -392,27 +378,23 @@ function createSlideElement(slot, idx) {
     videoEl.addEventListener('timeupdate', () => {
         const dur = videoEl.duration || v.durationSec || 1;
         const cur = videoEl.currentTime || 0;
-        if (!videoEl.paused) {
-            tracker.onTimeUpdate(cur, videoEl.playbackRate || 1);
+        if (!videoEl.paused && !videoEl.seeking && !ref.scrubbing) {
+            // Đã xem hết mà phát lại từ đầu: đó là một lượt xem mới. Tua lui giữa chừng thì vẫn là lượt cũ.
+            if (cur < 1.5 && tracker.hasCompleted()) startNewViewing(ref);
+            tracker.onTimeUpdate(cur, videoEl.playbackRate || 1, performance.now());
         }
-        const ratio = Math.max(tracker.getRatio(), prog?.completed ? 1 : 0);
-        const pct = Math.round(ratio * 100);
-        const reached = ratio >= COMPLETION_THRESHOLD;
         ref.playBar.style.width = `${Math.min(100, (cur / dur) * 100)}%`;
-        ref.watchedBar.style.width = `${Math.min(100, pct)}%`;
         ref.timeLabel.textContent = `${fmtTime(cur)} / ${fmtTime(dur)}`;
-        if (ref.ringWrap) ref.ringWrap.classList.toggle('is-done', reached);
-        if (ref.ringFg) {
-            const frac = Math.min(1, ratio / COMPLETION_THRESHOLD);
-            ref.ringFg.style.strokeDashoffset = (RING_CIRC * (1 - frac)).toFixed(1);
-        }
+        paintSeen(ref);
 
         if (tracker.hasCompleted() && !ref.completedFired) {
             ref.completedFired = true;
-            ref.mark90.classList.add('reached');
             onVideoReached90(ref);
         }
+        if (ref.fillTo !== null && !videoEl.paused && !videoEl.seeking && cur >= ref.fillTo) fillNextGap(ref);
     });
+    // Mọi cú tua (kéo thanh, phím, nút của trình duyệt) đều đi qua đây: cắt mốc để không cộng đoạn bị nhảy qua
+    videoEl.addEventListener('seeking', () => tracker.resetCursor());
 
     // Hết phim mới mở thẻ chốt bài (không che đoạn cuối); nhóm chứng thì phát lại như cũ
     videoEl.addEventListener('ended', () => {
@@ -439,7 +421,13 @@ function createSlideElement(slot, idx) {
     };
     scrub.addEventListener('pointerdown', (e) => {
         scrub.setPointerCapture(e.pointerId);
+        ref.scrubbing = true;
+        ref.fillTo = null;
         seekTo(e);
+    });
+    scrub.addEventListener('lostpointercapture', () => {
+        ref.scrubbing = false;
+        tracker.resetCursor();
     });
     scrub.addEventListener('pointermove', (e) => {
         if (scrub.hasPointerCapture(e.pointerId)) seekTo(e);
@@ -526,7 +514,6 @@ function createSlideElement(slot, idx) {
         ptrDown = null;
     });
 
-    slide.querySelector('.js-next').addEventListener('click', () => goNext(slide));
     slide.querySelectorAll('.js-sheet').forEach((b) => b.addEventListener('click', () => openSheet(ref)));
 
     // Nút thả tim "Thấm" trong dock
@@ -542,52 +529,22 @@ function createSlideElement(slot, idx) {
         videoEl.play().catch(() => {});
     });
 
+    const closeEndCard = () => {
+        ref.srsBar.classList.remove('is-open');
+        if (!videoEl.ended) playFrom(ref, videoEl.currentTime);
+    };
     slide.querySelector('.js-srs').addEventListener('click', (e) => {
         e.stopPropagation();
-        if (ref.srsBar.classList.contains('is-open')) ref.srsBar.classList.remove('is-open');
-        else openEndCard(ref);
+        if (ref.srsBar.classList.contains('is-open')) return closeEndCard();
+        videoEl.pause();
+        openEndCard(ref);
     });
-
-    slide.querySelector('.js-srs-close')?.addEventListener('click', (e) => {
+    slide.querySelector('.js-srs-close').addEventListener('click', (e) => {
         e.stopPropagation();
-        ref.srsBar.classList.remove('is-open');
+        closeEndCard();
     });
 
-    // Tự đánh giá mức độ nhớ theo Đường cong lãng quên
-    slide.querySelectorAll('.vh-rate-btn').forEach((btn) => {
-        btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const rating = btn.dataset.rate;
-            applyManualRating(v, rating, slot);
-            goNext(slide);
-        });
-    });
-
-    // Câu hỏi Micro-Quiz 5 giây (Spaced Retrieval)
-    if (hasQuiz) {
-        let answered = false;
-        slide.querySelectorAll('.vh-mq-opt').forEach((btn) => {
-            btn.addEventListener('click', async (e) => {
-                e.stopPropagation();
-                if (answered) return;
-                answered = true;
-                const chosen = Number(btn.dataset.opt);
-                const ok = chosen === v.microQuiz.correctIndex;
-                btn.classList.add(ok ? 'correct' : 'wrong');
-                const rightBtn = slide.querySelector(`.vh-mq-opt[data-opt="${v.microQuiz.correctIndex}"]`);
-                if (rightBtn) rightBtn.classList.add('correct');
-                const fb = slide.querySelector('.vh-mq-feedback');
-                fb.hidden = false;
-                fb.style.color = ok ? '#4ade80' : '#ff7a95';
-                fb.textContent = ok
-                    ? `✓ Chính xác! ${v.microQuiz.explanation || 'Giãn chu kỳ ôn theo đường cong lãng quên.'}`
-                    : `✕ Chưa đúng. ${v.microQuiz.explanation || 'Sẽ nhắc lại sớm sau 1 ngày.'}`;
-                slide.querySelector('.js-next').hidden = false;
-                if (ok) awardXp(slide.querySelector('.vh-stage'), 15, 'Đúng câu đố');
-                await recordMicroQuiz(v, ok, slot);
-            });
-        });
-    }
+    ref.srsBar.addEventListener('click', (e) => onEndCardClick(ref, e));
 
     return slide;
 }
@@ -621,10 +578,145 @@ scroller.addEventListener('click', () => {
     });
 }, true);
 
+/** Giây đã xem của lượt này: tô đúng từng đoạn nên nhìn thanh là thấy chỗ nào bị tua qua */
+function paintSeen(ref) {
+    const dur = Math.max(1, ref.video.duration || ref.slot.video.durationSec || 1);
+    const stops = ref.tracker.getSegments().split(',').filter(Boolean).flatMap((x) => {
+        const [a, b] = x.split('-').map((n) => Math.min(100, (n / dur) * 100).toFixed(1));
+        return [`transparent ${a}%`, `var(--vh-seen) ${a}%`, `var(--vh-seen) ${b}%`, `transparent ${b}%`];
+    });
+    ref.watchedBar.style.backgroundImage = stops.length ? `linear-gradient(90deg, ${stops.join(',')})` : 'none';
+    const frac = Math.min(1, ref.tracker.getRatio() / COMPLETION_THRESHOLD);
+    ref.ringWrap.classList.toggle('is-done', frac >= 1);
+    ref.mark90.classList.toggle('reached', frac >= 1);
+    ref.ringFg.style.strokeDashoffset = (RING_CIRC * (1 - frac)).toFixed(1);
+}
+
+function startNewViewing(ref) {
+    ref.tracker.startViewing();
+    ref.completedFired = false;
+    ref.quiz = null;
+    ref.fillTo = null;
+}
+
+function playFrom(ref, sec) {
+    ref.srsBar.classList.remove('is-open');
+    ref.slide.classList.remove('is-paused');
+    ref.tracker.resetCursor();
+    ref.video.currentTime = sec;
+    ref.video.play().catch(() => {});
+}
+
+/** Xem bù lần lượt từng đoạn đã tua qua, đủ rồi thì mở câu hỏi */
+function fillNextGap(ref) {
+    const gap = ref.tracker.hasCompleted() ? null : ref.tracker.getGaps()[0];
+    ref.fillTo = gap ? gap.to : null;
+    if (gap) return playFrom(ref, gap.from);
+    ref.video.pause();
+    openEndCard(ref);
+}
+
+function doneLabel(v, prog) {
+    const c = countSolved(v, prog);
+    if (c.solved < c.total) return `Đã xem · giải ${c.solved}/${c.total} câu`;
+    return `Đã thuộc${prog?.intervalDays ? ` · +${prog.intervalDays} ngày` : ''}`;
+}
+
+/** **đậm**, ==nhấn==, *nghiêng* trong lời giải (cùng kiểu với bộ đề của /up-cau-hoi) */
+const rich = (t) => esc(t || '')
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+    .replace(/==\s*(.+?)\s*==/g, '<mark>$1</mark>')
+    .replace(/\*(.+?)\*/g, '<i>$1</i>')
+    .replace(/\n+/g, '<br>');
+
 function openEndCard(ref) {
-    const next = state.feed[Number(ref.slide.dataset.idx) + 1];
-    ref.slide.querySelector('.js-next').textContent = next ? `Tiếp: ${next.video.title}` : 'Hết lượt, xem danh sách bài';
     ref.srsBar.classList.add('is-open');
+    renderEndCard(ref);
+    ref.srsBar.scrollTop = 0;
+}
+
+function renderEndCard(ref) {
+    const v = ref.slot.video;
+    const next = state.feed[Number(ref.slide.dataset.idx) + 1];
+    const nextLbl = next ? `Tiếp: ${esc(next.video.title)}` : 'Hết lượt, xem danh sách bài';
+    const btn = (act, label, main) => `<button type="button" class="vh-btn ${main ? 'vh-btn-primary' : 'vh-btn-soft'} vh-next-btn" data-end="${act}">${label}</button>`;
+    const head = ref.slide.querySelector('.js-end-head');
+    const body = ref.slide.querySelector('.js-end-body');
+
+    // Chưa xem hết lượt này: nói rõ thiếu đoạn nào, không hỏi vội
+    if (!ref.tracker.hasCompleted()) {
+        const at = ref.video.ended ? Infinity : ref.video.currentTime - 1;
+        const skipped = ref.tracker.getGaps().filter((g) => g.from < at);
+        const miss = skipped.reduce((n, g) => n + Math.min(g.to, at) - g.from, 0);
+        head.textContent = 'Câu hỏi đang khóa';
+        body.innerHTML = skipped.length
+            ? `<div class="vh-mq-q">Bạn đã tua qua ${Math.round(miss)} giây</div>
+               <p class="vh-end-p">Chưa xem: ${skipped.slice(0, 4).map((g) => `<b>${fmtTime(g.from)}–${fmtTime(Math.min(g.to, at))}</b>`).join(', ')}${skipped.length > 4 ? '…' : ''}. Xem bù là mở câu hỏi, không cần xem lại cả phim.</p>
+               ${btn('fill', 'Xem đoạn còn thiếu', true)}${btn('next', nextLbl)}`
+            : `<div class="vh-mq-q">Xem hết phim để mở câu hỏi</div>
+               <p class="vh-end-p">Lượt này bạn mới xem ${Math.round(ref.tracker.getRatio() * 100)}%.</p>
+               ${btn('resume', 'Xem tiếp', true)}`;
+        return;
+    }
+
+    if (!getQuestionBank(v).length) {
+        head.textContent = 'Chốt bài';
+        body.innerHTML = `<div class="vh-mq-q">Bạn nhớ được bao nhiêu?</div>
+          <div class="vh-srs-row">
+            <button type="button" class="vh-rate-btn vh-rate-again" data-rate="again">Quên rồi</button>
+            <button type="button" class="vh-rate-btn vh-rate-hard" data-rate="hard">Hơi mờ</button>
+            <button type="button" class="vh-rate-btn vh-rate-good" data-rate="good">Nhớ rõ</button>
+          </div>${btn('next', nextLbl, true)}`;
+        return;
+    }
+
+    ref.quiz ||= { q: pickQuestion(v, state.progressMap[v.id]), chosen: null };
+    const { q, chosen } = ref.quiz;
+    const done = chosen !== null;
+    const ok = chosen === q.correctIndex;
+    const c = countSolved(v, state.progressMap[v.id]);
+    const left = c.total - c.solved;
+    head.innerHTML = `Đã giải ${c.solved}/${c.total} <span class="vh-pips" aria-hidden="true">${Array.from({ length: c.total }, (_, i) => `<i class="${i < c.solved ? 'on' : ''}"></i>`).join('')}</span>`;
+    body.innerHTML = `
+      ${q.tag ? `<span class="vh-mq-tag">${esc(q.tag)}</span>` : ''}
+      <div class="vh-mq-q ${q.question.length > 150 ? 'is-long' : ''}">${rich(q.question)}</div>
+      ${done ? `<div class="vh-mq-verdict ${ok ? 'ok' : 'no'}" role="status">${ok ? 'Đúng rồi!' : `Chưa đúng. Đáp án là ${String.fromCharCode(65 + q.correctIndex)}.`}</div>` : ''}
+      <div class="vh-mq-opts">
+        ${q.options.map((opt, i) => `<button type="button" class="vh-mq-opt ${done ? (i === q.correctIndex ? 'correct' : i === chosen ? 'wrong' : 'dim') : ''}" data-opt="${i}" ${done ? 'aria-disabled="true"' : ''}>
+          <b>${String.fromCharCode(65 + i)}</b><span>${esc(opt)}${done && q.why?.[i] ? `<small>${rich(q.why[i])}</small>` : ''}</span></button>`).join('')}
+      </div>
+      ${done ? `
+        ${q.note ? `<div class="vh-mq-note">${rich(q.note)}</div>` : ''}
+        ${q.source ? `<div class="vh-src">Nguồn: ${esc(q.source)}</div>` : ''}
+        ${!ok && q.at ? btn('scene', `Xem lại đoạn có đáp án (${fmtTime(q.at)})`, false) : ''}
+        ${left ? btn('replay', `Xem lại, giải tiếp (còn ${left} câu)`, true) : ''}
+        ${btn('next', nextLbl, !left)}` : ''}`;
+}
+
+async function onEndCardClick(ref, e) {
+    const b = e.target.closest('button');
+    if (!b) return;
+    e.stopPropagation();
+    const v = ref.slot.video;
+    if (b.dataset.rate) {
+        applyManualRating(v, b.dataset.rate, ref.slot);
+        return goNext(ref.slide);
+    }
+    if (b.dataset.opt !== undefined) {
+        if (!ref.quiz || ref.quiz.chosen !== null) return;
+        ref.quiz.chosen = Number(b.dataset.opt);
+        const saving = recordQuizAnswer(ref, ref.quiz.chosen === ref.quiz.q.correctIndex);
+        renderEndCard(ref);
+        ref.srsBar.querySelector('.vh-mq-verdict')?.scrollIntoView({ block: 'nearest' });
+        return saving;
+    }
+    switch (b.dataset.end) {
+        case 'fill': return fillNextGap(ref);
+        case 'resume': return playFrom(ref, ref.video.ended ? 0 : ref.video.currentTime);
+        case 'scene': return playFrom(ref, ref.quiz.q.at);
+        case 'replay': return playFrom(ref, 0);
+        case 'next': return goNext(ref.slide);
+    }
 }
 
 function goNext(slide) {
@@ -687,10 +779,7 @@ function openSheet(ref) {
         } else if (b.dataset.act === 'mute') {
             setMuted(!state.muted);
         } else {
-            ref.tracker.resetCursor();
-            ref.video.currentTime = 0;
-            ref.video.play().catch(() => {});
-            ref.slide.classList.remove('is-paused');
+            playFrom(ref, 0);
             return closeSheet();
         }
         render();
@@ -706,6 +795,14 @@ sheet.addEventListener('click', (e) => {
     if (e.target === sheet || e.target.closest('.js-sheet-close')) closeSheet();
 });
 
+/** Số giây xem thêm từ lần lưu trước (một thẻ có thể xem nhiều lượt, không được cộng trùng) */
+function takeWatchSec(ref) {
+    const total = ref.tracker.getTotalWatchSec();
+    const add = total - ref.savedSec;
+    ref.savedSec = total;
+    return add;
+}
+
 /** Lưu phần đang xem dở khi ẩn trang / đổi bài; không tính là lướt bỏ nên không ghi sự kiện, không tăng bộ đếm */
 function saveUnfinished() {
     const slot = state.feed[state.activeSlotIdx];
@@ -719,6 +816,8 @@ function saveUnfinished() {
         sessionRatio: Math.min(ref.tracker.getRatio(), 0.89),
         positionSec: ref.video.currentTime,
         arm: state.arm,
+        sessionWatchSec: takeWatchSec(ref),
+        seenSegs: ref.tracker.getSegments(),
     });
     nextProgress.skippedEarlyCount = prev?.skippedEarlyCount || 0;
     nextProgress.needsReturn = !!prev?.needsReturn;
@@ -748,7 +847,7 @@ async function onVideoReached90(ref) {
         wasRequeue: ref.slot.slotType === 'requeue',
         wasReview: ref.slot.slotType === 'review',
         arm: state.arm,
-        sessionWatchSec: ref.tracker.getTotalWatchSec(),
+        sessionWatchSec: takeWatchSec(ref),
     });
     state.progressMap[v.id] = res.nextProgress;
     state.sessionCombo += 1;
@@ -800,7 +899,8 @@ async function onSlideLeave(prevIdx) {
         wasRequeue: prevSlot.slotType === 'requeue',
         wasReview: prevSlot.slotType === 'review',
         arm: state.arm,
-        sessionWatchSec: ref.tracker.getTotalWatchSec(),
+        sessionWatchSec: takeWatchSec(ref),
+        seenSegs: ref.tracker.getSegments(),
     });
     state.progressMap[v.id] = res.nextProgress;
     updateDueBadge();
@@ -954,29 +1054,25 @@ async function applyManualRating(video, rating, slot) {
     showToast(`Đã cập nhật Đường cong lãng quên: hẹn ôn sau ${nextSrs.intervalDays} ngày`, 2400);
 }
 
-async function recordMicroQuiz(video, ok, slot) {
-    const prev = state.progressMap[video.id] || blankProgress(video, slot);
-    const nextSrs = computeNextForgettingSchedule(prev, ok ? 'good' : 'again');
-    const updated = {
-        ...prev,
-        ...nextSrs,
-        microQuizAttempts: (Number(prev.microQuizAttempts) || 0) + 1,
-        microQuizCorrect: (Number(prev.microQuizCorrect) || 0) + (ok ? 1 : 0),
-        lastWatchedAt: Date.now(),
-    };
-    state.progressMap[video.id] = updated;
-    await saveVideoProgress(state.user?.uid, updated);
+async function recordQuizAnswer(ref, ok) {
+    const { video, slotType } = ref.slot;
+    const res = applyQuizAnswer(state.progressMap[video.id] || blankProgress(video, ref.slot), video, ref.quiz.q.id, ok);
+    state.progressMap[video.id] = res.next;
+    if (ok) awardXp(ref.slide.querySelector('.vh-stage'), res.justFinished ? 30 : 15, res.justFinished ? 'Giải hết tập này!' : 'Giải đúng');
+    updateDueBadge();
+    renderDesktopSide(ref.slot);
     logResearchEvent(state.user?.uid, {
         arm: state.arm,
         videoId: video.id,
         lessonId: video.lessonId,
         eventType: 'micro_quiz_answer',
-        watchedRatio: updated.maxWatchedRatio,
+        watchedRatio: res.next.maxWatchedRatio,
         quizCorrect: ok,
-        rating: ok ? 'good' : 'again',
-        isReview: slot.slotType === 'review',
-        isRequeue: slot.slotType === 'requeue',
+        rating: res.rating,
+        isReview: slotType === 'review',
+        isRequeue: slotType === 'requeue',
     });
+    await saveVideoProgress(state.user?.uid, res.next);
 }
 
 function syncSlideIndices() {
@@ -1085,6 +1181,11 @@ function renderDesktopSide(slot) {
     renderEpisodeRows($('#vh-side-episodes'), v);
 }
 
+function chipDone(ep) {
+    const c = countSolved(ep, ep.progress);
+    return [c.solved < c.total ? `${c.solved}/${c.total} câu` : '✓ Thuộc'];
+}
+
 function renderEpisodeRows(epWrap, v) {
     const sameLesson = state.videos
         .filter((x) => x.lessonId === v.lessonId)
@@ -1099,7 +1200,7 @@ function renderEpisodeRows(epWrap, v) {
               <div class="vh-ep-num">${String(ep.episodeOrder || 1).padStart(2, '0')}</div>
               <div class="vh-ep-info">
                 <div class="vh-ep-title">${esc(ep.title)}</div>
-                <div class="vh-ep-meta">${fmtTime(ep.durationSec)} · ${p?.completed ? '✓ Đã thuộc' : `${pct}%`}</div>
+                <div class="vh-ep-meta">${fmtTime(ep.durationSec)} · ${p?.completed ? `✓ ${doneLabel(ep, p)}` : `${pct}%`}</div>
               </div>
             </button>`;
         })
@@ -1175,7 +1276,7 @@ function renderLibrary() {
                     <div>
                       <h3 class="vh-lesson-name">${esc(les.lessonTitle)}</h3>
                       <div style="font-size:12.5px;color:var(--vh-ink-2);margin-top:2px">
-                        ${les.completedCount}/${les.episodes.length} tập đã thuộc
+                        ${les.completedCount}/${les.episodes.length} tập đã xem hết
                         ${les.dueCount ? ` · <b style="color:var(--vh-lav)">${les.dueCount} tập đến hạn ôn</b>` : ''}
                         ${les.needsReturnCount ? ` · <b style="color:var(--vh-primary)">${les.needsReturnCount} tập xem dở</b>` : ''}
                       </div>
@@ -1189,7 +1290,7 @@ function renderLibrary() {
                     ${les.episodes
                         .map((ep) => {
                             const poster = resolveMediaUrl(ep.posterUrl);
-                            const tag = ep.isDue ? ['due', 'Ôn hôm nay'] : ep.completed ? ['done', '✓ Thuộc'] : ep.watchedPct > 0 ? ['requeue', 'Xem dở'] : null;
+                            const tag = ep.isDue ? ['due', 'Ôn hôm nay'] : ep.completed ? ['done', ...chipDone(ep)] : ep.watchedPct > 0 ? ['requeue', 'Xem dở'] : null;
                             return `<button type="button" class="vh-card js-play-ep" data-lesson="${esc(les.lessonId)}" data-ep="${esc(ep.id)}">
                               <span class="vh-card-img">
                                 ${poster ? `<img src="${esc(poster)}" alt="" loading="lazy" decoding="async">` : ''}

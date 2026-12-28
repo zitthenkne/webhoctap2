@@ -148,6 +148,9 @@ export async function saveVideoProgress(uid, progressObj) {
         totalWatchSec: Math.max(0, Math.round((Number(progressObj.totalWatchSec) || 0) * 10) / 10),
         microQuizAttempts: Math.max(0, Math.floor(Number(progressObj.microQuizAttempts) || 0)),
         microQuizCorrect: Math.max(0, Math.floor(Number(progressObj.microQuizCorrect) || 0)),
+        quizSolved: (progressObj.quizSolved || []).slice(0, 50).map(String),
+        quizAsked: (progressObj.quizAsked || []).slice(-50).map(String),
+        seenSegs: String(progressObj.seenSegs || '').slice(0, 1000),
         lastWatchedAt: Number(progressObj.lastWatchedAt) || Date.now(),
         updatedAt: serverTimestamp(),
     };
