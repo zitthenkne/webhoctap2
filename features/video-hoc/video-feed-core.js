@@ -257,7 +257,7 @@ export function pickQuestion(video, prog) {
 
 /**
  * Ghi một lần trả lời. Lịch ôn chỉ giãn ra khi vừa giải xong câu cuối cùng; sai thì hẹn lại sau 1 ngày.
- * (Lúc ôn đến hạn, xem hết phim đã giãn lịch rồi nên trả lời đúng không giãn thêm.)
+ * Tập đang đến hạn ôn thì nhớ đúng là đủ để giãn lịch, khỏi xem lại cả phim. Giãn rồi thì hết đến hạn, nên không giãn hai lần.
  */
 export function applyQuizAnswer(prev, video, questionId, ok, nowMs = Date.now()) {
     const before = countSolved(video, prev);
@@ -271,8 +271,34 @@ export function applyQuizAnswer(prev, video, questionId, ok, nowMs = Date.now())
     };
     const after = countSolved(video, next);
     const justFinished = after.solved === after.total && before.solved < before.total;
-    const rating = !ok ? 'again' : justFinished ? 'good' : null;
+    const rating = !ok ? 'again' : justFinished || isReviewDue(prev, nowMs) ? 'good' : null;
     return { next: rating ? { ...next, ...computeNextForgettingSchedule(prev, rating, nowMs) } : next, rating, justFinished, ...after };
+}
+
+const dayNo = (key) => Math.round(Date.parse(`${key}T00:00:00Z`) / DAY_MS);
+/** Lỡ một ngày vẫn giữ chuỗi, mỗi 7 ngày cứu được một lần */
+const canFreeze = (ret, today) => !ret.freezeAt || dayNo(today) - dayNo(ret.freezeAt) >= 7;
+
+/** Chuỗi ngày đang hiện: còn cứu được thì chưa mất */
+export function currentStreak(ret, today) {
+    if (!ret?.lastStudy) return 0;
+    const gap = dayNo(today) - dayNo(ret.lastStudy);
+    return gap <= 1 || (gap === 2 && canFreeze(ret, today)) ? ret.streakDays || 0 : 0;
+}
+
+/** Gọi khi có việc học thật (xem đủ một tập hoặc giải đúng một câu). Chỉ mở trang thì không tính. */
+export function tickStreak(ret, today) {
+    if (ret.lastStudy === today) return ret;
+    const kept = currentStreak(ret, today);
+    const saved = kept > 0 && dayNo(today) - dayNo(ret.lastStudy) === 2;
+    return { ...ret, streakDays: kept + 1, lastStudy: today, freezeAt: saved ? today : ret.freezeAt || null };
+}
+
+/** Bạn sưu tầm của một tập: cố định theo bài và số tập nên máy nào cũng ra giống nhau, trong một bài không trùng (n không chia hết cho 7) */
+export function stickerIndex(video, n) {
+    let h = 0;
+    for (const c of String(video.lessonId || '')) h = (h * 31 + c.charCodeAt(0)) % 100003;
+    return (h + (video.episodeOrder || 1) * 7) % n;
 }
 
 /**
@@ -322,12 +348,14 @@ export function evaluateVideoExit({
             eventType = 'complete_90';
         }
         // Lần đầu hoàn thành hoặc đang ôn tập đến hạn -> cập nhật Đường cong lãng quên!
-        if (!alreadyCompleted || wasReview || isReviewDue(prev, nowMs)) {
+        if (!alreadyCompleted || isReviewDue(prev, nowMs)) {
             srs = computeNextForgettingSchedule(prev, 'good', nowMs);
         }
     } else if (!alreadyCompleted && safeRatio >= EARLY_SKIP_MIN_RATIO && safeRatio < COMPLETION_THRESHOLD) {
         // Vô thức lướt đi khi chưa xem đủ 90%!
-        needsReturn = true;
+        // Đã giải hết câu hỏi của tập thì hiểu bài rồi, không nhắc xem nốt
+        const quiz = countSolved(video, prev);
+        needsReturn = !(quiz.total > 0 && quiz.solved === quiz.total);
         skippedEarlyCount += 1;
         eventType = 'early_skip';
     }
@@ -512,6 +540,39 @@ export function buildSmartFeed({
     }
 
     return feed;
+}
+
+/**
+ * Luồng không bao giờ hết: gần cuối thì nối thêm. Tập chưa xem luôn lên trước (kể cả bài khác, kể cả tập vừa đăng),
+ * rồi tới tập đến hạn ôn, tập còn câu chưa giải, cuối cùng là tập sắp quên nhất. Không lặp tập vừa mới lướt.
+ */
+export function extendFeed(feed, { videos, progressMap = {}, arm = 'intervention', lessonFilter = null, nowMs = Date.now(), count = 6 }) {
+    const ordered = sortVideosCurriculum(videos);
+    if (!ordered.length) return feed;
+    const slot = (video, slotType, badgeText, i) => ({ video, slotType, badgeText, slotKey: `${video.id}__more_${feed.length + i}` });
+    if (arm === 'control') {
+        const from = ordered.findIndex((v) => v.id === feed[feed.length - 1]?.video.id) + 1;
+        return [...feed, ...Array.from({ length: Math.min(count, ordered.length) }, (_, i) => slot(ordered[(from + i) % ordered.length], 'playlist', null, i))];
+    }
+    const left = (v) => { const c = countSolved(v, progressMap[v.id]); return c.total - c.solved; };
+    const inFeed = new Set(feed.map((s) => s.video.id));
+    const recent = feed.slice(-Math.min(5, ordered.length - 1)).map((s) => s.video.id);
+    const rank = (v) => {
+        const p = progressMap[v.id];
+        if (!p?.completed) return inFeed.has(v.id) ? 1 : 0;
+        return isReviewDue(p, nowMs) ? 2 : left(v) ? 3 : 4;
+    };
+    const lastSeen = (v) => progressMap[v.id]?.lastWatchedAt || 0;
+    const picks = ordered
+        .map((v, i) => ({ v, i, r: rank(v), other: lessonFilter && v.lessonId !== lessonFilter ? 1 : 0 }))
+        .filter((x) => ordered.length === 1 || !recent.includes(x.v.id))
+        .sort((a, b) => a.r - b.r || a.other - b.other || (a.r > 1 ? lastSeen(a.v) - lastSeen(b.v) : 0) || a.i - b.i)
+        .slice(0, count);
+    return [...feed, ...picks.map(({ v, r }, i) =>
+        r === 0 ? slot(v, 'new', null, i)
+            : r === 1 ? slot(v, 'requeue', 'Chưa xem hết, xem nốt nha', i)
+                : r === 2 ? slot(v, 'review', 'Đến hạn ôn', i)
+                    : slot(v, 'rewatch', left(v) ? `Còn ${left(v)} câu chưa giải` : 'Xem lại cho chắc', i))];
 }
 
 /**

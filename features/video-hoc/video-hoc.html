@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="video-hoc.css?v=7">
+  <link rel="stylesheet" href="video-hoc.css?v=8">
 </head>
 <body>
   <!-- Thanh điều hướng tối tối giản kiểu TikTok -->
@@ -38,7 +38,7 @@
     <div class="vh-topbar-right">
       <div id="vh-streak-pill" class="vh-streak-pill" title="Chuỗi ngày học & mục tiêu hôm nay">
         <i class="fas fa-fire" aria-hidden="true"></i>
-        <span id="vh-streak-num">1</span>
+        <span id="vh-streak-num">0</span>
         <span class="vh-streak-sep">·</span>
         <span id="vh-goal-pill">0/5</span>
       </div>
@@ -77,7 +77,7 @@
             <div class="vh-ret-streak">
               <span class="vh-fire-orb"><i class="fas fa-fire" aria-hidden="true"></i></span>
               <div>
-                <div class="vh-ret-title"><span id="vh-side-streak">1</span> ngày liên tiếp</div>
+                <div class="vh-ret-title"><span id="vh-side-streak">0</span> ngày liên tiếp</div>
                 <div class="vh-ret-sub" id="vh-side-combo">Mục tiêu hôm nay: 0/5 tập · 0 XP</div>
               </div>
             </div>
@@ -107,15 +107,15 @@
             </div>
             <div class="vh-rule-pill">
               <b>Nhấn giữ tua 2×</b>
-              Giữ màn hình hoặc phím → để tua nhanh.
+              Giữ màn hình hoặc phím → để tua nhanh. Phím ← lùi 5 giây.
             </div>
             <div class="vh-rule-pill">
-              <b>Khóa mốc xem 90%</b>
-              Lướt sớm tự nhắc lại sau 2 video.
+              <b>Không sót tập nào</b>
+              Tập chưa xem luôn được đưa lên trước.
             </div>
             <div class="vh-rule-pill">
-              <b>Đường cong lãng quên</b>
-              Tự xen video ôn 1→3→7→14→30 ngày.
+              <b>Làm câu hỏi lúc nào cũng được</b>
+              Bấm phím 1 đến 5 để chọn. Lỡ lướt đi, quay lại câu vẫn còn.
             </div>
           </div>
         </div>
@@ -156,9 +156,9 @@
 
         <div class="vh-filter-row" id="vh-lib-filters" role="group" aria-label="Lọc danh sách video">
           <button type="button" class="vh-filter-chip is-active" data-filter="all">Tất cả</button>
+          <button type="button" class="vh-filter-chip" data-filter="unseen">Chưa xem <span id="vh-n-unseen"></span></button>
           <button type="button" class="vh-filter-chip" data-filter="due"><i class="fas fa-brain" aria-hidden="true"></i> Đến hạn ôn</button>
-          <button type="button" class="vh-filter-chip" data-filter="requeue"><i class="fas fa-rotate-left" aria-hidden="true"></i> Xem dở</button>
-          <button type="button" class="vh-filter-chip" data-filter="done"><i class="fas fa-check" aria-hidden="true"></i> Đã thuộc</button>
+                    <button type="button" class="vh-filter-chip" data-filter="done"><i class="fas fa-check" aria-hidden="true"></i> Đã xem hết</button>
         </div>
 
         <div id="vh-library-list"></div>
@@ -255,6 +255,6 @@
     </div>
   </div>
 
-  <script type="module" src="video-hoc.js?v=6"></script>
+  <script type="module" src="video-hoc.js?v=7"></script>
 </body>
 </html>

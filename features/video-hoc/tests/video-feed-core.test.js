@@ -10,12 +10,16 @@ import {
     buildSmartFeed,
     computeNextForgettingSchedule,
     createWatchTracker,
+    currentStreak,
     evaluateVideoExit,
+    extendFeed,
     groupVideosByLesson,
     insertRequeueCard,
     pickQuestion,
     sortVideosCurriculum,
+    stickerIndex,
     summarizeRctMetrics,
+    tickStreak,
 } from '../video-feed-core.js';
 
 const SAMPLE_VIDEOS = [
@@ -238,4 +242,59 @@ test('câu hỏi: mỗi lượt một câu khác, câu sai quay lại, giải h�
     assert.deepEqual(hoi(true), ['a', null, 3]); // giải hết rồi: xoay vòng để ôn, không giãn thêm
     assert.equal(p.microQuizAttempts, 5);
     assert.equal(pickQuestion({ microQuiz: { question: 'q', options: ['x', 'y'], correctIndex: 1 } }, null).id, 'mq');
+});
+
+test('ôn đến hạn: trả lời đúng là giãn lịch một lần, xem lại phim ngay sau đó không giãn thêm; sai thì mai ôn lại', () => {
+    const now = 1_700_000_000_000;
+    const v = { id: 'v', durationSec: 60, questionBank: [{ id: 'a', question: 'a', options: ['x', 'y'], correctIndex: 0 }] };
+    const due = { completed: true, maxWatchedRatio: 1, srsStage: 2, intervalDays: 3, dueAt: now - 1, quizSolved: ['a'] };
+    const ok = applyQuizAnswer(due, v, 'a', true, now).next;
+    assert.equal(ok.intervalDays, 7);
+    const xem = (p) => evaluateVideoExit({ prevProg: p, video: v, sessionRatio: 0.95, wasReview: true, nowMs: now + 1000 }).nextProgress;
+    assert.equal(xem(ok).intervalDays, 7);
+    assert.equal(xem(applyQuizAnswer(due, v, 'a', false, now).next).intervalDays, 1);
+    assert.equal(xem(due).intervalDays, 7); // không trả lời mà xem hết thì vẫn giãn như cũ
+});
+
+test('giải hết câu hỏi rồi lướt sớm thì không bị nhắc xem nốt, còn câu thì vẫn nhắc', () => {
+    const v = { id: 'v', questionBank: ['a', 'b'].map((id) => ({ id, question: id, options: ['x', 'y'], correctIndex: 0 })) };
+    const luot = (quizSolved) => evaluateVideoExit({ prevProg: { quizSolved }, video: v, sessionRatio: 0.3 });
+    assert.equal(luot(['a', 'b']).shouldRequeue, false);
+    assert.equal(luot(['a', 'b']).eventType, 'early_skip');
+    assert.equal(luot(['a']).shouldRequeue, true);
+});
+
+test('chuỗi ngày: chỉ tính ngày có học, lỡ một ngày được cứu, lỡ hai ngày hoặc vừa cứu xong thì mất', () => {
+    let r = tickStreak({ streakDays: 0, lastStudy: null }, '2026-12-01');
+    assert.equal(r.streakDays, 1);
+    assert.equal(tickStreak(r, '2026-12-01'), r);
+    r = tickStreak(r, '2026-12-02');
+    assert.equal(currentStreak(r, '2026-12-04'), 2);
+    r = tickStreak(r, '2026-12-04'); // lỡ ngày 3, được cứu
+    assert.deepEqual([r.streakDays, r.freezeAt], [3, '2026-12-04']);
+    assert.equal(currentStreak(r, '2026-12-06'), 0); // vừa cứu xong, lại lỡ
+    assert.equal(tickStreak(r, '2026-12-06').streakDays, 1);
+    assert.equal(currentStreak(r, '2026-12-08'), 0);
+});
+
+test('bạn sưu tầm: trong một bài không trùng nhau', () => {
+    const ds = Array.from({ length: 23 }, (_, i) => stickerIndex({ lessonId: 'ntt', episodeOrder: i + 1 }, 23));
+    assert.equal(new Set(ds).size, 23);
+});
+
+test('luồng không hết: tập chưa xem lên trước, kể cả bài khác; không lặp tập vừa lướt; khóa không trùng', () => {
+    const q = (id) => ({ id, question: id, options: ['x', 'y'], correctIndex: 0 });
+    const videos = ['a1', 'a2', 'a3', 'b1'].map((id, i) => ({ id, subject: 'S', lessonId: id[0], lessonOrder: id[0] === 'a' ? 1 : 2, episodeOrder: i + 1, questionBank: [q('1'), q('2')] }));
+    const xong = (extra) => ({ completed: true, maxWatchedRatio: 1, dueAt: 9e15, ...extra });
+    const progressMap = { a1: xong({ quizSolved: ['1', '2'], lastWatchedAt: 1 }), a2: xong({ quizSolved: ['1'], lastWatchedAt: 2 }), a3: xong({ quizSolved: [], lastWatchedAt: 3 }) };
+    let feed = buildSmartFeed({ videos, progressMap, lessonFilter: 'a', startVideoId: 'a3', nowMs: 10 });
+    const n = feed.length;
+    feed = extendFeed(feed, { videos, progressMap, lessonFilter: 'a', nowMs: 10 });
+    assert.equal(feed[n].video.id, 'b1');
+    for (let i = 0; i < 6; i++) feed = extendFeed(feed, { videos, progressMap, lessonFilter: 'a', nowMs: 10 });
+    assert.ok(feed.length > n + 5);
+    assert.equal(new Set(feed.map((s) => s.slotKey)).size, feed.length);
+    for (let i = n; i < feed.length; i++) assert.notEqual(feed[i].video.id, feed[i - 1].video.id);
+    const ctl = extendFeed(buildSmartFeed({ videos, arm: 'control' }), { videos, arm: 'control' });
+    assert.deepEqual(ctl.slice(4).map((s) => s.video.id), ['a1', 'a2', 'a3', 'b1']);
 });

@@ -633,6 +633,8 @@ html, body {
   bottom: calc(var(--vh-dock) + 6px);
   max-height: calc(100% - var(--vh-dock) - 70px);
   overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   padding: 14px 16px 16px;
   border-radius: 20px;
   background: rgba(17, 18, 26, 0.97);
@@ -1294,3 +1296,37 @@ html, body {
   padding: 32px 24px;
   color: var(--vh-ink);
 }
+
+/* Câu hỏi làm lúc nào cũng được, bạn sưu tầm, tập chưa xem */
+.vh-quiz-pill {
+  pointer-events: auto;
+  margin-left: auto;
+  min-height: 36px;
+  padding: 0 13px;
+  border: 1px solid rgba(216, 180, 254, 0.45);
+  border-radius: 99px;
+  background: rgba(24, 16, 38, 0.86);
+  color: #e9d5ff;
+  font: 700 13px var(--vh-font-sans);
+  cursor: pointer;
+}
+.vh-quiz-pill.is-done { color: #bbf7d0; border-color: rgba(74, 222, 128, 0.4); }
+.vh-badge-new { background: rgba(251, 191, 36, 0.94); color: #3b2503; }
+.vh-watch-note { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; font-size: 13px; color: var(--vh-ink-2); }
+.vh-watch-note button, .vh-skip-q { min-height: 44px; border: 0; background: none; color: #d8b4fe; font: 600 13.5px var(--vh-font-sans); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.vh-skip-q { display: block; width: 100%; margin-top: 6px; color: var(--vh-ink-2); }
+.vh-gift { display: flex; align-items: center; gap: 12px; margin: 8px 0 12px; padding: 10px 14px; border-radius: 16px; background: linear-gradient(120deg, rgba(244, 114, 182, 0.26), rgba(168, 85, 247, 0.26)); }
+.vh-gift img { width: 84px; height: 84px; object-fit: contain; animation: vhGift 0.7s cubic-bezier(0.2, 1.5, 0.4, 1); }
+.vh-gift b { display: block; font-size: 16px; color: #fff; }
+.vh-gift span { font-size: 13px; line-height: 1.45; color: #f3e8ff; }
+@keyframes vhGift { from { transform: scale(0.2) rotate(-14deg); opacity: 0; } }
+.vh-team { grid-column: 1 / -1; padding: 14px 16px; border-radius: 18px; background: var(--vh-surface); border: 1px solid var(--vh-border); }
+.vh-team b { font-size: 15px; color: var(--vh-ink); }
+.vh-team span { margin-left: 8px; font-size: 13px; color: var(--vh-ink-2); }
+.vh-team div { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; }
+.vh-team img { flex: none; width: 52px; height: 52px; object-fit: contain; }
+.vh-team img.is-off { order: 1; filter: brightness(0) invert(1); opacity: 0.2; }
+.vh-unseen { color: #b45309; }
+.vh-desktop-side .vh-unseen, .vh-sheet .vh-unseen { color: #fde68a; }
+.vh-card.is-seen .vh-card-img img { opacity: 0.55; }
+@media (prefers-reduced-motion: reduce) { .vh-gift img { animation: none; } }
