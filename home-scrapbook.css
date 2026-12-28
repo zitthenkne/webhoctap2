@@ -212,6 +212,13 @@ body > .md\:hidden.fixed.top-0 {
     rotate: 0deg;
     box-shadow: 0 0 0 5px #fff, 0 0 0 6px var(--edge), 0 16px 18px -8px rgba(140, 70, 100, .3);
 }
+/* thẻ cuối lẻ hàng → nằm giữa: lưới 2 cột (điện thoại) và 3 cột (từ 1024px) */
+@media (max-width: 1023px) {
+    #dashboardContent .grid > :last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 6px); }
+}
+@media (min-width: 1024px) {
+    #dashboardContent .grid > :last-child:nth-child(3n+1) { grid-column: 2; }
+}
 #dashboardContent .grid > * h3 { color: var(--sc-ink); }
 #dashboardContent .grid > * p { color: #9A7384; }
 
