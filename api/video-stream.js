@@ -5,6 +5,24 @@ export const config = { runtime: 'edge' };
 const REPO = 'zitthenkne/webhoctap2';
 const SAFE_SEG = /^[A-Za-z0-9._-]{1,120}$/;
 
+// Mỗi lần tua là một request. GitHub luôn chuyển hướng sang link ký sẵn (sống ~1 giờ): nhớ link đó để bỏ được chặng đầu.
+const signed = new Map(); // upstreamUrl -> { url, until }
+
+async function openUpstream(url, init) {
+    const hit = signed.get(url);
+    if (hit && hit.until > Date.now()) {
+        const res = await fetch(hit.url, init);
+        if (res.ok) return res;
+        signed.delete(url); // link hết hạn sớm: xin link mới
+    }
+    const first = await fetch(url, { ...init, redirect: 'manual' });
+    const loc = first.headers.get('location');
+    if (!loc || !/^https:\/\/[a-z0-9.-]+\.githubusercontent\.com\//.test(loc)) return first.ok ? first : fetch(url, init);
+    const end = Date.parse(new URL(loc).searchParams.get('se') || '') || Date.now() + 300_000;
+    signed.set(url, { url: loc, until: Math.min(end - 60_000, Date.now() + 1_200_000) });
+    return fetch(loc, init);
+}
+
 export default async function handler(req) {
     const url = new URL(req.url);
     const tag = url.searchParams.get('tag') || 'study-videos-v1';
@@ -19,7 +37,7 @@ export default async function handler(req) {
     const range = req.headers.get('range');
     if (range) fwdHeaders.set('range', range);
 
-    const upstream = await fetch(upstreamUrl, {
+    const upstream = await openUpstream(upstreamUrl, {
         method: req.method === 'HEAD' ? 'HEAD' : 'GET',
         headers: fwdHeaders,
         redirect: 'follow',

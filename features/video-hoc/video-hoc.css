@@ -97,9 +97,7 @@ html, body {
   min-height: 40px;
   padding: 0 13px;
   border-radius: 999px;
-  background: rgba(24, 26, 36, 0.82);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: rgba(24, 26, 36, 0.9); /* không dùng blur trên phim đang chạy: máy yếu phải làm mờ lại từng khung hình */
   border: 1px solid var(--vh-border-strong);
   color: var(--vh-ink);
   text-decoration: none;
@@ -145,8 +143,7 @@ html, body {
   gap: 6px;
   padding: 3px 6px;
   border-radius: 999px;
-  background: rgba(17, 18, 24, 0.72);
-  backdrop-filter: blur(14px);
+  background: rgba(17, 18, 24, 0.86);
   border: 1px solid var(--vh-border);
 }
 
@@ -268,6 +265,7 @@ html, body {
   background: var(--vh-bg);
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
   touch-action: pan-y;
 }
 
@@ -321,9 +319,11 @@ html, body {
   z-index: 20;
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
   pointer-events: none;
+  transition: opacity 0.12s ease;
 }
+.vh-slide.is-holding-2x .vh-context-strip { opacity: 0; } /* nhường chỗ cho nhãn 2× */
 
 .vh-badge {
   display: inline-flex;
@@ -334,7 +334,6 @@ html, body {
   font-size: 12px;
   font-weight: 700;
   line-height: 1.2;
-  backdrop-filter: blur(10px);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
 }
 
@@ -368,6 +367,68 @@ html, body {
   transform: translateX(-50%) scale(1);
 }
 
+.vh-speed-pill small { margin-left: 6px; font-size: 12px; font-weight: 600; color: var(--vh-ink); }
+
+/* Tốc độ đang khóa, chạm để về 1× */
+.vh-rate-chip {
+  position: relative;
+  pointer-events: auto;
+  min-height: 36px;
+  padding: 0 13px;
+  border: 1px solid rgba(37, 244, 238, 0.5);
+  border-radius: 99px;
+  background: rgba(10, 12, 18, 0.9);
+  color: var(--vh-cyan);
+  font: 700 13px var(--vh-font-sans);
+  cursor: pointer;
+}
+.vh-rate-chip::before { content: ''; position: absolute; inset: -4px; } /* vùng chạm 44px */
+.vh-rate-chip.hidden { display: none; }
+.vh-rate-chip i { margin-left: 4px; font-size: 11px; opacity: 0.75; }
+
+/* Nhảy 5 giây: hiện bên nào chạm */
+.vh-skip-pop {
+  position: absolute;
+  top: 50%;
+  left: 8%;
+  z-index: 31;
+  padding: 12px 18px;
+  border-radius: 999px;
+  background: rgba(10, 12, 18, 0.82);
+  color: #fff;
+  font-weight: 800;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+.vh-skip-pop.is-right { left: auto; right: 8%; }
+
+/* Đang tua: giờ hiện to, phần chữ dưới mờ đi */
+.vh-scrub-time {
+  position: absolute;
+  bottom: calc(9dvh + 14px);
+  left: 50%;
+  z-index: 33;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: rgba(10, 12, 18, 0.86);
+  color: #fff;
+  font-weight: 800;
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+  transition: opacity 0.12s ease;
+}
+.vh-slide.is-scrubbing .vh-scrub-time { opacity: 1; }
+.vh-slide.is-scrubbing .vh-pause-icon { opacity: 0; }
+.vh-slide.is-scrubbing .vh-dock-row { opacity: 0.3; }
+
 /* Nút Play giữa màn hình khi đang Pause */
 .vh-pause-icon {
   position: absolute;
@@ -378,8 +439,7 @@ html, body {
   width: 68px;
   height: 68px;
   border-radius: 50%;
-  background: rgba(10, 10, 15, 0.68);
-  backdrop-filter: blur(8px);
+  background: rgba(10, 10, 15, 0.72);
   border: 1.5px solid rgba(255, 255, 255, 0.24);
   color: #fff;
   font-size: 24px;
@@ -481,6 +541,7 @@ html, body {
   cursor: pointer;
   touch-action: none;
 }
+.vh-progress-wrap::before { content: ''; position: absolute; inset: -18px 0 0; } /* vùng chạm cao 44px, ngón tay dễ trúng */
 
 .vh-progress-track {
   position: relative;
@@ -488,10 +549,51 @@ html, body {
   height: 4px;
   border-radius: 99px;
   background: rgba(255, 255, 255, 0.14);
-  transition: height 0.14s ease;
 }
 
-.vh-progress-wrap:hover .vh-progress-track { height: 7px; }
+.vh-progress-clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 99px;
+  transition: transform 0.14s ease;
+}
+.vh-progress-wrap:hover .vh-progress-clip,
+.vh-slide.is-scrubbing .vh-progress-clip { transform: scaleY(2); }
+
+.vh-progress-play, .vh-progress-thumb { will-change: transform; }
+.vh-progress-track.is-glide :is(.vh-progress-play, .vh-progress-thumb) { transition: transform 0.26s linear; }
+
+.vh-progress-thumb { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.vh-progress-thumb::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 12px;
+  height: 12px;
+  margin: -6px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+  transition: transform 0.14s ease;
+}
+.vh-slide.is-scrubbing .vh-progress-thumb::before { transform: scale(1.7); }
+
+/* Chờ mạng quá 0,35 giây mới báo: vệt sáng chạy trên thanh, không che phim */
+.vh-slide.is-buffering .vh-progress-track::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 99px;
+  background: linear-gradient(90deg, transparent, #fff, transparent) center / 40% 100% no-repeat;
+  opacity: 0;
+  animation: vhBuffer 0.9s linear 0.35s infinite;
+}
+@keyframes vhBuffer {
+  from { opacity: 1; transform: scaleX(0.2); }
+  to { opacity: 0.2; transform: scaleX(2.5); }
+}
 
 .vh-progress-watched {
   position: absolute;
@@ -511,8 +613,8 @@ html, body {
   height: 100%;
   border-radius: 99px;
   background: rgba(255, 255, 255, 0.38);
-  border-right: 3px solid #fff;
-  width: 0%;
+  width: 100%;
+  transform: translateX(-100%);
 }
 
 .vh-mark-90 {
@@ -532,6 +634,8 @@ html, body {
 }
 
 .vh-dock-row {
+  position: relative; /* nằm trên vùng chạm của thanh tua */
+  transition: opacity 0.12s ease;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -637,9 +741,7 @@ html, body {
   touch-action: pan-y;
   padding: 14px 16px 16px;
   border-radius: 20px;
-  background: rgba(17, 18, 26, 0.97);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgba(17, 18, 26, 0.98);
   border: 1px solid rgba(168, 85, 247, 0.35);
   box-shadow: var(--vh-shadow-float);
   display: none;
@@ -805,7 +907,7 @@ html, body {
   .vh-slide { height: calc(100dvh - 90px); }
   .vh-stage { padding-top: 0; margin-bottom: 0; }
   .vh-video { border-radius: 0; }
-  .vh-xp-burst, .vh-unmute-banner { bottom: 9%; }
+  .vh-xp-burst, .vh-unmute-banner, .vh-scrub-time { bottom: 9%; }
   .vh-context-strip { top: 14px; }
   .vh-speed-pill { top: 16px; }
 

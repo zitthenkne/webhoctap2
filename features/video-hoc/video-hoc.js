@@ -39,6 +39,9 @@ import {
 const SPEED_STEPS = [1, 1.25, 1.5, 2];
 const HOLD_THRESHOLD_MS = 260;
 const DOUBLE_TAP_MS = 240;
+const SKIP_SEC = 5;
+const SKIP_RUN_MS = 650; // đang nhảy đoạn: chạm thêm trong khoảng này là nhảy tiếp 5 giây nữa
+const LOCK_2X_PX = 56;
 const DAILY_GOAL = 5;
 const RING_CIRC = 125.7;
 const RETENTION_STORAGE_KEY = 'vh_retention_v1';
@@ -114,7 +117,7 @@ const state = {
     slideRefs: new Map(), // slotKey -> { slide, video, ... }
     observer: null,
     toastTimer: null,
-    holdKeyActive: false,
+    keyHold: null, // đang đè phím →: { ref, timer, on }
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -317,8 +320,10 @@ function createSlideElement(slot, idx) {
     slide.innerHTML = `
       <div class="vh-stage">
         <video class="vh-video" playsinline webkit-playsinline preload="none"></video>
-        <div class="vh-context-strip">${badgeExtra}${canQuiz ? '<button type="button" class="vh-quiz-pill js-srs"></button>' : ''}</div>
-        <div class="vh-speed-pill"><i class="fas fa-forward" aria-hidden="true"></i> Đang tua 2×</div>
+        <div class="vh-context-strip">${badgeExtra}<button type="button" class="vh-rate-chip js-rate hidden" aria-label="Về tốc độ 1×"></button>${canQuiz ? '<button type="button" class="vh-quiz-pill js-srs"></button>' : ''}</div>
+        <div class="vh-speed-pill"><i class="fas fa-forward" aria-hidden="true"></i> 2× <small>Vuốt xuống để khóa</small></div>
+        <div class="vh-skip-pop" aria-hidden="true"></div>
+        <div class="vh-scrub-time" aria-hidden="true"></div>
         <div class="vh-pause-icon"><i class="fas fa-play" aria-hidden="true"></i></div>
         <button type="button" class="vh-unmute-banner hidden"><i class="fas fa-volume-high" aria-hidden="true"></i> Chạm để bật tiếng</button>
       </div>
@@ -334,9 +339,12 @@ function createSlideElement(slot, idx) {
       <div class="vh-bottom-dock">
         <div class="vh-progress-wrap js-scrub" title="Kéo để tua. Chỉ giây xem thật mới tính vào mốc 90%">
           <div class="vh-progress-track">
-            <div class="vh-progress-watched js-watched-bar"></div>
-            <div class="vh-progress-play js-play-bar"></div>
+            <div class="vh-progress-clip">
+              <div class="vh-progress-watched js-watched-bar"></div>
+              <div class="vh-progress-play js-play-bar"></div>
+            </div>
             <div class="vh-mark-90 js-mark-90" title="Mốc hoàn thành 90%"></div>
+            <div class="vh-progress-thumb js-thumb"></div>
           </div>
         </div>
         <div class="vh-dock-row">
@@ -377,6 +385,19 @@ function createSlideElement(slot, idx) {
         completedFired: false, // lượt xem này đã đủ 90% và đã ghi nhận
         fillTo: null, // đang xem bù một đoạn bị tua qua, tới giây này thì nhảy đoạn kế
         savedSec: 0,
+        want: null, // giây đang muốn tua tới; null = không tua
+        sent: null, // giây của lệnh tua đã gửi cho trình duyệt
+        coarse: false, // lệnh vừa gửi là tua nhanh theo khung chính, thả tay phải tua lại cho đúng
+        scrubbing: false,
+        skipRun: null, // { side, sum, until }: chuỗi nhảy 5 giây liên tiếp
+        retries: 0,
+        shownSec: 0,
+        seenKey: '',
+        track: slide.querySelector('.vh-progress-track'),
+        thumb: slide.querySelector('.js-thumb'),
+        scrubTime: slide.querySelector('.vh-scrub-time'),
+        skipPop: slide.querySelector('.vh-skip-pop'),
+        rateChip: slide.querySelector('.js-rate'),
         watchedBar: slide.querySelector('.js-watched-bar'),
         playBar: slide.querySelector('.js-play-bar'),
         mark90: slide.querySelector('.js-mark-90'),
@@ -389,29 +410,32 @@ function createSlideElement(slot, idx) {
     };
     state.slideRefs.set(slot.slotKey, ref);
     paintQuizPill(ref);
+    applySpeed(ref);
 
     videoEl.addEventListener('loadedmetadata', () => {
+        ref.want = ref.sent = null;
         if (videoEl.duration && Number.isFinite(videoEl.duration)) {
             tracker.setDuration(videoEl.duration);
             paintSeen(ref);
             // Xem dở thì mở lại đúng chỗ (-2s): thẻ nhắc xem nốt, tập vừa thoát giữa chừng, hoặc phim bị gỡ khi lướt xa
             const last = state.progressMap[v.id];
-            if (last && !last.completed && last.lastPositionSec > 3 && last.lastPositionSec < videoEl.duration - 4) {
+            if (ref.reloadAt) {
+                videoEl.currentTime = ref.reloadAt;
+                ref.reloadAt = 0;
+            } else if (last && !last.completed && last.lastPositionSec > 3 && last.lastPositionSec < videoEl.duration - 4) {
                 videoEl.currentTime = last.lastPositionSec - 2;
             }
         }
     });
 
     videoEl.addEventListener('timeupdate', () => {
-        const dur = videoEl.duration || v.durationSec || 1;
         const cur = videoEl.currentTime || 0;
         if (!videoEl.paused && !videoEl.seeking && !ref.scrubbing) {
             // Đã xem hết mà phát lại từ đầu: đó là một lượt xem mới. Tua lui giữa chừng thì vẫn là lượt cũ.
             if (cur < 1.5 && tracker.hasCompleted()) startNewViewing(ref);
             tracker.onTimeUpdate(cur, videoEl.playbackRate || 1, performance.now());
         }
-        ref.playBar.style.width = `${Math.min(100, (cur / dur) * 100)}%`;
-        ref.timeLabel.textContent = `${fmtTime(cur)} / ${fmtTime(dur)}`;
+        if (ref.want === null) paintTime(ref, cur, !videoEl.paused);
         paintSeen(ref);
 
         if (tracker.hasCompleted() && !ref.completedFired) {
@@ -422,6 +446,24 @@ function createSlideElement(slot, idx) {
     });
     // Mọi cú tua (kéo thanh, phím, nút của trình duyệt) đều đi qua đây: cắt mốc để không cộng đoạn bị nhảy qua
     videoEl.addEventListener('seeking', () => tracker.resetCursor());
+    // Tua xong mới gửi lệnh tua kế: kéo nhanh cỡ nào cũng chỉ có một lệnh đang chạy, hình theo kịp ngón tay
+    videoEl.addEventListener('seeked', () => settleSeek(ref));
+
+    const busy = (on) => slide.classList.toggle('is-buffering', on);
+    ['waiting', 'seeking'].forEach((n) => videoEl.addEventListener(n, () => busy(true)));
+    ['canplay', 'playing', 'emptied', 'error'].forEach((n) => videoEl.addEventListener(n, () => busy(false)));
+    videoEl.addEventListener('seeked', () => { if (videoEl.readyState >= 3) busy(false); });
+    videoEl.addEventListener('playing', () => { ref.retries = 0; });
+    videoEl.addEventListener('error', () => {
+        if (!videoEl.hasAttribute('src')) return;
+        if (ref.retries < 2) {
+            ref.retries += 1;
+            setTimeout(() => reloadVideo(ref), 900 * ref.retries);
+        } else if (isActive(ref)) {
+            slide.classList.add('is-paused');
+            showToast('Mạng yếu, chạm vào phim để tải lại', 4000);
+        }
+    });
 
     // Hết phim mới mở thẻ chốt bài (không che đoạn cuối); nhóm chứng thì phát lại như cũ
     videoEl.addEventListener('ended', () => {
@@ -436,113 +478,125 @@ function createSlideElement(slot, idx) {
 
     // Kéo thanh tiến trình (không cộng gian lận vào watchedBuckets nhờ createWatchTracker!)
     const scrub = slide.querySelector('.js-scrub');
-    const seekTo = (e) => {
+    const scrubAt = (e) => {
         const rect = scrub.getBoundingClientRect();
-        const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-        const dur = videoEl.duration || 0;
-        if (dur > 0) {
-            tracker.resetCursor();
-            videoEl.currentTime = dur * frac;
-            ref.playBar.style.width = `${frac * 100}%`;
-        }
+        seekTo(ref, ((e.clientX - rect.left) / rect.width) * (videoEl.duration || 0), true);
     };
     scrub.addEventListener('pointerdown', (e) => {
+        if (!e.isPrimary || e.button || !videoEl.duration) return;
         scrub.setPointerCapture(e.pointerId);
-        ref.scrubbing = true;
-        ref.fillTo = null;
-        seekTo(e);
-    });
-    scrub.addEventListener('lostpointercapture', () => {
-        ref.scrubbing = false;
-        tracker.resetCursor();
+        beginScrub(ref);
+        scrubAt(e);
     });
     scrub.addEventListener('pointermove', (e) => {
-        if (scrub.hasPointerCapture(e.pointerId)) seekTo(e);
+        if (scrub.hasPointerCapture(e.pointerId)) scrubAt(e);
     });
+    scrub.addEventListener('lostpointercapture', () => endScrub(ref));
 
-    // Cử chỉ TikTok chuẩn: Chạm đơn = Pause/Play · Chạm đúp = Thả tim "Thấm" · Nhấn giữ >= 260ms = Tua 2×
+    // Cử chỉ: chạm = dừng/phát · chạm đúp giữa = thả tim · chạm đúp hai bên = nhảy 5 giây (chạm thêm thì nhảy thêm)
+    //         nhấn giữ = 2×, đang giữ mà vuốt xuống thì khóa 2× · kéo ngang = tua
     const stage = slide.querySelector('.vh-stage');
-    let ptrDown = null;
+    const cardOpen = () => ref.srsBar.classList.contains('is-open');
+    let ptr = null; // { x, y, t, mode: '' | 'hold' | 'scrub' | 'done', from }
     let holdTimer = null;
-    let singleTapTimer = null;
+    let tapTimer = null;
     let lastTapAt = 0;
-    let isHolding2x = false;
     let holdStartAt = 0;
 
-    const endHold2x = () => {
-        clearTimeout(holdTimer);
-        holdTimer = null;
-        if (isHolding2x) {
-            isHolding2x = false;
-            slide.classList.remove('is-holding-2x');
-            videoEl.playbackRate = state.baseSpeed;
-            const heldMs = Math.max(0, Date.now() - holdStartAt);
-            recordHold2x(v, heldMs, tracker.getRatio(), videoEl.currentTime, slot);
+    const endHold = () => {
+        ref.hold2x(false);
+        recordHold2x(v, Math.max(0, Date.now() - holdStartAt), tracker.getRatio(), videoEl.currentTime, slot);
+    };
+    ref.hold2x = (on) => {
+        slide.classList.toggle('is-holding-2x', on);
+        videoEl.playbackRate = on ? 2 : state.baseSpeed;
+        if (on) {
+            slide.classList.remove('is-paused');
+            if (videoEl.paused) videoEl.play().catch(() => {});
         }
     };
 
     stage.addEventListener('pointerdown', (e) => {
-        if (e.target.closest('button, a, .vh-progress-wrap, .vh-srs-bar')) return;
-        ptrDown = { x: e.clientX, y: e.clientY, t: Date.now() };
+        if (!e.isPrimary || e.button || e.target.closest('button, a')) return;
+        stage.setPointerCapture(e.pointerId); // chuột rời khung vẫn nhận được lúc thả, không kẹt 2×
+        ptr = { x: e.clientX, y: e.clientY, t: Date.now(), mode: '', from: 0 };
         clearTimeout(holdTimer);
         holdTimer = setTimeout(() => {
-            if (!ptrDown) return;
-            clearTimeout(singleTapTimer);
-            isHolding2x = true;
+            if (!ptr || cardOpen()) return;
+            clearTimeout(tapTimer);
+            ptr.mode = 'hold';
             holdStartAt = Date.now();
-            videoEl.playbackRate = 2.0;
-            if (videoEl.paused) videoEl.play().catch(() => {});
-            slide.classList.remove('is-paused');
-            slide.classList.add('is-holding-2x');
+            ref.hold2x(true);
             try { navigator.vibrate?.(12); } catch (_) {}
         }, HOLD_THRESHOLD_MS);
     });
 
     stage.addEventListener('pointermove', (e) => {
-        if (!ptrDown) return;
-        if (Math.hypot(e.clientX - ptrDown.x, e.clientY - ptrDown.y) > 12) {
+        if (!ptr) return;
+        const dx = e.clientX - ptr.x;
+        const dy = e.clientY - ptr.y;
+        if (ptr.mode === 'scrub') {
+            seekTo(ref, ptr.from + (dx / stage.clientWidth) * videoEl.duration, true);
+        } else if (ptr.mode === 'hold') {
+            if (dy < LOCK_2X_PX) return;
+            ptr.mode = 'done';
+            setSpeed(2);
+            endHold();
+            try { navigator.vibrate?.([10, 30, 10]); } catch (_) {}
+        } else if (!ptr.mode && Math.hypot(dx, dy) > 12) {
             clearTimeout(holdTimer);
-            holdTimer = null;
-            if (!isHolding2x) ptrDown = null;
+            if (Math.abs(dx) < Math.abs(dy) * 1.3 || !videoEl.duration || cardOpen()) {
+                ptr = null; // vuốt dọc: để trình duyệt cuộn sang phim khác
+                return;
+            }
+            clearTimeout(tapTimer);
+            Object.assign(ptr, { mode: 'scrub', x: e.clientX, from: ref.want ?? videoEl.currentTime });
+            beginScrub(ref);
         }
     });
+    // Đang giữ 2× hoặc đang tua mà ngón tay lệch dọc thì luồng không được trôi sang phim khác
+    stage.addEventListener('touchmove', (e) => {
+        if (ptr?.mode && e.cancelable) e.preventDefault();
+    }, { passive: false });
+    stage.addEventListener('contextmenu', (e) => e.preventDefault()); // Android nhấn giữ sẽ bật menu tải phim
 
+    const release = () => {
+        clearTimeout(holdTimer);
+        const p = ptr;
+        ptr = null;
+        if (p?.mode === 'hold') endHold();
+        if (p?.mode === 'scrub') endScrub(ref);
+        return p;
+    };
+    stage.addEventListener('pointercancel', () => {
+        clearTimeout(tapTimer);
+        lastTapAt = 0;
+        release();
+    });
     stage.addEventListener('pointerup', (e) => {
-        if (isHolding2x) {
-            endHold2x();
-            ptrDown = null;
+        const p = release();
+        const now = Date.now();
+        if (!p || p.mode || now - p.t >= HOLD_THRESHOLD_MS) return;
+        const box = stage.getBoundingClientRect();
+        const at = (e.clientX - box.left) / box.width;
+        const side = at < 1 / 3 ? -1 : at > 2 / 3 ? 1 : 0;
+        if (side && !cardOpen() && ref.skipRun?.side === side && now < ref.skipRun.until) return skipBy(ref, side * SKIP_SEC);
+        if (now - lastTapAt < DOUBLE_TAP_MS && !cardOpen()) {
+            clearTimeout(tapTimer);
+            lastTapAt = 0;
+            if (side) skipBy(ref, side * SKIP_SEC);
+            else toggleLikeVideo(v, slide, true, { x: e.clientX, y: e.clientY });
             return;
         }
-        clearTimeout(holdTimer);
-        holdTimer = null;
-        if (!ptrDown) return;
-        const now = Date.now();
-        const dt = now - ptrDown.t;
-        const dist = Math.hypot(e.clientX - ptrDown.x, e.clientY - ptrDown.y);
-        ptrDown = null;
-        if (dt < HOLD_THRESHOLD_MS && dist < 12) {
-            if (now - lastTapAt < DOUBLE_TAP_MS) {
-                clearTimeout(singleTapTimer);
-                lastTapAt = 0;
-                const box = stage.getBoundingClientRect();
-                if (e.clientX - box.left < box.width / 3) skipBack(ref);
-                else toggleLikeVideo(v, slide, true, { x: e.clientX, y: e.clientY });
-            } else {
-                lastTapAt = now;
-                singleTapTimer = setTimeout(() => {
-                    lastTapAt = 0;
-                    if (ref.srsBar.classList.contains('is-open')) closeEndCard();
-                    else togglePlay(ref);
-                }, DOUBLE_TAP_MS);
-            }
-        }
+        lastTapAt = now;
+        clearTimeout(tapTimer);
+        tapTimer = setTimeout(() => {
+            lastTapAt = 0;
+            if (cardOpen()) closeEndCard();
+            else togglePlay(ref);
+        }, DOUBLE_TAP_MS);
     });
-
-    stage.addEventListener('pointercancel', () => {
-        clearTimeout(singleTapTimer);
-        endHold2x();
-        ptrDown = null;
-    });
+    ref.rateChip.addEventListener('click', () => setSpeed(1));
 
     slide.querySelectorAll('.js-sheet').forEach((b) => b.addEventListener('click', () => openSheet(ref)));
 
@@ -594,16 +648,113 @@ function loadAround(idx) {
         const gap = Math.abs(i - idx);
         const has = ref.video.hasAttribute('src');
         if (gap <= 1) {
+            if (i >= idx) ref.video.preload = 'auto'; // lùi lại tập trước: đang là 'metadata' thì cho tải tiếp
             if (has) return;
-            const poster = resolveMediaUrl(slot.video.posterUrl);
-            if (poster) ref.video.poster = poster;
-            ref.video.preload = i < idx ? 'metadata' : 'auto';
+            // Ảnh bìa có cái hơn 1MB, giành mạng với phim: chỉ lấy khi khung hình đầu chưa kịp hiện (mạng chậm, iPhone)
+            setTimeout(() => {
+                const poster = resolveMediaUrl(slot.video.posterUrl);
+                if (poster && ref.video.readyState < 2 && ref.video.hasAttribute('src')) ref.video.poster = poster;
+            }, 800);
+            if (i < idx) ref.video.preload = 'metadata';
             ref.video.src = resolveMediaUrl(slot.video.videoUrl);
         } else if (has && gap > 2) {
             ref.video.removeAttribute('src');
             ref.video.load();
         }
     });
+}
+
+const isActive = (ref) => state.feed[state.activeSlotIdx] === ref.slot;
+const canPlay = (ref) => isActive(ref) && state.activeTab === 'feed' && !document.hidden && !ref.srsBar.classList.contains('is-open');
+const idle = window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 600 }) : (fn) => setTimeout(fn, 200);
+
+/** Rớt mạng giữa chừng: tải lại và đứng đúng chỗ đang xem */
+function reloadVideo(ref) {
+    if (!ref.video.hasAttribute('src')) return;
+    ref.reloadAt = ref.shownSec;
+    ref.video.load();
+    if (canPlay(ref) && !ref.slide.classList.contains('is-paused')) ref.video.play().catch(() => {});
+}
+
+/* ==================== TUA: thanh tiến trình, kéo ngang, nhảy 5 giây ==================== */
+/** glide = trượt mượt giữa hai nhịp timeupdate (CSS transform, không tốn JS); tua thì nhảy ngay */
+function paintTime(ref, sec, glide = false) {
+    const dur = ref.video.duration || ref.slot.video.durationSec || 1;
+    const x = Math.min(100, (sec / dur) * 100);
+    const step = sec - ref.shownSec;
+    ref.shownSec = sec;
+    ref.track.classList.toggle('is-glide', glide && step >= 0 && step < 1);
+    ref.playBar.style.transform = `translateX(${x - 100}%)`;
+    ref.thumb.style.transform = `translateX(${x}%)`;
+    const label = `${fmtTime(sec)} / ${fmtTime(dur)}`;
+    if (ref.timeLabel.textContent !== label) ref.timeLabel.textContent = ref.scrubTime.textContent = label;
+}
+
+function seekTo(ref, sec, coarse = false) {
+    const dur = ref.video.duration;
+    if (!(dur > 0)) return void (ref.video.currentTime = Math.max(0, sec));
+    ref.want = Math.max(0, Math.min(dur - 0.1, sec));
+    paintTime(ref, ref.want);
+    if (!ref.video.seeking) sendSeek(ref, coarse);
+}
+
+function sendSeek(ref, coarse) {
+    ref.sent = ref.want;
+    ref.coarse = coarse && !!ref.video.fastSeek; // Safari: đang kéo thì nhảy theo khung chính cho lẹ
+    if (ref.coarse) ref.video.fastSeek(ref.want);
+    else ref.video.currentTime = ref.want;
+}
+
+function settleSeek(ref) {
+    if (ref.want === null || ref.video.seeking) return;
+    if (ref.want !== ref.sent || (ref.coarse && !ref.scrubbing)) sendSeek(ref, ref.scrubbing);
+    else if (!ref.scrubbing) ref.want = ref.sent = null;
+}
+
+function beginScrub(ref) {
+    ref.scrubbing = true;
+    ref.fillTo = null;
+    ref.resumeAfter = ref.video.ended || !ref.slide.classList.contains('is-paused');
+    ref.srsBar.classList.remove('is-open');
+    ref.slide.classList.add('is-scrubbing');
+    ref.video.pause();
+}
+
+function endScrub(ref) {
+    if (!ref.scrubbing) return;
+    ref.scrubbing = false;
+    ref.slide.classList.remove('is-scrubbing');
+    settleSeek(ref);
+    if (!ref.resumeAfter) return;
+    ref.slide.classList.remove('is-paused');
+    if (canPlay(ref)) ref.video.play().catch(() => {});
+}
+
+function skipBy(ref, sec) {
+    if (!ref.video.duration) return;
+    const now = Date.now();
+    const side = Math.sign(sec);
+    const run = ref.skipRun?.side === side && now < ref.skipRun.until ? ref.skipRun.sum : 0;
+    ref.skipRun = { side, sum: run + Math.abs(sec), until: now + SKIP_RUN_MS };
+    if (side > 0) ref.fillTo = null;
+    seekTo(ref, (ref.want ?? ref.video.currentTime) + sec);
+    ref.skipPop.textContent = `${side > 0 ? '+' : '−'}${ref.skipRun.sum} giây`;
+    ref.skipPop.classList.toggle('is-right', side > 0);
+    ref.skipPop.getAnimations().forEach((a) => a.cancel());
+    ref.skipPop.animate([{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], SKIP_RUN_MS + 100);
+}
+
+/* ==================== TỐC ĐỘ ==================== */
+function applySpeed(ref) {
+    // defaultPlaybackRate: nạp phim mới (đổi src, load) trình duyệt tự đưa tốc độ về số này
+    ref.video.defaultPlaybackRate = ref.video.playbackRate = state.baseSpeed;
+    ref.rateChip.innerHTML = `${state.baseSpeed}× <i class="fas fa-times" aria-hidden="true"></i>`;
+    ref.rateChip.classList.toggle('hidden', state.baseSpeed === 1);
+}
+
+function setSpeed(x) {
+    state.baseSpeed = x;
+    state.slideRefs.forEach(applySpeed);
 }
 
 /** iPhone chỉ cho phát có tiếng với thẻ video từng được "chạm": gọi load() ngay trong cú chạm để mở khóa sẵn các tập sau */
@@ -618,7 +769,10 @@ scroller.addEventListener('click', () => {
 /** Giây đã xem của lượt này: tô đúng từng đoạn nên nhìn thanh là thấy chỗ nào bị tua qua */
 function paintSeen(ref) {
     const dur = Math.max(1, ref.video.duration || ref.slot.video.durationSec || 1);
-    const stops = ref.tracker.getSegments().split(',').filter(Boolean).flatMap((x) => {
+    const segs = ref.tracker.getSegments();
+    if (ref.seenKey === `${dur}|${segs}`) return; // timeupdate gọi 4 lần/giây, đổi mới vẽ
+    ref.seenKey = `${dur}|${segs}`;
+    const stops = segs.split(',').filter(Boolean).flatMap((x) => {
         const [a, b] = x.split('-').map((n) => Math.min(100, (n / dur) * 100).toFixed(1));
         return [`transparent ${a}%`, `var(--vh-seen) ${a}%`, `var(--vh-seen) ${b}%`, `transparent ${b}%`];
     });
@@ -641,12 +795,6 @@ function nextQuestion(videoId) {
     if (state.quizzes.get(videoId)?.chosen != null) state.quizzes.delete(videoId);
 }
 
-function skipBack(ref) {
-    ref.tracker.resetCursor();
-    ref.video.currentTime = Math.max(0, ref.video.currentTime - 5);
-    showToast('Lùi 5 giây', 900);
-}
-
 function paintQuizPill(ref) {
     if (!ref.quizPill) return;
     const c = countSolved(ref.slot.video, state.progressMap[ref.slot.video.id]);
@@ -660,8 +808,7 @@ function paintQuizPill(ref) {
 function playFrom(ref, sec) {
     ref.srsBar.classList.remove('is-open');
     ref.slide.classList.remove('is-paused');
-    ref.tracker.resetCursor();
-    ref.video.currentTime = sec;
+    seekTo(ref, sec);
     ref.video.play().catch(() => {});
 }
 
@@ -795,6 +942,11 @@ function goNext(slide) {
 function togglePlay(ref) {
     // Đang phát câm do trình duyệt chặn tiếng: cú chạm đầu tiên là bật tiếng, không phải dừng
     if (state.autoplayMutedFallback && !ref.video.paused) return setMuted(false);
+    if (ref.video.error) {
+        ref.retries = 0;
+        ref.slide.classList.remove('is-paused');
+        return reloadVideo(ref);
+    }
     if (ref.video.paused) {
         ref.video.play().catch(() => {});
         ref.slide.classList.remove('is-paused');
@@ -840,8 +992,7 @@ function openSheet(ref) {
         const b = e.target.closest('button');
         if (!b) return;
         if (b.dataset.speed) {
-            state.baseSpeed = Number(b.dataset.speed);
-            ref.video.playbackRate = state.baseSpeed;
+            setSpeed(Number(b.dataset.speed));
         } else if (b.dataset.act === 'mute') {
             setMuted(!state.muted);
         } else {
@@ -1014,12 +1165,19 @@ async function onSlideEnter(idx) {
     const ref = state.slideRefs.get(slot.slotKey);
     if (!ref) return;
 
-    ref.video.playbackRate = state.baseSpeed;
+    applySpeed(ref);
     ref.video.muted = state.muted;
     ref.slide.classList.remove('is-paused');
     closeSheet();
-    growFeed(idx);
     loadAround(idx);
+    ref.slide.classList.toggle('is-buffering', ref.video.readyState < 3);
+    if (idx >= state.feed.length - 1) growFeed(idx);
+    // Phim phát trước, việc phụ (dựng thẻ mới, cột bên) để lúc máy rảnh: lướt không khựng
+    idle(() => {
+        if (state.feed[state.activeSlotIdx] !== slot) return;
+        growFeed(idx);
+        renderDesktopSide(slot);
+    });
     if (idx > 0) state.touched = true;
 
     // Quay lại thẻ đang làm dở, tập đã xem hết, hoặc tập ôn (nhớ lại trước rồi mới xem): mở câu hỏi, không phát lại từ đầu
@@ -1041,8 +1199,7 @@ async function onSlideEnter(idx) {
         syncMuteButtons();
         ref.video.play().catch(() => ref.slide.classList.add('is-paused'));
     }
-
-    renderDesktopSide(slot);
+    showGestureHint();
 
     const evtType = slot.slotType === 'requeue' ? 'requeue_shown' : slot.slotType === 'review' ? 'review_shown' : 'play';
     logResearchEvent(state.user?.uid, {
@@ -1056,6 +1213,15 @@ async function onSlideEnter(idx) {
         isReview: slot.slotType === 'review',
         isRequeue: slot.slotType === 'requeue',
     });
+}
+
+/** Điện thoại không có bảng hướng dẫn bên cạnh: chỉ cách tua đúng một lần */
+function showGestureHint() {
+    try {
+        if (!matchMedia('(max-width: 959px)').matches || localStorage.getItem('vh_hint_v1')) return;
+        localStorage.setItem('vh_hint_v1', '1');
+    } catch (_) { return; }
+    showToast('Kéo ngang để tua · Chạm đúp hai bên để nhảy 5 giây · Nhấn giữ để xem 2×', 6000);
 }
 
 /** Gần cuối luồng thì nối thêm: tập chưa xem trước, rồi tập cũ còn câu chưa giải. Không bao giờ hết phim. */
@@ -1226,7 +1392,7 @@ function renderFeed({ lessonFilter = null, startVideoId = null } = {}) {
         (entries) => {
             if (state.activeTab !== 'feed') return;
             for (const ent of entries) {
-                if (ent.isIntersecting && ent.intersectionRatio >= 0.72) {
+                if (ent.isIntersecting && ent.intersectionRatio >= 0.6) {
                     const idx = Number(ent.target.dataset.idx);
                     if (idx !== state.activeSlotIdx) {
                         const prev = state.activeSlotIdx;
@@ -1237,7 +1403,7 @@ function renderFeed({ lessonFilter = null, startVideoId = null } = {}) {
                 }
             }
         },
-        { root: scroller, threshold: [0.72] }
+        { root: scroller, threshold: [0.6] }
     );
 
     state.feed.forEach((slot, idx) => {
@@ -1570,9 +1736,9 @@ $('#vh-add-form').addEventListener('submit', async (e) => {
     }
 });
 
-/* ==================== PHÍM TẮT DESKTOP (Space, ↑/↓, Giữ → tua 2×) ==================== */
+/* ==================== PHÍM TẮT DESKTOP (Space, ↑/↓, ←/→ nhảy 5 giây, giữ → 2×, M tắt tiếng) ==================== */
 window.addEventListener('keydown', (e) => {
-    if (state.activeTab !== 'feed' || !modal.classList.contains('hidden')) return;
+    if (state.activeTab !== 'feed' || !modal.classList.contains('hidden') || e.altKey || e.ctrlKey || e.metaKey) return;
     const slot = state.feed[state.activeSlotIdx];
     const ref = slot && state.slideRefs.get(slot.slotKey);
     if (!ref) return;
@@ -1584,8 +1750,13 @@ window.addEventListener('keydown', (e) => {
         ref.srsBar.querySelector('.vh-btn-primary')?.click();
     } else if (cardOpen && e.code === 'Space') {
         e.preventDefault();
+    } else if (cardOpen && /^Arrow(Left|Right)$/.test(e.code)) {
+        e.preventDefault();
     } else if (e.code === 'ArrowLeft') {
-        skipBack(ref);
+        e.preventDefault();
+        skipBy(ref, -SKIP_SEC);
+    } else if (e.code === 'KeyM' && !e.repeat) {
+        setMuted(!state.muted);
     } else if (e.code === 'Space') {
         e.preventDefault();
         togglePlay(ref);
@@ -1597,24 +1768,29 @@ window.addEventListener('keydown', (e) => {
         e.preventDefault();
         const prevEl = scroller.children[state.activeSlotIdx - 1];
         if (prevEl) prevEl.scrollIntoView({ behavior: 'smooth' });
-    } else if (e.code === 'ArrowRight' && !state.holdKeyActive) {
-        state.holdKeyActive = true;
-        ref.video.playbackRate = 2.0;
-        ref.slide.classList.add('is-holding-2x');
+    } else if (e.code === 'ArrowRight') {
+        // Bấm = tới 5 giây, đè = 2×
+        e.preventDefault();
+        if (state.keyHold) return;
+        const hold = { ref, on: false };
+        hold.timer = setTimeout(() => {
+            hold.on = true;
+            ref.hold2x(true);
+        }, HOLD_THRESHOLD_MS);
+        state.keyHold = hold;
     }
 });
 
-window.addEventListener('keyup', (e) => {
-    if (e.code === 'ArrowRight' && state.holdKeyActive) {
-        state.holdKeyActive = false;
-        const slot = state.feed[state.activeSlotIdx];
-        const ref = slot && state.slideRefs.get(slot.slotKey);
-        if (ref) {
-            ref.video.playbackRate = state.baseSpeed;
-            ref.slide.classList.remove('is-holding-2x');
-        }
-    }
-});
+function endKeyHold(tapped) {
+    const hold = state.keyHold;
+    if (!hold) return;
+    state.keyHold = null;
+    clearTimeout(hold.timer);
+    if (hold.on) hold.ref.hold2x(false);
+    else if (tapped) skipBy(hold.ref, SKIP_SEC);
+}
+window.addEventListener('keyup', (e) => { if (e.code === 'ArrowRight') endKeyHold(true); });
+window.addEventListener('blur', () => endKeyHold(false)); // đổi cửa sổ khi đang đè phím: không kẹt 2×
 
 /* ==================== KHỞI ĐỘNG & ĐỒNG BỘ FIREBASE ==================== */
 async function bootstrapData() {
