@@ -53,7 +53,7 @@
     <link rel="stylesheet" href="core/app-sidebar.css?v=1">
     <link rel="stylesheet" href="home-shell.css?v=2">
     <!-- Lớp da "sổ cắt dán" (caro, washi, kẹp giấy, polaroid) — chỉ màu/hoạ tiết, không đổi bố cục -->
-    <link rel="stylesheet" href="home-scrapbook.css?v=7">
+    <link rel="stylesheet" href="home-scrapbook.css?v=8">
     <link rel="stylesheet" href="features/quiz/library/library-qsearch.css?v=2">
 </head>
 
@@ -129,15 +129,22 @@
                     class="grid grid-cols-2 gap-3 sm:gap-8 lg:grid-cols-3 max-w-2xl md:max-w-6xl mx-auto px-3 sm:px-6">
                     <button type="button" id="selectCreateQuiz"
                         class="group bg-gradient-to-b from-white to-pink-50 rounded-3xl shadow-xl p-4 sm:p-10 text-center hover:shadow-2xl hover:shadow-pink-200/70 hover:-translate-y-2 transition-all duration-300 border-2 border-pink-100 hover:border-[#FFB6C1] flex flex-col items-center gap-2 mb-2 px-2 sm:px-4">
-                        <img src="assets/the/tao-de-2.webp" alt="Sóc phù thủy thả bảng tính vào vạc, trắc nghiệm bay ra" width="512" height="512"
+                        <img src="assets/the/tao-de-3.webp" alt="Sóc phù thủy khuấy ly ngân hà, trắc nghiệm bay lên" width="512" height="512"
                             class="w-4/5 h-auto aspect-square sm:w-48 sm:h-48 mb-2 transition-transform group-hover:scale-110 group-hover:-rotate-3 duration-300 rounded-2xl shadow-md ring-4 ring-pink-100/70 bg-white">
                         <h3 class="text-lg sm:text-xl font-bold text-gray-800">Tạo Bộ Đề</h3>
                         <p class="hidden sm:block text-gray-500 mt-1 text-sm sm:text-base">Biến file Excel/CSV thành bộ đề ôn tập,
                             cả trắc nghiệm lẫn tự luận.</p>
                     </button>
+                    <button type="button" id="selectLibrary"
+                        class="group bg-gradient-to-b from-white to-blue-50 rounded-3xl shadow-xl p-4 sm:p-10 text-center hover:shadow-2xl hover:shadow-blue-200/70 hover:-translate-y-2 transition-all duration-300 border-2 border-blue-100 hover:border-blue-300 flex flex-col items-center gap-2 mb-2 px-2 sm:px-4">
+                        <img src="assets/the/thu-vien-3.webp" alt="Sóc cưỡi cuốn sách bay giữa tháp sách tới mặt trăng" width="512" height="512"
+                            class="w-4/5 h-auto aspect-square sm:w-48 sm:h-48 mb-2 transition-transform group-hover:scale-110 group-hover:-rotate-3 duration-300 rounded-2xl shadow-md ring-4 ring-blue-100/70 bg-white">
+                        <h3 class="text-lg sm:text-xl font-bold text-gray-800">Thư viện</h3>
+                        <p class="hidden sm:block text-gray-500 mt-1 text-sm sm:text-base">Mở bộ đề đã lưu, học tiếp chỗ đang dở.</p>
+                    </button>
                     <a href="#" id="selectStudyRoom"
                         class="group bg-gradient-to-b from-white to-blue-50 rounded-3xl shadow-xl p-4 sm:p-10 text-center hover:shadow-2xl hover:shadow-blue-200/70 hover:-translate-y-2 transition-all duration-300 border-2 border-blue-100 hover:border-blue-300 flex flex-col items-center gap-2 mb-2 block px-2 sm:px-4">
-                        <img src="assets/the/danh-de-2.webp" alt="Ba chiến binh sóc chém đề bằng bút chì" width="512" height="512"
+                        <img src="assets/the/danh-de-3.webp" alt="Ba bé sóc cưỡi cây bút chì bay" width="512" height="512"
                             class="w-4/5 h-auto aspect-square sm:w-48 sm:h-48 mb-2 transition-transform group-hover:scale-110 group-hover:-rotate-3 duration-300 rounded-2xl shadow-md ring-4 ring-blue-100/70 bg-white">
                         <h3 class="text-lg sm:text-xl font-bold text-gray-800">Đánh đề</h3>
                         <p class="hidden sm:block text-gray-500 mt-1 text-sm sm:text-base">Tạo phòng học nhóm và cùng nhau giải đề trên
@@ -145,7 +152,7 @@
                     </a>
                     <button type="button" id="selectGpaCalculator"
                         class="group bg-gradient-to-b from-white to-purple-50 rounded-3xl shadow-xl p-4 sm:p-10 text-center hover:shadow-2xl hover:shadow-purple-200/70 hover:-translate-y-2 transition-all duration-300 border-2 border-purple-100 hover:border-[#D8BFD8] flex flex-col items-center gap-2 mb-2 px-2 sm:px-4">
-                        <img src="assets/the/tinh-diem-2.webp" alt="Sóc phi hành gia cưỡi máy tính 4.0" width="512" height="512"
+                        <img src="assets/the/tinh-diem-3.webp" alt="Sóc phi hành gia câu sao trên máy tính 4.0" width="512" height="512"
                             class="w-4/5 h-auto aspect-square sm:w-48 sm:h-48 mb-2 transition-transform group-hover:scale-110 group-hover:-rotate-3 duration-300 rounded-2xl shadow-md ring-4 ring-purple-100/70 bg-white">
                         <h3 class="text-lg sm:text-xl font-bold text-gray-800">Tính Điểm Hệ 4</h3>
                         <p class="hidden sm:block text-gray-500 mt-1 text-sm sm:text-base">Quy đổi nhanh điểm bài thi của bạn
@@ -153,7 +160,7 @@
                     </button>
                     <button type="button" id="selectWriteMedicalRecord"
                         class="group bg-gradient-to-b from-white to-green-50 rounded-3xl shadow-xl p-4 sm:p-10 text-center hover:shadow-2xl hover:shadow-green-200/70 hover:-translate-y-2 transition-all duration-300 border-2 border-green-100 hover:border-green-300 flex flex-col items-center gap-2 mb-2 px-2 sm:px-4">
-                        <img src="assets/the/benh-an-2.webp" alt="Sóc bác sĩ soi kính lúp" width="512" height="512"
+                        <img src="assets/the/benh-an-3.webp" alt="Sóc bác sĩ có cánh trượt trên ống nghe" width="512" height="512"
                             class="w-4/5 h-auto aspect-square sm:w-48 sm:h-48 mb-2 transition-transform group-hover:scale-110 group-hover:-rotate-3 duration-300 rounded-2xl shadow-md ring-4 ring-green-100/70 bg-white">
                         <h3 class="text-lg sm:text-xl font-bold text-gray-800">Viết bệnh án</h3>
                         <p class="hidden sm:block text-gray-500 mt-1 text-sm sm:text-base">Vào phòng chờ để bắt đầu viết bệnh án lâm
@@ -161,7 +168,7 @@
                     </button>
                     <button type="button" id="selectChecklist"
                         class="group bg-gradient-to-b from-white to-sky-50 rounded-3xl shadow-xl p-4 sm:p-10 text-center hover:shadow-2xl hover:shadow-sky-200/70 hover:-translate-y-2 transition-all duration-300 border-2 border-sky-100 hover:border-blue-400 flex flex-col items-center gap-2 mb-2 px-2 sm:px-4">
-                        <img src="assets/the/checklist-2.webp" alt="Sóc leo núi checklist, cắm cờ trên đỉnh" width="512" height="512"
+                        <img src="assets/the/checklist-3.webp" alt="Sóc nhảy trên bậc thang ô tick giữa mây" width="512" height="512"
                             class="w-4/5 h-auto aspect-square sm:w-48 sm:h-48 mb-2 transition-transform group-hover:scale-110 group-hover:-rotate-3 duration-300 rounded-2xl shadow-md ring-4 ring-blue-100/70 bg-white">
                         <h3 class="text-lg sm:text-xl font-bold text-gray-800">Tạo Checklist</h3>
                         <p class="hidden sm:block text-gray-500 mt-1 text-sm sm:text-base">Quản lý checklist ATCS, tạo checklist và thư
@@ -169,14 +176,14 @@
                     </button>
                     <a href="features/video-hoc/video-hoc.html" id="selectVideoHoc"
                         class="group bg-gradient-to-b from-white to-rose-50 rounded-3xl shadow-xl p-4 sm:p-10 text-center hover:shadow-2xl hover:shadow-rose-200/70 hover:-translate-y-2 transition-all duration-300 border-2 border-rose-100 hover:border-rose-300 flex flex-col items-center gap-2 mb-2 block px-2 sm:px-4">
-                        <img src="assets/the/video-2.webp" alt="Sóc lướt sóng vọt ra từ điện thoại" width="512" height="512"
+                        <img src="assets/the/video-3.webp" alt="Sóc cưỡi cá voi mây vọt ra từ điện thoại" width="512" height="512"
                             class="w-4/5 h-auto aspect-square sm:w-48 sm:h-48 mb-2 transition-transform group-hover:scale-110 group-hover:-rotate-3 duration-300 rounded-2xl shadow-md ring-4 ring-blue-100/70 bg-white">
                         <h3 class="text-lg sm:text-xl font-bold text-gray-800">Lướt Video Học</h3>
                         <p class="hidden sm:block text-gray-500 mt-1 text-sm sm:text-base">Lướt video ngắn 1–2 phút theo thứ tự bài, nhắc xem nốt &lt;90% và tự ôn theo đường cong lãng quên.</p>
                     </a>
                     <a href="features/link-vault/link-vault.html" id="selectLinkVault"
                         class="group bg-gradient-to-b from-white to-rose-50 rounded-3xl shadow-xl p-4 sm:p-10 text-center hover:shadow-2xl hover:shadow-rose-200/70 hover:-translate-y-2 transition-all duration-300 border-2 border-rose-100 hover:border-pink-300 flex flex-col items-center gap-2 mb-2 block px-2 sm:px-4">
-                        <img src="assets/the/link-2.webp" alt="Sóc ngủ ôm mắt xích trong kho báu" width="512" height="512"
+                        <img src="assets/the/link-3.webp" alt="Sóc chơi xích đu mắt xích trên trăng" width="512" height="512"
                             class="w-4/5 h-auto aspect-square sm:w-48 sm:h-48 mb-2 transition-transform group-hover:scale-110 group-hover:-rotate-3 duration-300 rounded-2xl shadow-md ring-4 ring-pink-100/70 bg-white">
                         <h3 class="text-lg sm:text-xl font-bold text-gray-800">Lưu trữ link</h3>
                         <p class="hidden sm:block text-gray-500 mt-1 text-sm sm:text-base">Kho link dùng chung, mở nhanh mọi đường dẫn

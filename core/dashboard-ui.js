@@ -148,6 +148,8 @@ function initHome() {
 
     const goTab = (id) => document.querySelector(`#sidebar .nav-link[data-target="${id}"]`)?.click();
 
+    document.getElementById('selectLibrary')?.addEventListener('click', () => goTab('libraryContent'));
+
     // Ô tìm nhanh: Enter → sang Thư viện, đổ từ khóa vào ô tìm của thư viện
     const form = document.getElementById('home-search');
     const input = document.getElementById('home-search-input');

@@ -131,7 +131,7 @@ body > .md\:hidden.fixed.top-0 {
 }
 .home-search kbd { color: #C06E92; border-color: #F4B6CB; }
 
-/* ===================== 6 THẺ CÔNG CỤ: giấy dán sổ ===================== */
+/* ===================== 8 THẺ CÔNG CỤ: giấy dán sổ ===================== */
 /* Mỗi thẻ: --paper (giấy), --edge (viền), --tone (đường may / washi), --tape (băng keo), tilt nhẹ.
    Viền vẫn 2px như cũ, chỉ đổi màu. Vệt sáng cũ (::after, gradient) thay bằng đồ trang trí. */
 #dashboardContent .grid > * {
@@ -157,6 +157,7 @@ body > .md\:hidden.fixed.top-0 {
 #dashboardContent .grid > :nth-child(4) { --paper: #EFFAF3; --edge: #BFE5CD; --tone: #86CDA2; --tape: #BDE6CD; --tilt: .6deg; --lines: rgba(90, 180, 125, .14); }
 #dashboardContent .grid > :nth-child(5) { --paper: #FFF9E8; --edge: #F2DFA6; --tone: #E3BF5C; --tape: #F6DD92; --tilt: -.8deg; --lines: rgba(215, 170, 60, .15); }
 #dashboardContent .grid > :nth-child(6) { --paper: #FFF2EC; --edge: #F7CBB8; --tone: #F0A184; --tape: var(--sc-peach); --tilt: .5deg; --lines: rgba(235, 140, 105, .14); }
+#dashboardContent .grid > :nth-child(8) { --paper: #FBF3FF; --edge: #E6D0F0; --tone: #CFA3DE; --tape: #E8CCF2; --tilt: .7deg; --lines: rgba(190, 130, 215, .13); }
 
 /* Trang trí: mặc định là băng washi sọc giữa mép trên */
 #dashboardContent .grid > *::before,
@@ -212,12 +213,11 @@ body > .md\:hidden.fixed.top-0 {
     rotate: 0deg;
     box-shadow: 0 0 0 5px #fff, 0 0 0 6px var(--edge), 0 16px 18px -8px rgba(140, 70, 100, .3);
 }
-/* thẻ cuối lẻ hàng → nằm giữa: lưới 2 cột (điện thoại) và 3 cột (từ 1024px) */
-@media (max-width: 1023px) {
-    #dashboardContent .grid > :last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 6px); }
-}
+/* 8 thẻ: 2 cột × 4 trên điện thoại, 4 cột × 2 trên máy tính */
 @media (min-width: 1024px) {
-    #dashboardContent .grid > :last-child:nth-child(3n+1) { grid-column: 2; }
+    #dashboardContent .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.75rem 1.25rem; }
+    #dashboardContent .grid > * { padding: 2rem .9rem 1.25rem; }
+    #dashboardContent .grid > * img { width: 86%; height: auto; }
 }
 #dashboardContent .grid > * h3 { color: var(--sc-ink); }
 #dashboardContent .grid > * p { color: #9A7384; }
