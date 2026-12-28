@@ -42,7 +42,14 @@ export default async function handler(req) {
     const outHeaders = new Headers();
     outHeaders.set('Content-Type', mime);
     outHeaders.set('Accept-Ranges', 'bytes');
-    outHeaders.set('Cache-Control', 'public, max-age=31536000, immutable');
+    // Phim KHÔNG được lưu ở CDN: CDN bỏ qua header Range, sẽ trả khúc 206 của người đầu tiên cho mọi người -> phim hỏng.
+    // Trình duyệt từng máy vẫn được giữ bản riêng.
+    if (mime.startsWith('video/')) {
+        outHeaders.set('Cache-Control', 'private, max-age=31536000, immutable');
+        outHeaders.set('Vercel-CDN-Cache-Control', 'no-store');
+    } else {
+        outHeaders.set('Cache-Control', 'public, max-age=31536000, immutable');
+    }
     const len = upstream.headers.get('content-length');
     const cr = upstream.headers.get('content-range');
     if (len) outHeaders.set('Content-Length', len);

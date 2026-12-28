@@ -172,3 +172,17 @@ test('RCT arm randomization, anonymization, KPI summary, and SPSS CSV export', (
     assert.ok(csv.includes('intervention'));
     assert.ok(csv.includes('control'));
 });
+
+test('api/video-stream: phim không được CDN lưu, ảnh bìa thì được', async () => {
+    const { default: handler } = await import('../../../api/video-stream.js');
+    const goc = globalThis.fetch;
+    globalThis.fetch = async () => new Response('x', { status: 206, headers: { 'content-range': 'bytes 0-0/9' } });
+    try {
+        const goi = (f) => handler(new Request(`https://x.vn/api/video-stream?file=${f}`, { headers: { range: 'bytes=0-0' } }));
+        const phim = await goi('a.mp4');
+        assert.equal(phim.status, 206);
+        assert.equal(phim.headers.get('Vercel-CDN-Cache-Control'), 'no-store');
+        assert.match(phim.headers.get('Cache-Control'), /^private/);
+        assert.match((await goi('a.jpg')).headers.get('Cache-Control'), /^public/);
+    } finally { globalThis.fetch = goc; }
+});
