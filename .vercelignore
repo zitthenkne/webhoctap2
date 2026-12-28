@@ -1,0 +1,23 @@
+# Bảo vệ bí mật & bỏ thư mục phát triển cục bộ khi deploy Vercel
+zitthenkne-mcp-server
+zitthenkne-mcp-server/**
+uploads
+uploads/**
+.git
+.claude
+.codegraph
+.vscode
+node_modules
+**/tests
+**/*.test.js
+service-account*.json
+*.pem
+*.key
+.env
+.env.*
+firestore.rules
+storage.rules
+firestore.indexes.json
+firebase.json
+.firebaserc
+council_ideas_seen.md

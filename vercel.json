@@ -1,5 +1,6 @@
 {
   "buildCommand": "node scripts/build-min.mjs",
+  "outputDirectory": ".",
   "redirects": [
     {
       "source": "/api/link",

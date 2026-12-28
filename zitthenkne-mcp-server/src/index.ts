@@ -21,6 +21,7 @@ import { registerReadTools } from "./tools/read.js";
 import { registerWriteTools } from "./tools/write.js";
 import { registerRecordTools } from "./tools/record.js";
 import { registerFolderTools } from "./tools/folders.js";
+import { registerVideoTools } from "./tools/video.js";
 
 const server = new McpServer({
   name: "zitthenkne-mcp-server",
@@ -31,6 +32,7 @@ registerReadTools(server);
 registerWriteTools(server);
 registerRecordTools(server);
 registerFolderTools(server);
+registerVideoTools(server);
 
 async function main(): Promise<void> {
   const hasCredentials =

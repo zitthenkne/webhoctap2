@@ -486,5 +486,180 @@ service cloud.firestore {
       allow delete: if request.auth != null;
     }
 
+    // ===============================================================
+    // STUDY VIDEOS — Học Video ngắn (TikTok-style microlearning + SRS + RCT NCKH)
+    // Assumed Data Model:
+    //   1. study_videos/{videoId}:
+    //      - userId: string (1..128, required, immutable for non-admin)
+    //      - title: string (1..200, required), subject: string (1..100, required)
+    //      - lessonId: string (1..120, required), lessonTitle: string (1..200, required)
+    //      - videoUrl: string (1..2048, required, https?:// or relative /...)
+    //      - lessonOrder, episodeOrder: int (0..10000, required), durationSec: number (0..3600, required)
+    //      - isPublic: bool (optional, default false), claims: list (optional, default [], size <= 50)
+    //      - optional bounded metadata: subjectOrder/episodeTotal (int 0..10000), description/summary (<= 2000),
+    //        posterUrl/thumbnailUrl (<= 2048), storagePath (<= 500), companionRef (<= 300),
+    //        tags (list <= 30), microQuiz (null | bounded map)
+    //   2. study_video_progress/{docId} (docId == "{uid}__{videoId}"):
+    //      - userId (1..128, immutable), videoId (1..120, immutable), lessonId (0..120), anonId (opt, 0..40)
+    //      - maxWatchedRatio (0..1), lastPositionSec (0..7200), completed/needsReturn (bool)
+    //      - completedCount/skippedEarlyCount/requeueCompletedCount(opt): int (0..10000)
+    //      - srsStage: int (0..20), intervalDays: number (0..3650), arm (opt): 'intervention' | 'control'
+    //      - hold2xMs (opt, 0..86400000), hold2xCount (opt, int 0..100000), totalWatchSec (opt, 0..8640000)
+    //      - microQuizAttempts/microQuizCorrect (opt, int 0..10000, correct <= attempts)
+    //      - lastRating (opt): null | 'again' | 'hard' | 'good' | 'easy'
+    //      - dueAt/lastWatchedAt (opt): null | number >= 0 | timestamp
+    //   3. study_video_events/{eventId} (append-only, immutable RCT telemetry):
+    //      - Strict 16-key allowlist; at == request.time; update: false; delete: admin only.
+    // ===============================================================
+
+    function optStr(d, k, n) {
+      return d.get(k, null) == null || (d[k] is string && d[k].size() <= n);
+    }
+
+    function validStudyVideo(d) {
+      return d.keys().size() <= 40
+          && d.userId is string && d.userId.size() >= 1 && d.userId.size() <= 128
+          && d.title is string && d.title.size() >= 1 && d.title.size() <= 200
+          && d.subject is string && d.subject.size() >= 1 && d.subject.size() <= 100
+          && d.lessonId is string && d.lessonId.size() >= 1 && d.lessonId.size() <= 120
+          && d.lessonTitle is string && d.lessonTitle.size() >= 1 && d.lessonTitle.size() <= 200
+          && d.videoUrl is string && d.videoUrl.size() >= 1 && d.videoUrl.size() <= 2048
+          && d.videoUrl.matches('^(https?://|/).*')
+          && d.lessonOrder is int && d.lessonOrder >= 0 && d.lessonOrder <= 10000
+          && d.episodeOrder is int && d.episodeOrder >= 0 && d.episodeOrder <= 10000
+          && d.durationSec is number && d.durationSec >= 0 && d.durationSec <= 3600
+          && d.get('isPublic', false) is bool
+          && d.get('claims', []) is list && d.get('claims', []).size() <= 50
+          && (d.get('subjectOrder', null) == null || (d.subjectOrder is int && d.subjectOrder >= 0 && d.subjectOrder <= 10000))
+          && (d.get('episodeTotal', null) == null || (d.episodeTotal is int && d.episodeTotal >= 0 && d.episodeTotal <= 10000))
+          && optStr(d, 'description', 2000)
+          && optStr(d, 'summary', 2000)
+          && optStr(d, 'posterUrl', 2048)
+          && optStr(d, 'thumbnailUrl', 2048)
+          && optStr(d, 'storagePath', 500)
+          && optStr(d, 'companionRef', 300)
+          && (d.get('tags', null) == null || (d.tags is list && d.tags.size() <= 30))
+          && (d.get('microQuiz', null) == null
+              || (d.microQuiz is map
+                  && d.microQuiz.keys().size() <= 10
+                  && optStr(d.microQuiz, 'question', 1000)
+                  && optStr(d.microQuiz, 'explanation', 2000)
+                  && (d.microQuiz.get('options', null) == null || (d.microQuiz.options is list && d.microQuiz.options.size() <= 10))
+                  && (d.microQuiz.get('correctIndex', null) == null || (d.microQuiz.correctIndex is int && d.microQuiz.correctIndex >= 0 && d.microQuiz.correctIndex <= 10))));
+    }
+
+    function validStudyVideoProgress(d) {
+      return d.keys().size() <= 40
+          && d.userId is string && d.userId.size() >= 1 && d.userId.size() <= 128
+          && d.videoId is string && d.videoId.size() >= 1 && d.videoId.size() <= 120
+          && d.lessonId is string && d.lessonId.size() <= 120
+          && d.maxWatchedRatio is number && d.maxWatchedRatio >= 0 && d.maxWatchedRatio <= 1
+          && d.lastPositionSec is number && d.lastPositionSec >= 0 && d.lastPositionSec <= 7200
+          && d.completed is bool
+          && d.needsReturn is bool
+          && d.completedCount is int && d.completedCount >= 0 && d.completedCount <= 10000
+          && d.skippedEarlyCount is int && d.skippedEarlyCount >= 0 && d.skippedEarlyCount <= 10000
+          && d.get('requeueCompletedCount', 0) is int
+          && d.get('requeueCompletedCount', 0) >= 0 && d.get('requeueCompletedCount', 0) <= 10000
+          && d.srsStage is int && d.srsStage >= 0 && d.srsStage <= 20
+          && d.intervalDays is number && d.intervalDays >= 0 && d.intervalDays <= 3650
+          && d.get('arm', 'intervention') in ['intervention', 'control']
+          && d.get('hold2xMs', 0) is number
+          && d.get('hold2xMs', 0) >= 0 && d.get('hold2xMs', 0) <= 86400000
+          && d.get('hold2xCount', 0) is int
+          && d.get('hold2xCount', 0) >= 0 && d.get('hold2xCount', 0) <= 100000
+          && d.get('totalWatchSec', 0) is number
+          && d.get('totalWatchSec', 0) >= 0 && d.get('totalWatchSec', 0) <= 8640000
+          && d.get('microQuizAttempts', 0) is int
+          && d.get('microQuizAttempts', 0) >= 0 && d.get('microQuizAttempts', 0) <= 10000
+          && d.get('microQuizCorrect', 0) is int
+          && d.get('microQuizCorrect', 0) >= 0 && d.get('microQuizCorrect', 0) <= 10000
+          && d.get('microQuizCorrect', 0) <= d.get('microQuizAttempts', 0)
+          && (d.get('lastRating', null) == null || d.get('lastRating', null) in ['again', 'hard', 'good', 'easy'])
+          && shortStr(d, 'anonId', 40)
+          && (d.get('dueAt', null) == null || (d.dueAt is number && d.dueAt >= 0) || d.dueAt is timestamp)
+          && (d.get('lastWatchedAt', null) == null || (d.lastWatchedAt is number && d.lastWatchedAt >= 0) || d.lastWatchedAt is timestamp);
+    }
+
+    function validStudyVideoEvent(d) {
+      return d.keys().hasOnly([
+               'userId', 'anonId', 'arm', 'videoId', 'lessonId', 'eventType',
+               'watchedRatio', 'positionSec', 'playbackRate', 'isReview', 'isRequeue',
+               'quizCorrect', 'rating', 'durationMs', 'clientTs', 'at'
+             ])
+          && d.keys().hasAll(['userId', 'arm', 'videoId', 'eventType', 'at'])
+          && d.userId is string && d.userId.size() >= 1 && d.userId.size() <= 128
+          && shortStr(d, 'anonId', 40)
+          && d.arm in ['intervention', 'control']
+          && d.videoId is string && d.videoId.size() >= 1 && d.videoId.size() <= 120
+          && optStr(d, 'lessonId', 120)
+          && d.eventType in [
+               'play', 'early_skip', 'complete_90', 'requeue_shown', 'requeue_complete',
+               'review_shown', 'review_complete', 'hold_2x', 'micro_quiz_answer', 'srs_rate'
+             ]
+          && d.get('watchedRatio', 0) is number
+          && d.get('watchedRatio', 0) >= 0 && d.get('watchedRatio', 0) <= 1
+          && (d.get('positionSec', null) == null || (d.positionSec is number && d.positionSec >= 0 && d.positionSec <= 7200))
+          && (d.get('playbackRate', null) == null || (d.playbackRate is number && d.playbackRate >= 0.25 && d.playbackRate <= 4))
+          && (d.get('isReview', null) == null || d.isReview is bool)
+          && (d.get('isRequeue', null) == null || d.isRequeue is bool)
+          && (d.get('quizCorrect', null) == null || d.quizCorrect is bool)
+          && (d.get('rating', null) == null || d.rating in ['again', 'hard', 'good', 'easy'])
+          && (d.get('durationMs', null) == null || (d.durationMs is number && d.durationMs >= 0 && d.durationMs <= 86400000))
+          && (d.get('clientTs', null) == null || (d.clientTs is number && d.clientTs >= 0))
+          && d.at == request.time;
+    }
+
+    match /study_videos/{videoId} {
+      // get: admin / video công khai / chủ sở hữu.
+      allow get: if isAdmin()
+                 || (resource != null
+                     && (resource.data.get('isPublic', false) == true
+                         || (request.auth != null && resource.data.userId == request.auth.uid)));
+      // list: viết thẳng `resource.data.isPublic == true` (không .get mặc định) để Firestore chứng minh được truy vấn
+      // `where('isPublic', '==', true)` cho cả khách xem trước lẫn người học; bản nháp riêng chỉ chủ / admin liệt kê được.
+      allow list: if resource.data.isPublic == true
+                  || isAdmin()
+                  || (request.auth != null && resource.data.userId == request.auth.uid);
+      allow create: if (isAdmin() || (isOwner(request.resource.data.userId) && approved() && can('create')))
+                    && validStudyVideo(request.resource.data);
+      allow update: if (isAdmin()
+                        || (isOwner(resource.data.userId) && keepsOwner()
+                            && (!('createdAt' in resource.data) || !('createdAt' in request.resource.data)
+                                || request.resource.data.createdAt == resource.data.createdAt)))
+                    && validStudyVideo(request.resource.data);
+      allow delete: if isAdmin() || (resource != null && isOwner(resource.data.userId));
+    }
+
+    match /study_video_progress/{docId} {
+      // Kiểm tra tiền tố `docId.split('__')[0]` TRƯỚC để get doc chưa tồn tại không bị 403.
+      allow get: if isAdmin()
+                 || (request.auth != null
+                     && (docId.split('__')[0] == request.auth.uid
+                         || (resource != null && resource.data.userId == request.auth.uid)));
+      allow list: if isAdmin() || (request.auth != null && resource.data.userId == request.auth.uid);
+      allow create: if isOwner(request.resource.data.userId)
+                    && validStudyVideoProgress(request.resource.data)
+                    && docId == request.auth.uid + '__' + request.resource.data.videoId;
+      allow update: if isOwner(resource.data.userId)
+                    && keepsOwner()
+                    && validStudyVideoProgress(request.resource.data)
+                    && docId == request.auth.uid + '__' + request.resource.data.videoId
+                    && (!('createdAt' in resource.data) || !('createdAt' in request.resource.data)
+                        || request.resource.data.createdAt == resource.data.createdAt);
+      allow delete: if isAdmin()
+                    || (request.auth != null
+                        && (docId.split('__')[0] == request.auth.uid
+                            || (resource != null && resource.data.userId == request.auth.uid)));
+    }
+
+    match /study_video_events/{eventId} {
+      allow read: if isAdmin() || (request.auth != null && resource.data.userId == request.auth.uid);
+      allow create: if isOwner(request.resource.data.userId)
+                    && validStudyVideoEvent(request.resource.data);
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
   }
 }

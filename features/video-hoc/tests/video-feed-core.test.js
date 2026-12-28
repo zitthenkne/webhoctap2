@@ -1,0 +1,174 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+    COMPLETION_THRESHOLD,
+    DAY_MS,
+    anonymizeUid,
+    assignRctArm,
+    buildProgressCsv,
+    buildSmartFeed,
+    computeNextForgettingSchedule,
+    createWatchTracker,
+    evaluateVideoExit,
+    groupVideosByLesson,
+    insertRequeueCard,
+    sortVideosCurriculum,
+    summarizeRctMetrics,
+} from '../video-feed-core.js';
+
+const SAMPLE_VIDEOS = [
+    { id: 'v3', subject: 'Nhi khoa Y4', lessonId: 'tcc', lessonTitle: 'Tiêu chảy cấp', lessonOrder: 1, episodeOrder: 3, title: 'Tập 3', durationSec: 60 },
+    { id: 'v1', subject: 'Nhi khoa Y4', lessonId: 'tcc', lessonTitle: 'Tiêu chảy cấp', lessonOrder: 1, episodeOrder: 1, title: 'Tập 1', durationSec: 68 },
+    { id: 'v2', subject: 'Nhi khoa Y4', lessonId: 'tcc', lessonTitle: 'Tiêu chảy cấp', lessonOrder: 1, episodeOrder: 2, title: 'Tập 2', durationSec: 70 },
+    { id: 'v4', subject: 'Nhi khoa Y4', lessonId: 'tcc', lessonTitle: 'Tiêu chảy cấp', lessonOrder: 1, episodeOrder: 4, title: 'Tập 4', durationSec: 65 },
+    { id: 'v5', subject: 'Nhi khoa Y4', lessonId: 'sxh', lessonTitle: 'Sốt xuất huyết', lessonOrder: 2, episodeOrder: 1, title: 'SXH Tập 1', durationSec: 80 },
+];
+
+test('sortVideosCurriculum: luôn giữ đúng thứ tự Môn -> Bài -> Tập', () => {
+    const sorted = sortVideosCurriculum(SAMPLE_VIDEOS);
+    assert.deepEqual(sorted.map((v) => v.id), ['v1', 'v2', 'v3', 'v4', 'v5']);
+});
+
+test('createWatchTracker: đo thời lượng xem thực từng giây, chống kéo thanh tua gian lận', () => {
+    const tr = createWatchTracker(60);
+    // Kéo nhảy cóc từ 0 -> 58s không được tính là đã xem 90%!
+    tr.onTimeUpdate(0, 1);
+    tr.onTimeUpdate(58, 1);
+    assert.ok(tr.getRatio() < 0.1, `Kéo tua phải bị chặn, nhận: ${tr.getRatio()}`);
+    assert.equal(tr.hasCompleted(), false);
+
+    // Phát liên tục ở tốc độ 2x (bước 0.8s mỗi lần timeupdate) -> tính đủ 90%+
+    const tr2 = createWatchTracker(60);
+    for (let t = 0; t <= 55; t += 0.8) {
+        tr2.onTimeUpdate(t, 2);
+    }
+    assert.ok(tr2.getRatio() >= COMPLETION_THRESHOLD, `Xem thực 55/60s phải >= 90%, nhận: ${tr2.getRatio()}`);
+    assert.equal(tr2.hasCompleted(), true);
+});
+
+test('evaluateVideoExit: lướt đi khi <90% gắn needsReturn=true và tự chèn lại sau 2 video', () => {
+    const now = 1_700_000_000_000;
+    const res = evaluateVideoExit({
+        prevProg: null,
+        video: SAMPLE_VIDEOS[1], // v1
+        sessionRatio: 0.38,
+        positionSec: 25.8,
+        arm: 'intervention',
+        sessionWatchSec: 25.8,
+        nowMs: now,
+    });
+    assert.equal(res.nextProgress.completed, false);
+    assert.equal(res.nextProgress.needsReturn, true);
+    assert.equal(res.nextProgress.skippedEarlyCount, 1);
+    assert.equal(res.shouldRequeue, true);
+    assert.equal(res.eventType, 'early_skip');
+
+    // Chèn thẻ nhắc xem nốt sau 2 video
+    const baseFeed = buildSmartFeed({ videos: SAMPLE_VIDEOS, progressMap: {}, arm: 'intervention', nowMs: now });
+    const nextFeed = insertRequeueCard(baseFeed, 0, SAMPLE_VIDEOS[1], 0.38, 2);
+    assert.equal(nextFeed[3].video.id, 'v1');
+    assert.equal(nextFeed[3].slotType, 'requeue');
+    assert.match(nextFeed[3].badgeText, /38%/);
+
+    // Khi quay lại xem nốt đủ >= 90% -> gỡ needsReturn, ghi requeue_complete và đặt lịch +1 ngày!
+    const resDone = evaluateVideoExit({
+        prevProg: res.nextProgress,
+        video: SAMPLE_VIDEOS[1],
+        sessionRatio: 0.94,
+        positionSec: 64,
+        wasRequeue: true,
+        arm: 'intervention',
+        sessionWatchSec: 39,
+        nowMs: now + 60_000,
+    });
+    assert.equal(resDone.nextProgress.completed, true);
+    assert.equal(resDone.nextProgress.needsReturn, false);
+    assert.equal(resDone.nextProgress.requeueCompletedCount, 1);
+    assert.equal(resDone.nextProgress.srsStage, 1);
+    assert.equal(resDone.nextProgress.intervalDays, 1);
+    assert.equal(resDone.eventType, 'requeue_complete');
+});
+
+test('computeNextForgettingSchedule: tăng bậc 1 -> 3 -> 7 -> 14 -> 30 -> 60 và reset khi quên', () => {
+    const now = 1_700_000_000_000;
+    let p = { srsStage: 0 };
+    const got = [];
+    for (let i = 0; i < 6; i++) {
+        p = computeNextForgettingSchedule(p, 'good', now);
+        got.push(p.intervalDays);
+    }
+    assert.deepEqual(got, [1, 3, 7, 14, 30, 60]);
+
+    const reset = computeNextForgettingSchedule(p, 'again', now);
+    assert.equal(reset.srsStage, 1);
+    assert.equal(reset.intervalDays, 1);
+});
+
+test('buildSmartFeed: giữ ĐÚNG thứ tự tập mới và xen kẽ video cũ ĐẾN HẠN ôn theo đường cong lãng quên', () => {
+    const now = 1_700_000_000_000;
+    const progressMap = {
+        v1: { completed: true, maxWatchedRatio: 0.98, srsStage: 2, intervalDays: 3, dueAt: now - 1000 }, // đến hạn ôn!
+        v2: { completed: false, maxWatchedRatio: 0.4, needsReturn: true }, // xem dở <90%
+    };
+    const feed = buildSmartFeed({ videos: SAMPLE_VIDEOS, progressMap, arm: 'intervention', nowMs: now });
+    // Thứ tự mới phải là v2 (nhắc xem nốt) -> v3 -> XEN KẼ v1 (ôn đường cong lãng quên!) -> v4 -> v5
+    assert.deepEqual(feed.map((f) => `${f.video.id}:${f.slotType}`), [
+        'v2:requeue',
+        'v3:new',
+        'v1:review',
+        'v4:new',
+        'v5:new',
+    ]);
+
+    // Nhánh Chứng (control): giữ thuần playlist v1..v5, KHÔNG xen kẽ, KHÔNG requeue
+    const ctrl = buildSmartFeed({ videos: SAMPLE_VIDEOS, progressMap, arm: 'control', nowMs: now });
+    assert.deepEqual(ctrl.map((f) => `${f.video.id}:${f.slotType}`), [
+        'v1:playlist',
+        'v2:playlist',
+        'v3:playlist',
+        'v4:playlist',
+        'v5:playlist',
+    ]);
+});
+
+test('groupVideosByLesson: chia gọn theo Môn -> Bài -> Tập và đếm tiến độ chính xác', () => {
+    const now = 1_700_000_000_000;
+    const progressMap = {
+        v1: { completed: true, maxWatchedRatio: 0.96, dueAt: now - DAY_MS },
+        v2: { completed: false, maxWatchedRatio: 0.45, needsReturn: true },
+    };
+    const grouped = groupVideosByLesson(SAMPLE_VIDEOS, progressMap, now);
+    assert.equal(grouped.length, 1);
+    assert.equal(grouped[0].subject, 'Nhi khoa Y4');
+    assert.equal(grouped[0].lessons.length, 2);
+    assert.equal(grouped[0].lessons[0].lessonId, 'tcc');
+    assert.equal(grouped[0].lessons[0].completedCount, 1);
+    assert.equal(grouped[0].lessons[0].dueCount, 1);
+    assert.equal(grouped[0].lessons[0].needsReturnCount, 1);
+});
+
+test('RCT arm randomization, anonymization, KPI summary, and SPSS CSV export', () => {
+    const arm1 = assignRctArm('user_abc_123', 'auto');
+    assert.ok(arm1 === 'intervention' || arm1 === 'control');
+    assert.equal(assignRctArm('user_abc_123', 'auto'), arm1); // ổn định 100%
+
+    const anon = anonymizeUid('user_abc_123');
+    assert.match(anon, /^P-[A-Z0-9]{6}$/);
+    assert.equal(anonymizeUid('user_abc_123'), anon);
+
+    const rows = [
+        { userId: 'u1', arm: 'intervention', videoId: 'v1', completed: true, maxWatchedRatio: 0.96, skippedEarlyCount: 1, requeueCompletedCount: 1, hold2xCount: 2, totalWatchSec: 64, microQuizAttempts: 1, microQuizCorrect: 1 },
+        { userId: 'u2', arm: 'control', videoId: 'v1', completed: false, maxWatchedRatio: 0.32, skippedEarlyCount: 1, requeueCompletedCount: 0, hold2xCount: 0, totalWatchSec: 21, microQuizAttempts: 0, microQuizCorrect: 0 },
+    ];
+    const summary = summarizeRctMetrics(rows);
+    assert.equal(summary.intervention.completionRatePct, 100);
+    assert.equal(summary.intervention.requeueRecoveryPct, 100);
+    assert.equal(summary.intervention.quizAccuracyPct, 100);
+    assert.equal(summary.control.completionRatePct, 0);
+
+    const csv = buildProgressCsv(rows, { v1: SAMPLE_VIDEOS[1] });
+    assert.ok(csv.startsWith('\uFEFFparticipant_anon_id,rct_arm,video_id'));
+    assert.ok(!csv.includes('u1'), 'CSV xuất NCKH không được lộ UID gốc');
+    assert.ok(csv.includes('intervention'));
+    assert.ok(csv.includes('control'));
+});

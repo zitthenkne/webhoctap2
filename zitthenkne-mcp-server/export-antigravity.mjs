@@ -7,6 +7,7 @@ import { registerReadTools } from "./dist/tools/read.js";
 import { registerWriteTools } from "./dist/tools/write.js";
 import { registerRecordTools } from "./dist/tools/record.js";
 import { registerFolderTools } from "./dist/tools/folders.js";
+import { registerVideoTools } from "./dist/tools/video.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -24,6 +25,7 @@ registerReadTools(server);
 registerWriteTools(server);
 registerRecordTools(server);
 registerFolderTools(server);
+registerVideoTools(server);
 
 // @ts-ignore
 const registeredTools = server._registeredTools || {};
@@ -69,6 +71,15 @@ Dữ liệu đồng bộ với trang Tạo Bệnh Án (\`features/medical-record
 - \`record_create\`: Tạo hồ sơ bệnh án mới (tự sinh ID chuẩn \`BA-<timestamp>\`).
 - \`record_update\`: Cập nhật các mục trong bệnh án theo cấu trúc dot-notation (\`fields\`). Tự động cập nhật \`lastUpdated\` để đồng bộ đè lên Firestore khi người dùng mở web.
 - \`record_delete\`: Xóa hồ sơ bệnh án trên cloud (yêu cầu \`confirm: true\`).
+
+## 3. Nhóm Quản lý Video Bài Học Ngắn (Lướt Video Học + NCKH RCT)
+Dữ liệu đồng bộ với trang Lướt Video Học (\`features/video-hoc/video-hoc.html\`) và bộ sưu tập \`study_videos\`, \`study_video_progress\`, \`study_video_events\`:
+- \`video_list\`: Liệt kê kho video bài học theo đúng thứ tự Môn → Bài → Tập (lọc theo \`subject\`, \`lesson_id\`, \`public_only\`).
+- \`video_get\`: Xem chi tiết một tập video (URL MP4, poster, claims, Micro-Quiz 5 giây).
+- \`video_upload\`: Nạp 1 tập video lên web trong 1 lệnh duy nhất — truyền \`mp4_path\` cục bộ (MCP tự đẩy lên GitHub Release CDN + ghi Firestore) hoặc \`video_url\` HTTPS có sẵn, kèm thứ tự bài/tập và \`micro_quiz\`.
+- \`video_update\`: Sửa tiêu đề, thứ tự bài/tập, tóm tắt, \`micro_quiz\` hoặc quyền công khai mà không phải tải lại file MP4.
+- \`video_delete\`: Xóa tập video khỏi thư viện (yêu cầu \`confirm: true\`).
+- \`video_research_stats\`: Xem bảng tổng hợp số liệu ẩn danh RCT 2 nhánh (Can thiệp vs Chứng) cho NCKH.
 `;
 
 for (const targetDir of TARGET_DIRS) {

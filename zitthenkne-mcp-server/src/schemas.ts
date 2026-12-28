@@ -667,3 +667,113 @@ export const DeleteRecordSchema = z
     confirm: z.boolean().describe("Phải là true mới thực sự xóa"),
   })
   .strict();
+
+/* ----------------------------- STUDY VIDEOS ----------------------------- */
+
+export const MicroQuizSchema = z
+  .object({
+    question: z.string().min(1).max(500).describe("Câu hỏi kiểm tra nhớ 5 giây sau video"),
+    options: z.array(z.string().min(1).max(300)).min(2).max(6).describe("2–6 phương án trả lời"),
+    correctIndex: z.number().int().min(0).max(5).describe("Chỉ số 0-based của đáp án đúng"),
+    explanation: z.string().max(600).optional().describe("Giải thích ngắn gọn 1–2 câu"),
+  })
+  .strict();
+
+export const ListVideosSchema = z
+  .object({
+    subject: z.string().optional().describe("Lọc theo môn học (khớp không phân biệt hoa thường)"),
+    lesson_id: z.string().optional().describe("Lọc theo mã bài học (lessonId)"),
+    public_only: z.boolean().default(false).describe("Chỉ lấy video công khai"),
+    limit,
+    offset,
+    response_format: responseFormat,
+  })
+  .strict();
+
+export const GetVideoSchema = z
+  .object({
+    video_id: z.string().min(1).max(120).describe("Mã tập video (VD: nhi-cd32-ep01)"),
+    response_format: responseFormat,
+  })
+  .strict();
+
+export const UploadVideoSchema = z
+  .object({
+    video_id: z
+      .string()
+      .min(1)
+      .max(120)
+      .regex(/^[A-Za-z0-9_-]+$/, "video_id chỉ gồm chữ cái, số, '-' hoặc '_'")
+      .describe("Mã tập duy nhất (VD: nhi-cd32-ep01)"),
+    title: z.string().min(1).max(200).describe("Tiêu đề tập video"),
+    subject: z.string().min(1).max(100).describe("Tên môn học (VD: Nhi khoa Y4)"),
+    subject_order: z.number().int().min(0).max(10000).default(1).describe("Thứ tự hiển thị của môn"),
+    lesson_id: z.string().min(1).max(120).describe("Mã bài học để gom tập cùng bài (VD: nhi-cd32-tieu-chay-cap)"),
+    lesson_title: z.string().min(1).max(200).describe("Tên bài học (VD: Tiêu chảy cấp)"),
+    lesson_order: z.number().int().min(0).max(10000).default(1).describe("Thứ tự bài học trong môn"),
+    episode_order: z.number().int().min(1).max(10000).default(1).describe("Thứ tự tập trong bài (bắt buộc đúng thứ tự để học liền mạch)"),
+    episode_total: z.number().int().min(1).max(10000).default(1).describe("Tổng số tập dự kiến của bài"),
+    duration_sec: z.number().min(0).max(3600).default(60).describe("Thời lượng video tính bằng giây"),
+    summary: z.string().max(2000).default("").describe("Câu hỏi trung tâm / tóm tắt 1 dòng"),
+    mp4_path: z
+      .string()
+      .optional()
+      .describe("Đường dẫn tuyệt đối file .mp4 cục bộ trên máy -> MCP tự đẩy lên GitHub Release CDN và lấy link"),
+    poster_path: z
+      .string()
+      .optional()
+      .describe("Đường dẫn tuyệt đối ảnh bìa .png/.jpg cục bộ (tùy chọn)"),
+    video_url: z
+      .string()
+      .url()
+      .max(2048)
+      .optional()
+      .describe("Dùng URL video HTTPS có sẵn thay vì upload file cục bộ"),
+    poster_url: z.string().max(2048).optional().describe("URL ảnh bìa có sẵn (tùy chọn)"),
+    claims: z.array(z.string().max(80)).max(50).default([]).describe("Danh sách mã claim nguồn (VD: ['C008','C009'])"),
+    companion_ref: z.string().max(300).default("").describe("Tham chiếu Companion Matrix"),
+    micro_quiz: MicroQuizSchema.optional().describe("Câu hỏi kiểm tra nhanh 5 giây gắn cuối video ôn tập"),
+    is_public: z.boolean().default(true).describe("Mở công khai cho học viên xem (mặc định true)"),
+    user_id: z.string().optional().describe("UID chủ sở hữu (bỏ trống = mặc định tài khoản admin)"),
+    repo: z.string().optional().describe("GitHub repo lưu release (mặc định zitthenkne/webhoctap2)"),
+    release_tag: z.string().optional().describe("Tag release lưu video (mặc định study-videos-v1)"),
+    response_format: responseFormat,
+  })
+  .strict();
+
+export const UpdateVideoSchema = z
+  .object({
+    video_id: z.string().min(1).max(120).describe("Mã tập video cần sửa"),
+    title: z.string().min(1).max(200).optional(),
+    subject: z.string().min(1).max(100).optional(),
+    subject_order: z.number().int().min(0).max(10000).optional(),
+    lesson_id: z.string().min(1).max(120).optional(),
+    lesson_title: z.string().min(1).max(200).optional(),
+    lesson_order: z.number().int().min(0).max(10000).optional(),
+    episode_order: z.number().int().min(1).max(10000).optional(),
+    episode_total: z.number().int().min(1).max(10000).optional(),
+    duration_sec: z.number().min(0).max(3600).optional(),
+    summary: z.string().max(2000).optional(),
+    video_url: z.string().url().max(2048).optional(),
+    poster_url: z.string().max(2048).optional(),
+    claims: z.array(z.string().max(80)).max(50).optional(),
+    companion_ref: z.string().max(300).optional(),
+    micro_quiz: MicroQuizSchema.nullable().optional(),
+    is_public: z.boolean().optional(),
+    response_format: responseFormat,
+  })
+  .strict();
+
+export const DeleteVideoSchema = z
+  .object({
+    video_id: z.string().min(1).max(120).describe("Mã tập video cần xóa khỏi study_videos"),
+    confirm: z.boolean().describe("Phải là true mới thực sự xóa"),
+  })
+  .strict();
+
+export const VideoResearchStatsSchema = z
+  .object({
+    lesson_id: z.string().optional().describe("Lọc thống kê theo mã bài học (tùy chọn)"),
+    response_format: responseFormat,
+  })
+  .strict();

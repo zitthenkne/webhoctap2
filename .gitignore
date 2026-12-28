@@ -1,0 +1,5 @@
+.vercel
+.env*
+node_modules/
+zitthenkne-mcp-server/node_modules/
+zitthenkne-mcp-server/service-account.json

@@ -1,6 +1,6 @@
 {
   "scripts": {
-    "test": "node --test \"core/tests/**/*.test.js\" \"features/quiz/tests/**/*.test.js\" \"features/study-room/tests/**/*.test.js\"",
+    "test": "node --test \"core/tests/**/*.test.js\" \"features/quiz/tests/**/*.test.js\" \"features/study-room/tests/**/*.test.js\" \"features/video-hoc/tests/**/*.test.js\"",
     "test:rules": "firebase emulators:exec --only firestore --project demo-zitthenkne-rules \"node --test core/tests/rules/sharing.rules.mjs\"",
     "deploy:rules": "firebase deploy --only firestore:rules"
   },
