@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Handjet:wght@600;700&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="video-hoc.css?v=19">
+  <link rel="stylesheet" href="video-hoc.css?v=20">
 </head>
 <body>
   <!-- Thanh điều hướng tối tối giản kiểu TikTok -->
@@ -62,68 +62,28 @@
         </div>
       </div>
 
-      <!-- Bảng Học tập Studio tối bên phải (Desktop) -->
-      <aside id="vh-desktop-side" class="vh-desktop-side" aria-label="Thông tin bài học hiện tại">
-        <div class="vh-side-card vh-retention-card">
-          <div class="vh-ret-head">
-            <div class="vh-ret-streak">
-              <span class="vh-fire-orb"><i class="fas fa-fire" aria-hidden="true"></i></span>
-              <div>
-                <div class="vh-ret-title"><span id="vh-side-streak">0</span> ngày liên tiếp</div>
-                <div class="vh-ret-sub" id="vh-side-combo">Mục tiêu hôm nay: 0/5 tập · 0 XP</div>
-              </div>
-            </div>
-            <span class="vh-xp-chip" id="vh-side-xp">0 XP</span>
-          </div>
-          <div class="vh-goal-track">
-            <div class="vh-goal-fill" id="vh-side-goal-fill" style="width:0%"></div>
-          </div>
-        </div>
-
-        <div class="vh-side-card">
-          <h3 class="vh-side-title"><i class="fas fa-graduation-cap" style="color:var(--vh-primary)" aria-hidden="true"></i> Bài đang lướt</h3>
-          <div id="vh-side-current" style="font-size:13.5px;color:var(--vh-ink-2)">Đang tải danh sách video…</div>
-        </div>
-
-        <div class="vh-side-card">
-          <h3 class="vh-side-title"><i class="fas fa-list-ol" style="color:var(--vh-cyan)" aria-hidden="true"></i> Thứ tự tập trong bài</h3>
-          <div id="vh-side-episodes" class="vh-ep-list"></div>
-        </div>
-
-        <div class="vh-side-card">
-          <h3 class="vh-side-title"><i class="fas fa-wand-magic-sparkles" style="color:var(--vh-gold)" aria-hidden="true"></i> Cơ chế lướt cuốn &amp; nhớ sâu</h3>
-          <div class="vh-rule-grid">
-            <div class="vh-rule-pill">
-              <b>Chạm đúp thả tim</b>
-              Chạm đúp hai bên thì nhảy 5 giây, chạm thêm để nhảy tiếp.
-            </div>
-            <div class="vh-rule-pill">
-              <b>Nhấn giữ để xem 2×</b>
-              Đang giữ mà vuốt xuống là khóa 2×.
-            </div>
-            <div class="vh-rule-pill">
-              <b>Kéo ngang để tua</b>
-              Kéo ngay trên phim hoặc trên thanh thời gian.
-            </div>
-            <div class="vh-rule-pill">
-              <b>Phím tắt</b>
-              ← → nhảy 5 giây, giữ → xem 2×, M tắt tiếng.
-            </div>
-            <div class="vh-rule-pill">
-              <b>Chỉ học bài</b>
-              Chọn trong nút ⋯: phim nối phim theo chương, không hỏi.
-            </div>
-            <div class="vh-rule-pill">
-              <b>Làm câu hỏi lúc nào cũng được</b>
-              Phím 1 đến 5 để chọn, ← → để đổi câu.
-            </div>
-          </div>
-        </div>
+      <!-- Màn ngang rộng: bài đang xem và các tập -->
+      <aside class="vh-side" aria-label="Bài đang xem">
+        <div id="vh-side-current"></div>
+        <div id="vh-side-episodes" class="vh-ep-list"></div>
+        <p class="vh-keys"><kbd>↑</kbd><kbd>↓</kbd> đổi phim <kbd>←</kbd><kbd>→</kbd> 5 giây <kbd>C</kbd> câu hỏi <kbd>M</kbd> tiếng</p>
       </aside>
-    </div>
-  </section>
 
-  <!-- Bảng ⋯: tốc độ, tiếng, danh sách tập. JS gắn vào slide đang xem -->
+      <!-- Câu hỏi kiểu bình luận: điện thoại trồi từ đáy, màn rộng nằm cột phải -->
+      <div id="vh-quiz" class="vh-quiz" role="dialog" aria-label="Câu hỏi của tập">
+        <div class="vh-quiz-box">
+          <div class="vh-quiz-head">
+            <b class="js-quiz-head"></b>
+            <button type="button" class="vh-icon-btn" data-end="close" aria-label="Đóng câu hỏi"><i class="fas fa-times" aria-hidden="true"></i></button>
+            <div class="vh-quiz-bar"><div class="js-quiz-fill"></div></div>
+          </div>
+          <div class="vh-quiz-list js-quiz-list"></div>
+          <div class="vh-quiz-foot js-quiz-foot"></div>
+        </div>
+      </div>
+    </div>
+
+  <!-- Bảng ⋯: tốc độ, tiếng, danh sách tập. phủ lên màn lướt -->
   <div id="vh-sheet" class="vh-sheet hidden" role="dialog" aria-label="Tốc độ và danh sách tập">
     <div class="vh-sheet-box">
       <div class="vh-sheet-top">
@@ -134,6 +94,7 @@
       <div class="js-sheet-eps vh-ep-list"></div>
     </div>
   </div>
+  </section>
 
   <!-- VIEW 2: THƯ VIỆN CHIA THEO MÔN -> BÀI -> TẬP -->
   <section id="view-library" class="vh-view hidden">
@@ -215,6 +176,6 @@
     </div>
   </div>
 
-  <script type="module" src="video-hoc.js?v=19"></script>
+  <script type="module" src="video-hoc.js?v=20"></script>
 </body>
 </html>

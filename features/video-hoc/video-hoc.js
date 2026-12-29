@@ -17,7 +17,6 @@ import {
     getQuestionBank,
     insertRequeueCard,
     isReviewDue,
-    pickQuestion,
     sortVideosCurriculum,
     starsOf,
     stickerIndex,
@@ -47,9 +46,9 @@ const DOUBLE_TAP_MS = 240;
 const SKIP_SEC = 5;
 const SKIP_RUN_MS = 650; // đang nhảy đoạn: chạm thêm trong khoảng này là nhảy tiếp 5 giây nữa
 const LOCK_2X_PX = 56;
+const EDGE_PX = 24; // sát mép là cử chỉ lùi trang của điện thoại, không phải kéo để tua
 const SEEK_WAIT_MS = 250; // cú tua trước còn chờ mạng quá chừng này thì bỏ nó, tua theo cú mới nhất
 const DAILY_GOAL = 5;
-const RING_CIRC = 125.7;
 const RETENTION_STORAGE_KEY = 'vh_retention_v1';
 const MODE_KEY = 'vh_mode_v1'; // 'hoc' = chỉ học bài: phim nối phim, không hỏi
 const LIB_KEY = 'vh_lib_v1'; // năm và môn đang mở ở tab Theo bài
@@ -129,7 +128,9 @@ const state = {
     feedDirty: false, // đổi mục theo dõi ở tab Theo bài: về Lướt học thì xếp lại luồng
     retention: loadRetentionState(),
     sessionCombo: 0,
-    quizzes: new Map(), // videoId -> { i, picked: { mã câu: đáp án đã chọn }, gift }: lướt đi đâu quay lại vẫn còn
+    quizzes: new Map(), // videoId -> { picked: { mã câu: đáp án đã chọn }, redo, gift }: lướt đi đâu quay lại vẫn còn
+    quizRef: null, // tập đang mở bảng câu hỏi
+    cheer: null, // vừa xong chặng hoặc đủ mục tiêu ngày: chờ hết phim mới ăn mừng
     touched: false, // đã đụng vào luồng: không dựng lại từ đầu khi mạng trả dữ liệu về
     trackers: new Map(), // slotKey -> WatchTracker
     slideRefs: new Map(), // slotKey -> { slide, video, ... }
@@ -140,6 +141,14 @@ const state = {
 
 const $ = (sel) => document.querySelector(sel);
 const scroller = $('#vh-scroller');
+const feedView = $('#view-feed');
+const sheet = $('#vh-sheet');
+const quizEl = $('#vh-quiz');
+const quizList = $('.js-quiz-list');
+/** Màn ngang đủ rộng: câu hỏi nằm cột bên phải, phim vẫn chạy bình thường */
+const SIDE = matchMedia('(min-width: 700px) and (min-aspect-ratio: 1/1)');
+const cardOpen = (ref) => !!ref && state.quizRef === ref;
+const coveredByQuiz = (ref) => cardOpen(ref) && !SIDE.matches;
 const toastEl = $('#vh-toast');
 const syncLabel = $('#vh-sync-label');
 const dueBadge = $('#vh-due-badge');
@@ -219,8 +228,7 @@ function updateDueBadge() {
     const now = Date.now();
     let count = 0;
     for (const v of pool()) {
-        const p = state.progressMap[v.id];
-        if (!p?.completed || isReviewDue(p, now)) count++;
+        if (isReviewDue(state.progressMap[v.id], now)) count++; // chỉ đếm tập tới hẹn ôn, tập chưa xem không phải việc nợ
     }
     dueBadge.textContent = String(count);
     dueBadge.style.display = count > 0 ? 'inline-flex' : 'none';
@@ -229,25 +237,11 @@ function updateDueBadge() {
 function syncRetentionUI() {
     const r = state.retention;
     const doneToday = r.todayDoneIds.length;
-    const pct = Math.min(100, Math.round((doneToday / DAILY_GOAL) * 100));
     const elNum = $('#vh-streak-num');
     const elGoal = $('#vh-goal-pill');
-    const elSideStreak = $('#vh-side-streak');
-    const elSideCombo = $('#vh-side-combo');
-    const elSideXp = $('#vh-side-xp');
-    const elFill = $('#vh-side-goal-fill');
     const streak = currentStreak(r, todayKey());
     if (elNum) elNum.textContent = String(streak);
     if (elGoal) elGoal.textContent = `${doneToday}/${DAILY_GOAL}`;
-    if (elSideStreak) elSideStreak.textContent = String(streak);
-    if (elSideCombo) {
-        elSideCombo.textContent =
-            state.sessionCombo >= 2
-                ? `Mục tiêu: ${doneToday}/${DAILY_GOAL} tập · Combo ×${state.sessionCombo}`
-                : `Mục tiêu hôm nay: ${doneToday}/${DAILY_GOAL} tập`;
-    }
-    if (elSideXp) elSideXp.textContent = `${r.xp} XP`;
-    if (elFill) elFill.style.width = `${pct}%`;
 }
 
 /** Chỉ gọi khi học thật: xem đủ một tập hoặc giải đúng một câu, nên chuỗi ngày cũng chỉ tính ở đây */
@@ -350,37 +344,26 @@ function createSlideElement(slot, idx) {
     const v = slot.video;
     const prog = state.progressMap[v.id] || null;
     const isDone = !!(prog && prog.completed);
-    const epTag = `Tập ${v.episodeOrder || 1}${v.episodeTotal ? '/' + v.episodeTotal : ''}`;
-
     const slide = document.createElement('article');
     slide.className = 'vh-slide';
     slide.dataset.slotKey = slot.slotKey;
     slide.dataset.idx = String(idx);
 
-    const badgeExtra =
-        slot.slotType === 'requeue'
-            ? `<span class="vh-badge vh-badge-requeue"><i class="fas fa-rotate-left"></i> ${esc(slot.badgeText)}</span>`
-            : slot.slotType === 'review'
-                ? `<span class="vh-badge vh-badge-review"><i class="fas fa-brain"></i> ${esc(slot.badgeText)}</span>`
-                : slot.switched
-                ? `<span class="vh-badge vh-badge-switch"><i class="fas fa-shuffle"></i> ${esc(slot.switched)}</span>`
-                : state.fresh.has(v.id) && !isDone
-                ? '<span class="vh-badge vh-badge-new"><i class="fas fa-bolt"></i> Mới đăng</span>'
-                : isDone
-                    ? `<span class="vh-badge vh-badge-done"><i class="fas fa-check"></i> ${doneLabel(v, prog)}</span>`
-                    : v.chapter
-                        ? `<span class="vh-badge vh-badge-chapter"><b>${esc(v.chapter)}</b>${v.chapterSize > 1 ? ` ${v.chapterPos}/${v.chapterSize}` : ''}</span>`
-                        : prog?.maxWatchedRatio ? '' : '<span class="vh-badge vh-badge-new">Chưa xem</span>';
+    const [tagCls, tagText] =
+        slot.slotType === 'requeue' ? ['is-requeue', slot.badgeText]
+            : slot.slotType === 'review' ? ['is-review', slot.badgeText]
+                : slot.switched ? ['is-switch', slot.switched]
+                    : state.fresh.has(v.id) && !isDone ? ['is-new', 'Mới đăng']
+                        : isDone ? ['is-done', doneLabel(v, prog)] : ['', ''];
+    const part = v.chapter ? `${v.chapter}${v.chapterSize > 1 ? ` ${v.chapterPos}/${v.chapterSize}` : ''}` : `Tập ${v.episodeOrder || 1}`;
 
     const isLiked = state.retention.likedIds.includes(v.id);
-    const canQuiz = quizOn();
-    const quizOff = state.arm === 'intervention' && !canQuiz;
+    const canQuiz = state.arm === 'intervention';
 
     // Video và ảnh bìa CHƯA gắn src ở đây: loadAround() chỉ nạp tập đang xem và hai tập kề
     slide.innerHTML = `
       <div class="vh-stage">
         <video class="vh-video" playsinline webkit-playsinline preload="none" controlslist="nodownload noremoteplayback" disablepictureinpicture disableremoteplayback></video>
-        <div class="vh-context-strip">${badgeExtra}<button type="button" class="vh-rate-chip js-rate hidden" aria-label="Về tốc độ 1×"></button>${canQuiz ? '<button type="button" class="vh-quiz-pill js-srs"></button>' : quizOff ? '<button type="button" class="vh-quiz-pill is-off js-mode-on"><i class="fas fa-book-open" aria-hidden="true"></i> Chỉ học bài</button>' : ''}</div>
         <div class="vh-speed-pill"><i class="fas fa-forward" aria-hidden="true"></i> 2× <small>Vuốt xuống để khóa</small></div>
         <div class="vh-skip-pop" aria-hidden="true"></div>
         <div class="vh-scrub-time" aria-hidden="true"></div>
@@ -390,15 +373,26 @@ function createSlideElement(slot, idx) {
         <button type="button" class="vh-unmute-banner hidden"><i class="fas fa-volume-high" aria-hidden="true"></i> Chạm để bật tiếng</button>
       </div>
 
-      <div class="vh-srs-bar js-srs-bar" role="dialog" aria-label="Câu hỏi của tập">
-        <div class="vh-srs-head">
-          <span class="js-end-head"></span>
-          <button type="button" class="vh-icon-btn js-srs-close" aria-label="Đóng"><i class="fas fa-times" aria-hidden="true"></i></button>
+      <div class="vh-rail">
+        <div class="vh-rail-ava">
+          <button type="button" class="js-lesson" aria-label="Mở bản đồ bài ${esc(v.lessonTitle || '')}"><img src="${STICKER_DIR}${artOf(v.trai)[1]}.webp" alt=""></button>
+          ${followBtn(lessonPath(v))}
         </div>
-        <div class="js-end-body"></div>
+        <button type="button" class="vh-act js-like ${isLiked ? 'is-liked' : ''}" aria-label="Đã thấm">
+          <i class="fas fa-heart" aria-hidden="true"></i><span class="js-like-lbl">${isLiked ? 'Đã thấm' : 'Thấm'}</span>
+        </button>
+        ${canQuiz ? '<button type="button" class="vh-act js-srs"><i class="fas fa-comment-dots" aria-hidden="true"></i><span></span></button>' : ''}
+        <button type="button" class="vh-act js-sheet" aria-label="Tốc độ, tiếng và danh sách tập">
+          <i class="fas fa-ellipsis" aria-hidden="true"></i><span>Thêm</span>
+        </button>
+        <button type="button" class="vh-act is-rate js-rate hidden" aria-label="Về tốc độ 1×"></button>
       </div>
 
       <div class="vh-bottom-dock">
+        <button type="button" class="vh-dock-meta js-sheet" aria-label="Mở danh sách tập: ${esc(v.title)}">
+          <span class="vh-dock-kicker"><b>${esc(part)}</b>${tagText ? `<span class="vh-tag ${tagCls}">${esc(tagText)}</span>` : ''}<span class="vh-dock-part">${esc(v.lessonTitle || v.subject)}</span><span class="js-time-label">${fmtTime(v.durationSec)}</span></span>
+          <span class="vh-vid-title">${esc(v.title)}</span>
+        </button>
         <div class="vh-progress-wrap js-scrub" title="Kéo để tua. Chỉ giây xem thật mới tính vào mốc 90%">
           <div class="vh-progress-track">
             <div class="vh-progress-clip">
@@ -408,25 +402,6 @@ function createSlideElement(slot, idx) {
             <div class="vh-mark-90 js-mark-90" title="Mốc hoàn thành 90%"></div>
             <div class="vh-progress-thumb js-thumb"></div>
           </div>
-        </div>
-        <div class="vh-dock-row">
-          <button type="button" class="vh-dock-meta js-sheet" aria-label="Mở danh sách tập: ${esc(v.title)}">
-            <span class="vh-dock-kicker"><span class="js-time-label">${fmtTime(v.durationSec)}</span> · ${esc(epTag)} · ${esc(v.lessonTitle || v.subject)}</span>
-            <span class="vh-vid-title">${esc(v.title)}</span>
-          </button>
-          <button type="button" class="vh-icon-btn js-like ${isLiked ? 'is-liked' : ''}" aria-label="Đã thấm" title="Đã thấm (chạm đúp)">
-            <i class="${isLiked ? 'fas' : 'far'} fa-heart" aria-hidden="true"></i>
-          </button>
-          <button type="button" class="vh-icon-btn vh-ring-btn js-ring ${canQuiz ? 'js-srs' : 'hidden'}" aria-label="Câu hỏi của tập này" title="Làm câu hỏi. Vòng đầy = đã xem hết phim">
-            <svg class="vh-ring-svg" viewBox="0 0 44 44" aria-hidden="true">
-              <circle class="vh-ring-bg" cx="22" cy="22" r="20"></circle>
-              <circle class="vh-ring-fg js-ring-fg" cx="22" cy="22" r="20" stroke-dasharray="${RING_CIRC}" stroke-dashoffset="${RING_CIRC}"></circle>
-            </svg>
-            <i class="fas fa-brain" aria-hidden="true"></i>
-          </button>
-          <button type="button" class="vh-icon-btn js-sheet" aria-label="Tốc độ, tiếng và danh sách tập">
-            <i class="fas fa-ellipsis" aria-hidden="true"></i>
-          </button>
         </div>
       </div>
     `;
@@ -466,15 +441,12 @@ function createSlideElement(slot, idx) {
         watchedBar: slide.querySelector('.js-watched-bar'),
         playBar: slide.querySelector('.js-play-bar'),
         mark90: slide.querySelector('.js-mark-90'),
-        ringWrap: slide.querySelector('.js-ring'),
-        quizPill: slide.querySelector('.vh-quiz-pill.js-srs'),
-        ringFg: slide.querySelector('.js-ring-fg'),
+        quizBtn: slide.querySelector('.js-srs'),
         timeLabel: slide.querySelector('.js-time-label'),
-        srsBar: slide.querySelector('.js-srs-bar'),
         unmuteBanner: slide.querySelector('.vh-unmute-banner'),
     };
     state.slideRefs.set(slot.slotKey, ref);
-    paintQuizPill(ref);
+    paintQuizBtn(ref);
     applySpeed(ref);
 
     videoEl.addEventListener('loadedmetadata', () => {
@@ -535,6 +507,8 @@ function createSlideElement(slot, idx) {
 
     // Hết phim mới mở thẻ chốt bài (không che đoạn cuối); nhóm chứng thì phát lại như cũ
     videoEl.addEventListener('ended', () => {
+        if (state.cheer) return showCheer(() => videoEl.dispatchEvent(new Event('ended')));
+        if (cardOpen(ref)) return; // đang trả lời dở thì để yên
         if (quizOn()) {
             openEndCard(ref);
         } else if (state.arm === 'intervention') {
@@ -566,8 +540,7 @@ function createSlideElement(slot, idx) {
     // Cử chỉ: chạm = dừng/phát · chạm đúp giữa = thả tim · chạm đúp hai bên = nhảy 5 giây (chạm thêm thì nhảy thêm)
     //         nhấn giữ = 2×, đang giữ mà vuốt xuống thì khóa 2× · kéo ngang = tua
     const stage = slide.querySelector('.vh-stage');
-    const cardOpen = () => ref.srsBar.classList.contains('is-open');
-    let ptr = null; // { x, y, t, mode: '' | 'hold' | 'scrub' | 'done', from }
+    let ptr = null; // { x, y, t, mode: '' | 'hold' | 'scrub' | 'done', from, edge }
     let holdTimer = null;
     let tapTimer = null;
     let lastTapAt = 0;
@@ -589,10 +562,10 @@ function createSlideElement(slot, idx) {
     stage.addEventListener('pointerdown', (e) => {
         if (!e.isPrimary || e.button || e.target.closest('button, a')) return;
         stage.setPointerCapture(e.pointerId); // chuột rời khung vẫn nhận được lúc thả, không kẹt 2×
-        ptr = { x: e.clientX, y: e.clientY, t: Date.now(), mode: '', from: 0 };
+        ptr = { x: e.clientX, y: e.clientY, t: Date.now(), mode: '', from: 0, edge: e.pointerType === 'touch' && Math.min(e.clientX, innerWidth - e.clientX) < EDGE_PX };
         clearTimeout(holdTimer);
         holdTimer = setTimeout(() => {
-            if (!ptr || cardOpen()) return;
+            if (!ptr || coveredByQuiz(ref)) return;
             clearTimeout(tapTimer);
             ptr.mode = 'hold';
             holdStartAt = Date.now();
@@ -615,7 +588,7 @@ function createSlideElement(slot, idx) {
             try { navigator.vibrate?.([10, 30, 10]); } catch (_) {}
         } else if (!ptr.mode && Math.hypot(dx, dy) > 12) {
             clearTimeout(holdTimer);
-            if (Math.abs(dx) < Math.abs(dy) * 1.3 || !videoEl.duration || cardOpen()) {
+            if (ptr.edge || Math.abs(dx) < Math.abs(dy) * 1.3 || !videoEl.duration || coveredByQuiz(ref)) {
                 ptr = null; // vuốt dọc: để trình duyệt cuộn sang phim khác
                 return;
             }
@@ -650,8 +623,8 @@ function createSlideElement(slot, idx) {
         const box = stage.getBoundingClientRect();
         const at = (e.clientX - box.left) / box.width;
         const side = at < 1 / 3 ? -1 : at > 2 / 3 ? 1 : 0;
-        if (side && !cardOpen() && ref.skipRun?.side === side && now < ref.skipRun.until) return skipBy(ref, side * SKIP_SEC);
-        if (now - lastTapAt < DOUBLE_TAP_MS && !cardOpen()) {
+        if (side && !coveredByQuiz(ref) && ref.skipRun?.side === side && now < ref.skipRun.until) return skipBy(ref, side * SKIP_SEC);
+        if (now - lastTapAt < DOUBLE_TAP_MS && !coveredByQuiz(ref)) {
             clearTimeout(tapTimer);
             lastTapAt = 0;
             if (side) skipBy(ref, side * SKIP_SEC);
@@ -662,15 +635,17 @@ function createSlideElement(slot, idx) {
         clearTimeout(tapTimer);
         tapTimer = setTimeout(() => {
             lastTapAt = 0;
-            if (cardOpen()) closeEndCard();
+            if (coveredByQuiz(ref)) closeQuiz();
             else togglePlay(ref);
         }, DOUBLE_TAP_MS);
     });
     ref.rateChip.addEventListener('click', () => setSpeed(1));
     slide.querySelectorAll('.vh-skip-btn').forEach((b) => b.addEventListener('click', () => skipBy(ref, b.dataset.skip * SKIP_SEC)));
 
-    slide.querySelector('.js-mode-on')?.addEventListener('click', () => setMode('on'));
-
+    slide.querySelector('.js-lesson').addEventListener('click', () => {
+        switchTab('library');
+        openLesson(v.lessonId);
+    });
     slide.querySelectorAll('.js-sheet').forEach((b) => b.addEventListener('click', () => openSheet(ref)));
 
     // Nút thả tim "Thấm" trong dock
@@ -686,39 +661,13 @@ function createSlideElement(slot, idx) {
         videoEl.play().catch(() => {});
     });
 
-    const closeEndCard = () => {
-        ref.srsBar.classList.remove('is-open');
-        if (videoEl.ended) slide.classList.add('is-paused');
-        else playFrom(ref, videoEl.currentTime);
-    };
-    slide.querySelectorAll('.js-srs').forEach((b) => b.addEventListener('click', (e) => {
+    ref.quizBtn?.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (ref.srsBar.classList.contains('is-open')) return closeEndCard();
+        if (cardOpen(ref)) return closeQuiz();
         videoEl.pause();
+        if (SIDE.matches) slide.classList.add('is-paused');
         openEndCard(ref);
-    }));
-    slide.querySelector('.js-srs-close').addEventListener('click', (e) => {
-        e.stopPropagation();
-        closeEndCard();
     });
-    // Thẻ ngắn không cuộn được thì cú vuốt sẽ lọt xuống luồng và kéo sang phim khác: chặn lại
-    const keepScroll = (e) => {
-        if (ref.srsBar.scrollHeight <= ref.srsBar.clientHeight + 1) e.preventDefault();
-    };
-    ref.srsBar.addEventListener('touchmove', keepScroll, { passive: false });
-    ref.srsBar.addEventListener('wheel', keepScroll, { passive: false });
-
-    ref.srsBar.addEventListener('click', (e) => onEndCardClick(ref, e));
-    // Vuốt ngang trên thẻ: sang câu kế, về câu trước
-    let from = null;
-    ref.srsBar.addEventListener('touchstart', (e) => { from = e.touches.length === 1 ? e.touches[0] : null; }, { passive: true });
-    ref.srsBar.addEventListener('touchend', (e) => {
-        if (!from) return;
-        const dx = e.changedTouches[0].clientX - from.clientX;
-        const dy = e.changedTouches[0].clientY - from.clientY;
-        from = null;
-        if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.8) stepQuiz(ref, dx < 0 ? 1 : -1);
-    }, { passive: true });
 
     return slide;
 }
@@ -733,6 +682,7 @@ function loadAround(idx) {
         if (gap <= 1) {
             if (i >= idx) ref.video.preload = 'auto'; // lùi lại tập trước: đang là 'metadata' thì cho tải tiếp
             if (has) return;
+            ref.slide.style.setProperty('--bia', `url(${coverUrl(slot.video)})`);
             ref.video.poster = coverUrl(slot.video); // đang vuốt là thấy bìa có tên bài (~25KB), tới nơi thì phim chạy
             if (i < idx) ref.video.preload = 'metadata';
             ref.video.src = resolveMediaUrl(slot.video.videoUrl);
@@ -780,7 +730,7 @@ function dropWhole(ref) {
 }
 
 const isActive = (ref) => state.feed[state.activeSlotIdx] === ref.slot;
-const canPlay = (ref) => isActive(ref) && state.activeTab === 'feed' && !document.hidden && !ref.srsBar.classList.contains('is-open');
+const canPlay = (ref) => isActive(ref) && state.activeTab === 'feed' && !document.hidden && !coveredByQuiz(ref);
 const idle = window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 600 }) : (fn) => setTimeout(fn, 200);
 
 /** Rớt mạng giữa chừng: tải lại và đứng đúng chỗ đang xem */
@@ -835,7 +785,6 @@ function beginScrub(ref) {
     ref.scrubbing = true;
     ref.fillTo = null;
     ref.resumeAfter = ref.video.ended || !ref.slide.classList.contains('is-paused');
-    ref.srsBar.classList.remove('is-open');
     ref.slide.classList.add('is-scrubbing');
     ref.video.pause();
 }
@@ -892,7 +841,7 @@ document.addEventListener('click', (e) => {
 function applySpeed(ref) {
     // defaultPlaybackRate: nạp phim mới (đổi src, load) trình duyệt tự đưa tốc độ về số này
     ref.video.defaultPlaybackRate = ref.video.playbackRate = state.baseSpeed;
-    ref.rateChip.innerHTML = `${state.baseSpeed}× <i class="fas fa-times" aria-hidden="true"></i>`;
+    ref.rateChip.innerHTML = `<b>${state.baseSpeed}×</b><span>Về 1×</span>`;
     ref.rateChip.classList.toggle('hidden', state.baseSpeed === 1);
 }
 
@@ -921,10 +870,7 @@ function paintSeen(ref) {
         return [`transparent ${a}%`, `var(--vh-seen) ${a}%`, `var(--vh-seen) ${b}%`, `transparent ${b}%`];
     });
     ref.watchedBar.style.backgroundImage = stops.length ? `linear-gradient(90deg, ${stops.join(',')})` : 'none';
-    const frac = Math.min(1, ref.tracker.getRatio() / COMPLETION_THRESHOLD);
-    ref.ringWrap.classList.toggle('is-done', frac >= 1);
-    ref.mark90.classList.toggle('reached', frac >= 1);
-    ref.ringFg.style.strokeDashoffset = (RING_CIRC * (1 - frac)).toFixed(1);
+    ref.mark90.classList.toggle('reached', ref.tracker.getRatio() >= COMPLETION_THRESHOLD);
 }
 
 function startNewViewing(ref) {
@@ -934,18 +880,17 @@ function startNewViewing(ref) {
     state.quizzes.delete(ref.slot.video.id); // lượt mới: bắt đầu từ câu chưa giải
 }
 
-function paintQuizPill(ref) {
-    if (!ref.quizPill) return;
+function paintQuizBtn(ref) {
+    if (!ref.quizBtn) return;
     const c = countSolved(ref.slot.video, state.progressMap[ref.slot.video.id]);
-    ref.quizPill.classList.toggle('hidden', !c.total);
-    ref.quizPill.classList.toggle('is-done', c.solved === c.total);
-    ref.quizPill.innerHTML = c.solved === c.total
-        ? `<i class="fas fa-check" aria-hidden="true"></i> ${c.total}/${c.total} câu`
-        : `<i class="fas fa-brain" aria-hidden="true"></i> Làm câu hỏi · ${c.solved}/${c.total}`;
+    const all = c.total > 0 && c.solved === c.total;
+    ref.quizBtn.classList.toggle('is-done', all);
+    ref.quizBtn.setAttribute('aria-label', c.total ? `Câu hỏi của tập, đã đúng ${c.solved} trên ${c.total}` : 'Tự chấm mức nhớ');
+    ref.quizBtn.lastElementChild.textContent = c.total ? `${c.solved}/${c.total}` : 'Ôn';
 }
 
 function playFrom(ref, sec) {
-    ref.srsBar.classList.remove('is-open');
+    if (coveredByQuiz(ref)) hideQuiz();
     ref.slide.classList.remove('is-paused');
     seekTo(ref, sec);
     ref.video.play().catch(() => {});
@@ -973,148 +918,204 @@ const rich = (t) => esc(t || '')
     .replace(/\*(.+?)\*/g, '<i>$1</i>')
     .replace(/\n+/g, '<br>');
 
+/* ==================== BẢNG CÂU HỎI: lướt dọc như đọc bình luận, thích câu nào trả lời câu đó ==================== */
 function openEndCard(ref) {
     state.touched = true;
-    ref.srsBar.classList.add('is-open');
-    renderEndCard(ref);
-    ref.srsBar.scrollTop = 0;
+    state.quizRef = ref;
+    closeSheet();
+    quizEl.classList.add('is-open');
+    feedView.classList.add('is-quiz');
+    renderQuiz(ref);
+    // Mở ra là thấy ngay câu chưa giải
+    const open = quizList.querySelector('.vh-q:not(.is-ok)');
+    quizList.scrollTop = open && open.dataset.q !== '0' ? open.offsetTop - 12 : 0;
 }
 
-function renderEndCard(ref) {
-    const v = ref.slot.video;
-    const next = state.feed[Number(ref.slide.dataset.idx) + 1];
-    const nextLbl = next ? `Tiếp: ${esc(next.video.title)}` : 'Hết lượt, xem danh sách bài';
-    const btn = (act, label, main) => `<button type="button" class="vh-btn ${main ? 'vh-btn-primary' : 'vh-btn-soft'} vh-next-btn" data-end="${act}">${label}</button>`;
-    const head = ref.slide.querySelector('.js-end-head');
-    const body = ref.slide.querySelector('.js-end-body');
+function hideQuiz() {
+    state.quizRef = null;
+    quizEl.classList.remove('is-open');
+    feedView.classList.remove('is-quiz');
+}
 
+function closeQuiz() {
+    const ref = state.quizRef;
+    if (!ref) return;
+    hideQuiz();
+    if (ref.video.ended) ref.slide.classList.add('is-paused');
+    else if (ref.video.paused && !SIDE.matches) playFrom(ref, ref.video.currentTime);
+}
+
+const isSolved = (v, q) => !!state.progressMap[v.id]?.quizSolved?.includes(q.id);
+
+/** Một câu = một bình luận: bạn thú hỏi, bấm đáp án là có lời giải ngay bên dưới */
+function questionHtml(v, i) {
+    const q = getQuestionBank(v)[i];
+    const quiz = quizOf(v);
+    const chosen = quiz.picked[q.id] ?? null;
+    const done = chosen !== null;
+    const ok = chosen === q.correctIndex;
+    const folded = !done && isSolved(v, q) && !quiz.redo.has(q.id); // đúng từ lần trước: gập lại cho gọn
+    const [pet, name] = STICKERS[(stickerIndex(v, STICKERS.length) + i) % STICKERS.length];
+    const gift = quiz.gift === q.id ? stickerOf(v) : null;
+    const rest = done ? q.options.map((_, k) => k).filter((k) => k !== chosen && k !== q.correctIndex && q.why?.[k]) : [];
+    return `<article class="vh-q ${folded || ok ? 'is-ok' : done ? 'is-no' : ''}" data-q="${i}">
+      <img class="vh-q-ava" src="${STICKER_DIR}${pet}.webp" alt="" loading="lazy">
+      <div class="vh-q-main">
+        <div class="vh-q-by"><b>${esc(name)}</b> · Câu ${i + 1}${q.tag ? ` · ${esc(q.tag)}` : ''}</div>
+        <div class="vh-mq-q">${rich(q.question)}</div>
+        ${folded ? '' : `<div class="vh-mq-opts">
+          ${q.options.map((opt, k) => `<button type="button" class="vh-mq-opt ${done ? (k === q.correctIndex ? 'correct' : k === chosen ? 'wrong' : 'dim') : ''}" data-opt="${k}" ${done ? 'aria-disabled="true"' : ''}>
+            <b>${String.fromCharCode(65 + k)}</b><span>${esc(opt)}${done && q.why?.[k] && (k === chosen || k === q.correctIndex) ? `<small>${rich(q.why[k])}</small>` : ''}</span></button>`).join('')}
+        </div>`}
+        ${done ? `<div class="vh-mq-verdict ${ok ? 'ok' : 'no'}" role="status"><i class="fas ${ok ? 'fa-circle-check' : 'fa-circle-xmark'}" aria-hidden="true"></i> ${ok ? 'Đúng rồi!' : `Chưa đúng, đáp án là ${String.fromCharCode(65 + q.correctIndex)}`}</div>` : ''}
+        ${done && q.note ? `<div class="vh-mq-note">${rich(q.note)}</div>` : ''}
+        ${rest.length ? `<details class="vh-q-more"><summary>Vì sao không phải các câu kia?</summary>${rest.map((k) => `<p><b>${String.fromCharCode(65 + k)}</b> ${rich(q.why[k])}</p>`).join('')}</details>` : ''}
+        ${done && q.source ? `<div class="vh-src">Nguồn: ${esc(q.source)}</div>` : ''}
+        ${gift ? `<div class="vh-gift"><img src="${STICKER_DIR}${gift[0]}.webp" alt=""><div><b>${esc(gift[1])} về đội bạn!</b><span>Giải hết câu của tập này. Xem cả đội ở tab Theo bài.</span></div></div>` : ''}
+        ${done || folded ? `<div class="vh-q-acts">${folded ? '<span><i class="fas fa-circle-check" aria-hidden="true"></i> Đã đúng</span>' : ''}<button type="button" data-end="redo">Làm lại</button>${q.at ? `<button type="button" data-end="scene">Xem đoạn ${fmtTime(q.at)}</button>` : ''}</div>` : ''}
+      </div>
+    </article>`;
+}
+
+function paintQuizHead(ref) {
+    const c = countSolved(ref.slot.video, state.progressMap[ref.slot.video.id]);
+    quizEl.querySelector('.js-quiz-head').textContent = c.total ? `Câu hỏi ${c.solved}/${c.total}` : 'Chốt bài';
+    quizEl.querySelector('.js-quiz-fill').style.transform = `scaleX(${c.total ? c.solved / c.total : 0})`;
+    const next = state.feed[Number(ref.slide.dataset.idx) + 1];
+    quizEl.querySelector('.js-quiz-foot').innerHTML = `<button type="button" class="vh-btn ${ref.video.ended || c.solved === c.total ? 'vh-btn-primary' : 'vh-btn-soft'}" data-end="next"><span>${next ? `Tập kế: ${esc(next.video.title)}` : 'Hết lượt, xem bản đồ'}</span><i class="fas fa-chevron-down" aria-hidden="true"></i></button>`;
+}
+
+function renderQuiz(ref) {
+    const v = ref.slot.video;
+    paintQuizHead(ref);
     // Làm câu hỏi lúc nào cũng được. Phim chưa xem hết thì chỉ nhắc, không khóa.
     const seenAll = ref.tracker.hasCompleted();
     const at = ref.video.ended ? Infinity : ref.video.currentTime - 1;
     const skipped = seenAll ? [] : ref.tracker.getGaps().filter((g) => g.from < at);
-    const watchNote = seenAll || state.progressMap[v.id]?.completed ? ''
-        : skipped.length
-            ? `<div class="vh-watch-note"><span>Bạn đã tua qua ${Math.round(skipped.reduce((n, g) => n + Math.min(g.to, at) - g.from, 0))} giây</span><button type="button" data-end="fill">Xem đoạn còn thiếu</button></div>`
-            : `<div class="vh-watch-note"><span>Phim mới xem ${Math.round(ref.tracker.getRatio() * 100)}%</span><button type="button" data-end="resume">Xem tiếp</button></div>`;
-
-    if (!getQuestionBank(v).length) {
-        head.textContent = 'Chốt bài';
-        body.innerHTML = `<div class="vh-mq-q">Bạn nhớ được bao nhiêu?</div>
+    const note = seenAll || state.progressMap[v.id]?.completed || !skipped.length ? ''
+        : `<div class="vh-watch-note"><span>Bạn đã tua qua ${Math.round(skipped.reduce((n, g) => n + Math.min(g.to, at) - g.from, 0))} giây</span><button type="button" data-end="fill">Xem đoạn còn thiếu</button></div>`;
+    const bank = getQuestionBank(v);
+    quizList.innerHTML = bank.length
+        ? `${note}${bank.map((_, i) => questionHtml(v, i)).join('')}${canSwitchMode() && quizOn() ? '<button type="button" class="vh-quiz-off" data-end="off">Đừng tự mở câu hỏi khi hết phim</button>' : ''}`
+        : `<div class="vh-mq-q">Bạn nhớ được bao nhiêu?</div>
           <div class="vh-srs-row">
             <button type="button" class="vh-rate-btn vh-rate-again" data-rate="again">Quên rồi</button>
             <button type="button" class="vh-rate-btn vh-rate-hard" data-rate="hard">Hơi mờ</button>
             <button type="button" class="vh-rate-btn vh-rate-good" data-rate="good">Nhớ rõ</button>
-          </div>${watchNote}${btn('next', nextLbl, true)}`;
-        return;
-    }
-
-    const bank = getQuestionBank(v);
-    const quiz = quizOf(v);
-    const q = bank[quiz.i];
-    const chosen = quiz.picked[q.id] ?? null;
-    const done = chosen !== null;
-    const ok = chosen === q.correctIndex;
-    const solved = state.progressMap[v.id]?.quizSolved || [];
-    const last = quiz.i === bank.length - 1;
-    head.textContent = `Câu ${quiz.i + 1}/${bank.length} · đã đúng ${bank.filter((x) => solved.includes(x.id)).length}`;
-    const gift = quiz.gift === q.id ? stickerOf(v) : null;
-    // Vạch từng câu: xanh = đã đúng, đỏ = vừa sai. Chạm vạch nào nhảy tới câu đó
-    const step = (x, i) => {
-        const p = quiz.picked[x.id];
-        const st = p !== undefined && p !== x.correctIndex ? 'no' : solved.includes(x.id) ? 'ok' : '';
-        return `<button type="button" class="${st} ${i === quiz.i ? 'is-now' : ''}" data-goto="${i}" aria-label="Câu ${i + 1}${st === 'ok' ? ', đã đúng' : st === 'no' ? ', vừa sai' : ''}" ${i === quiz.i ? 'aria-current="true"' : ''}></button>`;
-    };
-    body.innerHTML = `
-      <div class="vh-steps">${bank.map(step).join('')}</div>
-      ${gift ? `<div class="vh-gift"><img src="${STICKER_DIR}${gift[0]}.webp" alt=""><div><b>${esc(gift[1])} về đội bạn!</b><span>Giải hết ${bank.length} câu của tập này. Xem cả đội ở tab Theo bài.</span></div></div>` : ''}
-      ${q.tag ? `<span class="vh-mq-tag">${esc(q.tag)}</span>` : ''}
-      <div class="vh-mq-q ${q.question.length > 150 ? 'is-long' : ''}">${rich(q.question)}</div>
-      ${done ? `<div class="vh-mq-verdict ${ok ? 'ok' : 'no'}" role="status">${ok ? 'Đúng rồi!' : `Chưa đúng. Đáp án là ${String.fromCharCode(65 + q.correctIndex)}.`}</div>` : ''}
-      <div class="vh-mq-opts">
-        ${q.options.map((opt, i) => `<button type="button" class="vh-mq-opt ${done ? (i === q.correctIndex ? 'correct' : i === chosen ? 'wrong' : 'dim') : ''}" data-opt="${i}" ${done ? 'aria-disabled="true"' : ''}>
-          <b>${String.fromCharCode(65 + i)}</b><span>${esc(opt)}${done && q.why?.[i] ? `<small>${rich(q.why[i])}</small>` : ''}</span></button>`).join('')}
-      </div>
-      ${done && q.note ? `<div class="vh-mq-note">${rich(q.note)}</div>` : ''}
-      ${done && q.source ? `<div class="vh-src">Nguồn: ${esc(q.source)}</div>` : ''}
-      ${watchNote}
-      <div class="vh-end-links">
-        ${done && q.at ? `<button type="button" data-end="scene">Xem đoạn có đáp án (${fmtTime(q.at)})</button>` : ''}
-        ${done ? '<button type="button" data-end="redo">Làm lại câu này</button>' : ''}
-        <button type="button" data-end="replay">Xem lại phim</button>
-        ${last ? '' : '<button type="button" data-end="next">Sang tập kế</button>'}
-        ${canSwitchMode() ? '<button type="button" data-end="off">Tắt câu hỏi, chỉ học bài</button>' : ''}
-      </div>
-      <div class="vh-quiz-nav">
-        <button type="button" class="vh-btn vh-btn-soft" data-end="prev" ${quiz.i ? '' : 'disabled'}><i class="fas fa-chevron-left" aria-hidden="true"></i> Câu trước</button>
-        ${last
-            ? '<button type="button" class="vh-btn vh-btn-primary" data-end="next">Tập kế <i class="fas fa-chevron-right" aria-hidden="true"></i></button>'
-            : `<button type="button" class="vh-btn ${done ? 'vh-btn-primary' : 'vh-btn-soft'}" data-end="more">Câu kế <i class="fas fa-chevron-right" aria-hidden="true"></i></button>`}
-      </div>`;
+          </div>${note}`;
 }
 
-/** Bộ câu của tập đang mở: vào thẳng câu chưa giải, sau đó tới lui tùy ý */
 function quizOf(v) {
-    if (!state.quizzes.has(v.id)) {
-        const first = pickQuestion(v, state.progressMap[v.id]);
-        state.quizzes.set(v.id, { i: Math.max(0, getQuestionBank(v).indexOf(first)), picked: {}, gift: null });
-    }
+    if (!state.quizzes.has(v.id)) state.quizzes.set(v.id, { picked: {}, redo: new Set(), gift: null });
     return state.quizzes.get(v.id);
 }
 
-function stepQuiz(ref, by, to = null) {
-    const n = getQuestionBank(ref.slot.video).length;
-    if (!n) return;
-    const quiz = quizOf(ref.slot.video);
-    const i = to ?? quiz.i + by;
-    if (i < 0 || i >= n || i === quiz.i) return;
-    quiz.i = i;
-    openEndCard(ref);
-    ref.slide.querySelector('.js-end-body').animate([{ opacity: 0.2, transform: `translateX(${by < 0 ? -18 : 18}px)` }, { opacity: 1, transform: 'none' }], { duration: 160, easing: 'ease-out' });
-}
-
-async function onEndCardClick(ref, e) {
+async function onQuizClick(e) {
+    const ref = state.quizRef;
     const b = e.target.closest('button');
-    if (!b) return;
-    e.stopPropagation();
+    if (!ref || !b) return void (e.target === quizEl && closeQuiz());
     const v = ref.slot.video;
+    const item = b.closest('.vh-q');
+    const i = Number(item?.dataset.q);
+    const quiz = quizOf(v);
+    const q = getQuestionBank(v)[i];
+    const repaint = () => {
+        const keyboard = item.contains(document.activeElement);
+        item.outerHTML = questionHtml(v, i);
+        const now = quizList.querySelector(`[data-q="${i}"]`);
+        if (keyboard) now.querySelector('button')?.focus({ preventScroll: true });
+        return now;
+    };
     if (b.dataset.rate) {
         applyManualRating(v, b.dataset.rate, ref.slot);
         return goNext(ref.slide);
     }
     if (b.dataset.opt !== undefined) {
-        const quiz = quizOf(v);
-        const q = getQuestionBank(v)[quiz.i];
         if (quiz.picked[q.id] !== undefined) return;
+        const ok = Number(b.dataset.opt) === q.correctIndex;
         quiz.picked[q.id] = Number(b.dataset.opt);
         const saving = recordQuizAnswer(ref, quiz, q);
-        renderEndCard(ref);
-        ref.srsBar.querySelector('.vh-mq-verdict')?.scrollIntoView({ block: 'nearest' });
+        const now = repaint();
+        now.classList.add('is-fresh');
+        paintQuizHead(ref);
+        playNotes(ok ? NOTES.dung : NOTES.sai);
+        try { navigator.vibrate?.(ok ? [10, 40, 16] : 30); } catch (_) {}
+        // Lời giải nằm dưới màn thì kéo lên vừa đủ thấy
+        const low = now.querySelector('.vh-mq-verdict').getBoundingClientRect().bottom + 90 - quizList.getBoundingClientRect().bottom;
+        if (low > 0) quizList.scrollBy({ top: low, behavior: 'smooth' });
         return saving;
     }
-    if (b.dataset.goto !== undefined) return stepQuiz(ref, b.dataset.goto - quizOf(v).i, Number(b.dataset.goto));
     switch (b.dataset.end) {
+        case 'close': return closeQuiz();
         case 'fill': return fillNextGap(ref);
-        case 'resume': return playFrom(ref, ref.video.ended ? 0 : ref.video.currentTime);
-        case 'scene': return playFrom(ref, getQuestionBank(v)[quizOf(v).i].at);
-        case 'more': return stepQuiz(ref, 1);
-        case 'prev': return stepQuiz(ref, -1);
+        case 'scene': // phim nhỏ phía trên chạy đúng đoạn đó, lời giải vẫn còn trước mắt
+            ref.slide.classList.remove('is-paused');
+            seekTo(ref, q.at);
+            return void ref.video.play().catch(() => {});
         case 'redo':
-            delete quizOf(v).picked[getQuestionBank(v)[quizOf(v).i].id];
-            return openEndCard(ref);
-        case 'off': return setMode('hoc');
-        case 'replay': return playFrom(ref, 0);
+            delete quiz.picked[q.id];
+            quiz.redo.add(q.id);
+            return void repaint();
+        case 'off':
+            hideQuiz();
+            return setMode('hoc');
         case 'next': return goNext(ref.slide);
     }
+}
+quizEl.addEventListener('click', onQuizClick);
+
+// Kéo đầu bảng xuống để đóng
+{
+    const box = quizEl.querySelector('.vh-quiz-box');
+    const head = quizEl.querySelector('.vh-quiz-head');
+    let y0 = null;
+    head.addEventListener('pointerdown', (e) => {
+        if (SIDE.matches || !e.isPrimary || e.target.closest('button')) return;
+        y0 = e.clientY;
+        head.setPointerCapture(e.pointerId);
+        box.style.transition = 'none';
+    });
+    head.addEventListener('pointermove', (e) => { if (y0 !== null) box.style.transform = `translateY(${Math.max(0, e.clientY - y0)}px)`; });
+    head.addEventListener('lostpointercapture', (e) => {
+        if (y0 === null) return;
+        const far = e.clientY - y0 > 80;
+        y0 = null;
+        box.style.transition = box.style.transform = '';
+        if (far) closeQuiz();
+    });
 }
 
 /** Con vật, cơ quan tặng khi giải hết câu của một tập */
 const stickerOf = (v) => STICKERS[stickerIndex(v, STICKERS.length)];
 
+/** Cuộn đúng tới một thẻ. Không dùng scrollIntoView: nó đẩy lệch cả khung bên ngoài */
+function toSlide(i, behavior = 'smooth') {
+    const el = scroller.children[i];
+    if (el) scroller.scrollTo({ top: el.offsetTop, behavior });
+    return !!el;
+}
+
 function goNext(slide) {
-    slide.querySelector('.js-srs-bar').classList.remove('is-open');
-    const nextEl = scroller.children[Number(slide.dataset.idx) + 1];
-    if (nextEl) nextEl.scrollIntoView({ behavior: 'smooth' });
-    else switchTab('library');
+    if (!SIDE.matches) hideQuiz();
+    if (!toSlide(Number(slide.dataset.idx) + 1)) switchTab('library');
+}
+
+/* Màn hình không được đứng lệch giữa hai phim: ngón tay chạm giữa lúc đang trôi, thanh địa chỉ co giãn hay xoay máy đều kéo về đúng khung */
+{
+    let fingers = 0;
+    let timer = null;
+    const settle = () => {
+        const h = scroller.clientHeight;
+        if (fingers || !h || state.activeTab !== 'feed' || state.activeSlotIdx < 0) return;
+        const i = Math.min(scroller.children.length - 1, Math.round(scroller.scrollTop / h));
+        const el = scroller.children[i];
+        if (el && Math.abs(scroller.scrollTop - el.offsetTop) > 1) toSlide(i);
+    };
+    const later = () => { clearTimeout(timer); timer = setTimeout(settle, 160); };
+    scroller.addEventListener('scroll', later, { passive: true });
+    for (const n of ['touchstart', 'touchend', 'touchcancel']) window.addEventListener(n, (e) => { fingers = e.touches.length; later(); }, { passive: true });
+    new ResizeObserver(() => { if (state.activeSlotIdx >= 0 && scroller.clientHeight) toSlide(state.activeSlotIdx, 'instant'); }).observe(scroller);
+    window.addEventListener('scroll', () => { if (scrollX || scrollY) scrollTo(0, 0); }, { passive: true });
 }
 
 function togglePlay(ref) {
@@ -1149,14 +1150,11 @@ function syncMuteButtons() {
 }
 
 /* ==================== BẢNG ⋯: TỐC ĐỘ, TIẾNG, XEM LẠI, DANH SÁCH TẬP ==================== */
-const sheet = $('#vh-sheet');
-
 function closeSheet() {
     sheet.classList.add('hidden');
 }
 
 function openSheet(ref) {
-    ref.slide.appendChild(sheet);
     const render = () => {
         sheet.querySelector('.js-sheet-ctl').innerHTML = `
           <div class="vh-seg" role="group" aria-label="Tốc độ phát">
@@ -1260,8 +1258,16 @@ async function onVideoReached90(ref) {
     state.sessionCombo += 1;
     const bonusXp = state.sessionCombo >= 2 ? 15 : 10;
     const xpLbl = state.arm === 'intervention' ? `Ôn lại sau ${res.nextProgress.intervalDays} ngày` : 'Đạt mốc 90%';
+    const goalBefore = state.retention.lastDate === todayKey() ? state.retention.todayDoneIds.length : 0;
     awardXp(ref.slide.querySelector('.vh-stage'), bonusXp, xpLbl, v.id);
-    popStars(ref.slide.querySelector('.vh-stage'), v, starsOf(v, prev));
+    const part = partOf(v);
+    const left = part.filter((x) => !isSeen(x)).length;
+    popStars(ref.slide.querySelector('.vh-stage'), v, starsOf(v, prev), v.chapter && left ? `Còn ${left} tập là xong chặng ${v.chapter}` : '');
+    if (!prev?.completed) playNotes(NOTES.dung);
+    if (!ARM_LOCKED) {
+        if (!prev?.completed && !left) state.cheer = { v, part };
+        else if (goalBefore < DAILY_GOAL && state.retention.todayDoneIds.length >= DAILY_GOAL) state.cheer = {};
+    }
     try { navigator.vibrate?.([14, 40, 22]); } catch (_) {}
     updateDueBadge();
     renderDesktopSide(ref.slot);
@@ -1375,6 +1381,8 @@ async function onSlideEnter(idx) {
     if (!slot) return;
     const ref = state.slideRefs.get(slot.slotKey);
     if (!ref) return;
+    // Lướt đi trước khi phim chạy hết: ăn mừng xong rồi mới vào phim này
+    if (state.cheer) return showCheer(() => { if (state.feed[state.activeSlotIdx] === slot) onSlideEnter(idx); });
 
     ref.startRatio = ref.tracker.getRatio();
     ref.engaged = false;
@@ -1398,13 +1406,18 @@ async function onSlideEnter(idx) {
     });
     if (idx > 0) state.touched = true;
 
-    // Quay lại thẻ đang làm dở, tập đã xem hết, hoặc tập ôn (nhớ lại trước rồi mới xem): mở câu hỏi, không phát lại từ đầu
     const c = countSolved(slot.video, state.progressMap[slot.video.id]);
-    const askFirst = !ref.asked && /review|rewatch/.test(slot.slotType) && !slot.slotKey.endsWith('__direct') && (slot.slotType === 'review' || c.solved < c.total);
-    const backToEnd = ref.completedFired && (ref.video.ended || ref.video.currentTime < 1);
+    if (state.quizRef) openEndCard(ref); // cột câu hỏi bên phải đang mở: đổi sang câu của phim này
+    // Tập ôn, tập còn câu chưa giải: gợi ý ngay cạnh nút câu hỏi, không bật bảng che phim
+    if (!ref.asked && quizOn() && c.total && /review|rewatch/.test(slot.slotType) && (slot.slotType === 'review' || c.solved < c.total)) {
+        const tip = document.createElement('div');
+        tip.className = 'vh-nudge';
+        tip.textContent = slot.slotType === 'review' ? 'Còn nhớ không? Thử trả lời' : `Còn ${c.total - c.solved} câu chưa giải`;
+        ref.quizBtn?.appendChild(tip);
+        setTimeout(() => tip.remove(), 6000);
+    }
     ref.asked = true;
-    const cardFirst = quizOn() && c.total > 0 && (ref.srsBar.classList.contains('is-open') || askFirst || backToEnd);
-    if (cardFirst) openEndCard(ref);
+    if (ref.completedFired && ref.video.ended) ref.slide.classList.add('is-paused'); // quay lại phim vừa xem hết: đứng yên, không phát lại từ đầu
     else try {
         await ref.video.play();
     } catch (err) {
@@ -1467,7 +1480,6 @@ function appendSlides(slots) {
 function replanTail(bored = null) {
     const keep = state.activeSlotIdx + 1;
     if (keep <= 0) return null;
-    if (sheet.parentElement !== scroller.children[keep - 1]) document.body.appendChild(sheet);
     state.feed.splice(keep).forEach((slot) => {
         const ref = state.slideRefs.get(slot.slotKey);
         state.slideRefs.delete(slot.slotKey);
@@ -1575,13 +1587,14 @@ async function recordQuizAnswer(ref, quiz, q) {
     state.progressMap[video.id] = res.next;
     ref.engaged = true;
     likeLesson(video, 0.5);
-    popStars(ref.slide, video, had); // trên cả thẻ câu hỏi
+    const box = quizEl.querySelector('.vh-quiz-box');
+    popStars(box, video, had);
     const paid = (quiz.paid ??= new Set()); // làm lại câu vừa đúng thì không cộng điểm lần nữa
-    if (ok && !paid.has(q.id)) awardXp(ref.slide.querySelector('.vh-stage'), res.justFinished ? 30 : 15, res.justFinished ? 'Giải hết tập này!' : 'Giải đúng');
+    if (ok && !paid.has(q.id)) awardXp(box, res.justFinished ? 30 : 15, res.justFinished ? 'Giải hết tập này!' : 'Giải đúng');
     if (ok) paid.add(q.id);
     updateDueBadge();
     renderDesktopSide(ref.slot);
-    state.slideRefs.forEach((x) => { if (x.slot.video.id === video.id) paintQuizPill(x); });
+    state.slideRefs.forEach((x) => { if (x.slot.video.id === video.id) paintQuizBtn(x); });
     logResearchEvent(state.user?.uid, {
         arm: state.arm,
         videoId: video.id,
@@ -1614,7 +1627,7 @@ function pauseActiveVideo() {
 function resumeActiveVideo() {
     const slot = state.feed[state.activeSlotIdx];
     const ref = slot && state.slideRefs.get(slot.slotKey);
-    if (ref && state.activeTab === 'feed' && !ref.slide.classList.contains('is-paused') && !ref.srsBar.classList.contains('is-open')) {
+    if (ref && state.activeTab === 'feed' && !ref.slide.classList.contains('is-paused') && !coveredByQuiz(ref) && !document.querySelector('.vh-loot')) {
         ref.video.play().catch(() => {});
     }
 }
@@ -1623,7 +1636,7 @@ function resumeActiveVideo() {
 function renderFeed({ lessonFilter = null, startVideoId = null } = {}) {
     saveUnfinished();
     closeSheet();
-    document.body.appendChild(sheet); // giữ lại bảng ⋯ trước khi xóa các slide
+    hideQuiz();
     state.lessonFilter = lessonFilter;
     state.feedDirty = false;
     state.bored = {};
@@ -1703,7 +1716,7 @@ const followBtn = (path, label = '') => {
 function setFollows(next) {
     state.follows = next;
     saveFollows(state.user?.uid, next);
-    sheet.querySelectorAll('[data-follow]').forEach((b) => { b.outerHTML = followBtn(b.dataset.follow, b.dataset.label); });
+    document.querySelectorAll('#view-feed [data-follow]').forEach((b) => { b.outerHTML = followBtn(b.dataset.follow, b.dataset.label); });
     updateDueBadge();
     if (state.activeTab === 'feed') return replanTail();
     state.feedDirty = true;
@@ -1732,15 +1745,9 @@ function renderDesktopSide(slot) {
     const claimsHtml = Array.isArray(v.claims) && v.claims.length
         ? `<div class="vh-src">Nguồn: ${esc(v.claims.join(' · '))}</div>`
         : '';
-    $('#vh-side-current').innerHTML = `
-      <div style="font-weight:700;color:var(--vh-ink);font-size:15px;margin-bottom:4px;line-height:1.35">${esc(v.title)}</div>
-      <div style="font-size:12.5px;margin-bottom:6px;color:var(--vh-ink-2)">${esc(v.subject)} · <b style="color:var(--vh-ink)">${esc(v.lessonTitle)}</b> (Tập ${v.episodeOrder}${v.episodeTotal ? '/' + v.episodeTotal : ''}${v.chapter ? ` · ${esc(v.chapter)}` : ''})</div>
-      ${v.summary ? `<div style="font-size:13px;line-height:1.5;color:var(--vh-ink-2)">${esc(v.summary)}</div>` : ''}
-      ${claimsHtml}
-      ${prog?.intervalDays ? `<div style="margin-top:10px;font-size:12px;color:#c084fc;font-weight:600">
-        Hẹn ôn sau ${prog.intervalDays} ngày
-      </div>` : ''}
-    `;
+    $('#vh-side-current').innerHTML = `<div class="vh-side-now"><b>${esc(v.title)}</b>
+      <p>${esc(v.lessonTitle)}${v.chapter ? ` · ${esc(v.chapter)}` : ''}${prog?.intervalDays ? ` · Ôn lại sau ${prog.intervalDays} ngày` : ''}</p>
+      ${v.summary ? `<p>${esc(v.summary)}</p>` : ''}${claimsHtml}</div>`;
 
     renderEpisodeRows($('#vh-side-episodes'), v);
 }
@@ -1806,31 +1813,115 @@ function game() {
 const saveGame = (g) => { try { localStorage.setItem(gameKey(), JSON.stringify(g)); } catch (_) {} };
 const heroNow = () => { const g = game(); return (HEROES.find(([f, , need]) => f === g.hero && g.open.length >= need) || HEROES[0])[0]; };
 
-/** Mở rương cuối chặng: ghi lại, bật bảng thưởng */
-function openChest(id) {
-    const g = game();
-    if (g.open.includes(id)) return;
-    g.open.push(id);
-    const won = HEROES.find(([, , need]) => need === g.open.length);
-    if (won) g.hero = won[0];
-    saveGame(g);
-    renderLibrary();
-    const next = HEROES.find(([, , need]) => need > g.open.length);
+/** Bảng thưởng phủ cả màn hình. onButton(nút) trả về true thì bảng còn ở lại */
+function showBox(label, html, onButton, onClose) {
     const box = document.createElement('div');
     box.className = 'vh-loot';
     box.setAttribute('role', 'dialog');
-    box.setAttribute('aria-label', 'Mở rương');
-    box.innerHTML = `<div class="vh-loot-box">${tile('do', DO.ruongMo, 'vh-loot-chest')}${won ? sprite(won[0], 'vh-loot-nv') : ''}
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-label', label);
+    box.innerHTML = `<div class="vh-loot-box">${html}</div>${Array.from({ length: 22 }, (_, i) => `<i style="--a:${i * 16.4}deg;--d:${(i % 5) * 0.07}s;--k:${i % 4}"></i>`).join('')}`;
+    const back = document.activeElement;
+    const close = () => { box.remove(); document.removeEventListener('keydown', onKey, true); back?.focus?.({ preventScroll: true }); onClose?.(); };
+    const onKey = (e) => {
+        if (e.key === 'Escape') close();
+        else if (e.key === 'Enter' && document.activeElement === box) { e.preventDefault(); box.querySelector('button').click(); }
+        else if (e.key === 'Tab') { e.preventDefault(); const all = [...box.querySelectorAll('button')]; all[(all.indexOf(document.activeElement) + 1) % all.length].focus(); }
+    };
+    box.addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (b && !onButton?.(b, box)) close();
+    });
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(box);
+    box.tabIndex = -1;
+    box.focus({ preventScroll: true }); // Enter = bấm nút chính
+}
+
+/** Mở rương cuối chặng: ghi lại, trả về nội dung bảng thưởng */
+function lootHtml(id) {
+    const g = game();
+    const had = g.open.includes(id);
+    if (!had) g.open.push(id);
+    const won = had ? null : HEROES.find(([, , need]) => need === g.open.length);
+    if (won) g.hero = won[0];
+    saveGame(g);
+    const next = HEROES.find(([, , need]) => need > g.open.length);
+    playNotes(NOTES.thuong);
+    return `${tile('do', DO.ruongMo, 'vh-loot-chest')}${won ? sprite(won[0], 'vh-loot-nv') : ''}
         <b>${won ? `${esc(won[1])} nhập đội!` : `Rương thứ ${g.open.length}!`}</b>
         <span>${won ? 'Bạn mới sẽ đi cùng trên bản đồ.' : next ? `Còn ${next[2] - g.open.length} rương nữa là có ${esc(next[1])}.` : 'Đã đủ mọi bạn đồng hành.'}</span>
-        <button type="button">Đi tiếp</button></div>${Array.from({ length: 14 }, (_, i) => `<i style="--a:${i * 26}deg;--d:${(i % 4) * 0.06}s"></i>`).join('')}`;
-    const back = document.activeElement;
-    const close = () => { box.remove(); document.removeEventListener('keydown', onKey); back?.focus?.(); };
-    const onKey = (e) => { if (e.key === 'Escape') close(); else if (e.key === 'Tab') e.preventDefault(); };
-    box.addEventListener('click', (e) => { if (e.target === box || e.target.closest('button')) close(); });
-    document.addEventListener('keydown', onKey);
-    $('#view-library').appendChild(box);
-    box.querySelector('button').focus();
+        <button type="button">Đi tiếp</button>`;
+}
+
+function openChest(id) {
+    if (game().open.includes(id)) return;
+    const html = lootHtml(id);
+    renderLibrary();
+    showBox('Mở rương', html);
+}
+
+/** Các tập cùng chặng với v, và mã rương của chặng đó (khớp với questMap) */
+const partOf = (v) => state.videos.filter((x) => x.lessonId === v.lessonId && x.chapter === v.chapter);
+const chestOf = (v) => `${v.lessonId}/${v.chapter || ''}`;
+
+/** Vừa xong một chặng, hoặc đủ mục tiêu ngày: ăn mừng ngay trên màn lướt, xong thì gọi after */
+function showCheer(after) {
+    const { v, part } = state.cheer;
+    state.cheer = null;
+    pauseActiveVideo();
+    closeSheet();
+    playNotes(NOTES.thuong);
+    const streak = currentStreak(state.retention, todayKey());
+    const tileHtml = (n, label, cls) => `<li class="${cls}"><small>${label}</small><b>${n}</b></li>`;
+    if (!v) {
+        return showBox('Đủ mục tiêu hôm nay', `${sprite(heroNow(), 'vh-cheer-nv')}
+            <b>Đủ ${DAILY_GOAL} tập hôm nay!</b>
+            <ul class="vh-cheer-stats">${tileHtml(streak, 'Ngày liên tiếp', 'is-fire')}${tileHtml(state.retention.xp, 'Tổng XP', 'is-star')}</ul>
+            <span>Nghỉ ở đây cũng được rồi. Mai quay lại để giữ chuỗi.</span>
+            <button type="button">Học tiếp</button>`, null, after);
+    }
+    const eps = sortVideosCurriculum(state.videos.filter((x) => x.lessonId === v.lessonId));
+    const parts = [...new Set(eps.map((x) => x.chapter || ''))];
+    const seen = parts.map((c) => eps.filter((x) => (x.chapter || '') === c).every(isSeen));
+    const whole = seen.every(Boolean);
+    const at = parts.indexOf(v.chapter || '');
+    showBox('Hoàn thành chặng', `${whole ? `<img class="vh-cheer-home" src="${MAP_DIR}lau-dai.webp" alt="">` : ''}${sprite(heroNow(), 'vh-cheer-nv')}
+        <b>${whole ? 'Về đích cả bài!' : `Xong chặng ${at + 1}!`}</b>
+        <span>${esc(whole ? v.lessonTitle : v.chapter || v.lessonTitle)}</span>
+        ${parts.length > 1 ? `<ol class="vh-cheer-road" aria-label="${seen.filter(Boolean).length} trên ${parts.length} chặng">${seen.map((ok, i) => `<li class="${ok ? 'is-ok' : ''} ${i === at ? 'is-now' : ''}"></li>`).join('')}</ol>` : ''}
+        <ul class="vh-cheer-stats">${tileHtml(`${part.length}/${part.length}`, 'Tập', 'is-ep')}${tileHtml(`${sumStars(part)}/${part.length * 3}`, 'Sao', 'is-star')}${tileHtml(streak, 'Chuỗi ngày', 'is-fire')}</ul>
+        ${game().open.includes(chestOf(v)) ? '<button type="button">Học tiếp</button>' : `<button type="button" data-loot>${tile('do', DO.ruong)}Mở rương</button>`}`,
+    (b, box) => {
+        if (b.dataset.loot === undefined) return false;
+        box.querySelector('.vh-loot-box').innerHTML = lootHtml(chestOf(v));
+        box.focus({ preventScroll: true });
+        return true;
+    }, after);
+}
+
+/* Tiếng nhỏ khi đúng, sai, nhận thưởng: tự tạo bằng Web Audio, không cần tệp. Tắt tiếng phim thì cũng im */
+const NOTES = { dung: [[659, 0], [988, 0.09]], sai: [[233, 0], [185, 0.12]], thuong: [[523, 0], [659, 0.1], [784, 0.2], [1047, 0.32], [1319, 0.46]] };
+let audio = null;
+function playNotes(notes) {
+    if (state.muted) return;
+    try {
+        audio ||= new (window.AudioContext || window.webkitAudioContext)();
+        audio.resume();
+        for (const [hz, at] of notes) {
+            const t = audio.currentTime + at;
+            const osc = audio.createOscillator();
+            const vol = audio.createGain();
+            osc.type = 'triangle';
+            osc.frequency.value = hz;
+            vol.gain.setValueAtTime(0.0001, t);
+            vol.gain.exponentialRampToValueAtTime(0.16, t + 0.015);
+            vol.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+            osc.connect(vol).connect(audio.destination);
+            osc.start(t);
+            osc.stop(t + 0.3);
+        }
+    } catch (_) { /* máy không cho phát thì thôi */ }
 }
 
 const starsFor = (v) => starsOf(v, state.progressMap[v.id]);
@@ -1839,14 +1930,14 @@ const stars = (n, cls = '') => `<span class="vh-stars ${cls}" role="img" aria-la
 const starCount = (list) => `<span class="vh-star-count"><i class="fas fa-star" aria-hidden="true"></i> ${sumStars(list)}/${list.length * 3}</span>`;
 
 /** Vừa có thêm sao: bung ba sao ngay trên phim */
-function popStars(stageEl, v, before) {
+function popStars(stageEl, v, before, note = '') {
     const n = starsFor(v);
     if (ARM_LOCKED || !stageEl || n <= before) return;
     const el = document.createElement('div');
     el.className = 'vh-star-pop';
-    el.innerHTML = stars(n);
+    el.innerHTML = `<div>${stars(n)}${note ? `<p>${esc(note)}</p>` : ''}</div>`;
     stageEl.appendChild(el);
-    setTimeout(() => el.remove(), 1900);
+    setTimeout(() => el.remove(), note ? 2900 : 1900);
 }
 
 /** Tập nên học kế: bài vừa học còn dở thì tiếp bài đó, không thì tập đầu tiên chưa xem trong mục đang theo dõi */
@@ -1992,7 +2083,7 @@ function questMap(eps, cur) {
         const top = y;
         y += 180;
         for (const v of c) { const stop = { v, x: ROAD_X[stops.length % ROAD_X.length], y, c: i % 6 }; stops.push(stop); trail.push(stop); y += ROAD_STEP; }
-        const chest = { x: 50, y: y + 4, id: `${c[0].lessonId}/${c[0].chapter || ''}`, left: c.filter((v) => !isSeen(v)).length };
+        const chest = { x: 50, y: y + 4, id: chestOf(c[0]), left: c.filter((v) => !isSeen(v)).length };
         chests.push(chest); trail.push(chest);
         y += 84;
         const n = Math.floor(sumStars(c) / c.length); // đủ ba sao khi mọi tập trong chặng đều ba sao
@@ -2042,6 +2133,15 @@ function paintTeam() {
 
 const libScroll = $('#view-library .vh-page-scroll');
 let libTop = 0; // mở bài rồi quay ra: về đúng chỗ đang xem
+function openLesson(id) {
+    libTop = libScroll.scrollTop;
+    state.libOpen = id;
+    history.pushState({ vhLesson: id }, '');
+    renderLibrary();
+    // Mở ra là thấy ngay trạm đang học
+    const now = $('#view-library .vh-stop.is-now');
+    libScroll.scrollTop = now && now.previousElementSibling?.matches('.vh-stop') ? now.getBoundingClientRect().top + libScroll.scrollTop - innerHeight * 0.42 : 0;
+}
 function closeLessonPage() {
     state.libOpen = null;
     renderLibrary();
@@ -2067,16 +2167,7 @@ $('#view-library').addEventListener('click', (e) => {
         switchTab('feed');
         return renderFeed({ lessonFilter: d.lesson, startVideoId: d.ep });
     }
-    if (d.open) {
-        libTop = libScroll.scrollTop;
-        state.libOpen = d.open;
-        history.pushState({ vhLesson: d.open }, '');
-        renderLibrary();
-        // Mở ra là thấy ngay trạm đang học
-        const now = $('#view-library .vh-stop.is-now');
-        libScroll.scrollTop = now && now.previousElementSibling?.matches('.vh-stop') ? now.getBoundingClientRect().top + libScroll.scrollTop - innerHeight * 0.42 : 0;
-        return;
-    }
+    if (d.open) return openLesson(d.open);
     if (d.chest) return openChest(d.chest);
     if (d.hero) { saveGame({ ...game(), hero: d.hero }); return renderLibrary(); }
     if (d.close !== undefined) return history.state?.vhLesson ? history.back() : closeLessonPage();
@@ -2091,15 +2182,8 @@ $('#vh-search').addEventListener('input', (e) => {
     renderLibrary();
 });
 
-$('#vh-btn-prev')?.addEventListener('click', () => {
-    const prevEl = scroller.children[state.activeSlotIdx - 1];
-    if (prevEl) prevEl.scrollIntoView({ behavior: 'smooth' });
-});
-
-$('#vh-btn-next')?.addEventListener('click', () => {
-    const nextEl = scroller.children[state.activeSlotIdx + 1];
-    if (nextEl) nextEl.scrollIntoView({ behavior: 'smooth' });
-});
+$('#vh-btn-prev').addEventListener('click', () => toSlide(state.activeSlotIdx - 1));
+$('#vh-btn-next').addEventListener('click', () => toSlide(state.activeSlotIdx + 1));
 
 /* ==================== MODAL THÊM VIDEO (ADMIN) ==================== */
 const modal = $('#vh-add-modal');
@@ -2132,23 +2216,25 @@ $('#vh-add-form').addEventListener('submit', async (e) => {
     }
 });
 
-/* ==================== PHÍM TẮT DESKTOP (Space, ↑/↓, ←/→ nhảy 5 giây, giữ → 2×, M tắt tiếng) ==================== */
+/* ==================== PHÍM TẮT DESKTOP (Space, ↑/↓, ←/→ nhảy 5 giây, giữ → 2×, M tắt tiếng, C mở câu hỏi) ==================== */
 window.addEventListener('keydown', (e) => {
-    if (state.activeTab !== 'feed' || !modal.classList.contains('hidden') || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (state.activeTab !== 'feed' || !modal.classList.contains('hidden') || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('.vh-loot')) return;
     const slot = state.feed[state.activeSlotIdx];
     const ref = slot && state.slideRefs.get(slot.slotKey);
     if (!ref) return;
 
-    const cardOpen = ref.srsBar.classList.contains('is-open');
-    if (cardOpen && /^[1-6]$/.test(e.key)) {
-        ref.srsBar.querySelector(`[data-opt="${e.key - 1}"]`)?.click();
-    } else if (cardOpen && e.key === 'Enter' && !e.target.closest('button')) {
-        ref.srsBar.querySelector('.vh-btn-primary')?.click();
-    } else if (cardOpen && e.code === 'Space') {
-        e.preventDefault();
-    } else if (cardOpen && /^Arrow(Left|Right)$/.test(e.code)) {
-        e.preventDefault();
-        stepQuiz(ref, e.code === 'ArrowRight' ? 1 : -1);
+    if (state.quizRef && /^[1-6]$/.test(e.key)) {
+        // Phím số trả lời câu đang nằm trên cùng khung nhìn mà chưa làm
+        const top = quizList.getBoundingClientRect().top;
+        const q = [...quizList.querySelectorAll('.vh-q')].find((x) => x.getBoundingClientRect().bottom > top + 90 && x.querySelector('.vh-mq-opt:not([aria-disabled])'));
+        q?.querySelector(`[data-opt="${e.key - 1}"]`)?.click();
+    } else if (e.key === 'Escape') {
+        closeQuiz();
+        closeSheet();
+    } else if (e.code === 'KeyC' && !e.repeat) {
+        ref.quizBtn?.click();
+    } else if (coveredByQuiz(ref) || (e.code === 'Space' && e.target.closest?.('#vh-quiz button'))) {
+        return; // bảng đang che phim, hoặc đang chọn đáp án bằng bàn phím
     } else if (e.code === 'ArrowLeft') {
         e.preventDefault();
         skipBy(ref, -SKIP_SEC);
@@ -2159,12 +2245,10 @@ window.addEventListener('keydown', (e) => {
         togglePlay(ref);
     } else if (e.code === 'ArrowDown') {
         e.preventDefault();
-        const nextEl = scroller.children[state.activeSlotIdx + 1];
-        if (nextEl) nextEl.scrollIntoView({ behavior: 'smooth' });
+        toSlide(state.activeSlotIdx + 1);
     } else if (e.code === 'ArrowUp') {
         e.preventDefault();
-        const prevEl = scroller.children[state.activeSlotIdx - 1];
-        if (prevEl) prevEl.scrollIntoView({ behavior: 'smooth' });
+        toSlide(state.activeSlotIdx - 1);
     } else if (e.code === 'ArrowRight') {
         // Bấm = tới 5 giây, đè = 2×
         e.preventDefault();
@@ -2246,7 +2330,7 @@ async function bootstrapData() {
         for (const [id, p] of Object.entries(prog)) {
             if ((p.lastWatchedAt || 0) > (state.progressMap[id]?.lastWatchedAt || 0)) state.progressMap[id] = p;
         }
-        state.slideRefs.forEach(paintQuizPill);
+        state.slideRefs.forEach(paintQuizBtn);
         const had = state.fresh.size;
         markFresh();
         if ((state.fresh.size > had || refollow) && !ARM_LOCKED) replanTail(); // phim mới đăng hoặc vừa đổi theo dõi ở máy khác: chen vào ngay sau phim đang xem
