@@ -1,14 +1,12 @@
 /**
  * features/video-hoc/video-hoc.js
- * Trình điều khiển màn hình Lướt Video Học kiểu TikTok + Thư viện theo bài + Bảng NCKH (RCT 2 nhánh).
+ * Trình điều khiển màn hình Lướt Video Học kiểu TikTok + bản đồ bài học.
  */
 import { onSessionUser } from '../../core/auth-session.js';
 import {
     COMPLETION_THRESHOLD,
-    anonymizeUid,
     applyQuizAnswer,
     assignRctArm,
-    buildProgressCsv,
     buildSmartFeed,
     computeNextForgettingSchedule,
     countSolved,
@@ -23,13 +21,11 @@ import {
     sortVideosCurriculum,
     starsOf,
     stickerIndex,
-    summarizeRctMetrics,
     tickStreak,
 } from './video-feed-core.js';
 import { BORED_AT, COOL_MS, bumpTaste, followedVideos, isFollowed, planFeed, readExit, toggleFollow } from './feed-rank.js';
 import {
     isVideoAdmin,
-    loadAllResearchData,
     loadFollows,
     loadStudyVideos,
     readCachedVideos,
@@ -147,7 +143,6 @@ const scroller = $('#vh-scroller');
 const toastEl = $('#vh-toast');
 const syncLabel = $('#vh-sync-label');
 const dueBadge = $('#vh-due-badge');
-const researchTabBtn = $('#vh-tab-research');
 const addVideoBtn = $('#vh-btn-add-video');
 
 /** Đang có câu hỏi không: nhóm chứng của nghiên cứu và chế độ "Chỉ học bài" thì không */
@@ -333,13 +328,10 @@ function switchTab(tab) {
     });
     $('#view-feed').classList.toggle('hidden', tab !== 'feed');
     $('#view-library').classList.toggle('hidden', tab !== 'library');
-    $('#view-research').classList.toggle('hidden', tab !== 'research');
-    document.body.classList.toggle('mode-light', tab !== 'feed');
 
     if (tab !== 'feed') {
         pauseActiveVideo();
         if (tab === 'library') renderLibrary();
-        if (tab === 'research') renderResearchDashboard();
     } else if (state.feedDirty) {
         renderFeed();
     } else {
@@ -1745,8 +1737,8 @@ function renderDesktopSide(slot) {
       <div style="font-size:12.5px;margin-bottom:6px;color:var(--vh-ink-2)">${esc(v.subject)} · <b style="color:var(--vh-ink)">${esc(v.lessonTitle)}</b> (Tập ${v.episodeOrder}${v.episodeTotal ? '/' + v.episodeTotal : ''}${v.chapter ? ` · ${esc(v.chapter)}` : ''})</div>
       ${v.summary ? `<div style="font-size:13px;line-height:1.5;color:var(--vh-ink-2)">${esc(v.summary)}</div>` : ''}
       ${claimsHtml}
-      ${prog?.intervalDays || state.isAdmin ? `<div style="margin-top:10px;font-size:12px;color:#c084fc;font-weight:600">
-        ${[prog?.intervalDays ? `Hẹn ôn sau ${prog.intervalDays} ngày` : '', state.isAdmin ? `Nhánh: ${state.arm}` : ''].filter(Boolean).join(' · ')}
+      ${prog?.intervalDays ? `<div style="margin-top:10px;font-size:12px;color:#c084fc;font-weight:600">
+        Hẹn ôn sau ${prog.intervalDays} ngày
       </div>` : ''}
     `;
 
@@ -2045,99 +2037,6 @@ $('#vh-btn-next')?.addEventListener('click', () => {
     if (nextEl) nextEl.scrollIntoView({ behavior: 'smooth' });
 });
 
-/* ==================== TAB 3: BẢNG ĐIỀU KHIỂN NCKH QUỐC TẾ ==================== */
-let cachedResearch = null;
-
-async function renderResearchDashboard() {
-    const baseUrl = `${location.origin}${location.pathname}`;
-    const links = [
-        ['Ngẫu nhiên tự động 1:1 (RCT chuẩn)', `${baseUrl}?arm=auto`],
-        ['Nhóm Can thiệp (Smart Feed <90% + Đường cong lãng quên)', `${baseUrl}?arm=intervention`],
-        ['Nhóm Chứng (Playlist tuần tự đối chứng)', `${baseUrl}?arm=control`],
-    ];
-    $('#vh-rct-links').innerHTML = links
-        .map(
-            ([lbl, url]) => `
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:12px;background:var(--vh-surface-2);border:1px solid var(--vh-border)">
-            <div style="min-width:0">
-              <div style="font-weight:700;font-size:13px;color:var(--vh-ink)">${esc(lbl)}</div>
-              <div style="font-size:12px;color:var(--vh-ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(url)}</div>
-            </div>
-            <button type="button" class="vh-btn vh-btn-soft js-copy-url" data-url="${esc(url)}" style="min-height:36px;padding:0 12px;font-size:12px;flex-shrink:0">Chép link</button>
-          </div>`
-        )
-        .join('');
-    $('#vh-rct-links').querySelectorAll('.js-copy-url').forEach((b) => {
-        b.addEventListener('click', () => {
-            navigator.clipboard?.writeText(b.dataset.url);
-            showToast('Đã sao chép link nhánh RCT!', 1800);
-        });
-    });
-
-    $('#vh-rct-summary').innerHTML = `<div class="vh-lesson-card">Đang tải dữ liệu nghiên cứu từ Firestore…</div>`;
-    try {
-        cachedResearch = await loadAllResearchData();
-        const m = summarizeRctMetrics(cachedResearch.progressRows);
-        const card = (title, col, d) => `
-          <div class="vh-lesson-card" style="border-color:${col}">
-            <h3 class="vh-side-title" style="color:${col}">${title}</h3>
-            <div class="vh-hero-stats" style="margin-bottom:0">
-              <div class="vh-stat-box"><div class="vh-stat-num">${d.participants}</div><div class="vh-stat-lbl">Sinh viên (n)</div></div>
-              <div class="vh-stat-box"><div class="vh-stat-num" style="color:var(--vh-mint-bright)">${d.completionRatePct}%</div><div class="vh-stat-lbl">Hoàn thành ≥ 90%</div></div>
-              <div class="vh-stat-box"><div class="vh-stat-num" style="color:var(--vh-primary)">${d.requeueRecoveryPct}%</div><div class="vh-stat-lbl">Xem lại sau nhắc &lt;90%</div></div>
-              <div class="vh-stat-box"><div class="vh-stat-num">${d.earlySkips}</div><div class="vh-stat-lbl">Lượt lướt sớm &lt;90%</div></div>
-              <div class="vh-stat-box"><div class="vh-stat-num">${d.hold2xCount}</div><div class="vh-stat-lbl">Lượt nhấn giữ 2×</div></div>
-              <div class="vh-stat-box"><div class="vh-stat-num" style="color:var(--vh-lav)">${d.quizAccuracyPct === null ? '—' : d.quizAccuracyPct + '%'}</div><div class="vh-stat-lbl">Đúng Micro-Quiz</div></div>
-            </div>
-          </div>`;
-        $('#vh-rct-summary').innerHTML =
-            card('Nhóm Can thiệp (Smart Feed: <90% + Đường cong lãng quên)', '#4ade80', m.intervention) +
-            card('Nhóm Chứng (Playlist tuần tự)', '#fbbf24', m.control) +
-            `<div style="font-size:12.5px;color:var(--vh-ink-2);text-align:center">Tổng bản ghi tiến độ: <b>${cachedResearch.progressRows.length}</b> · Tổng log sự kiện bất biến: <b>${cachedResearch.eventRows.length}</b></div>`;
-    } catch (err) {
-        $('#vh-rct-summary').innerHTML = `<div class="vh-lesson-card" style="color:var(--vh-primary)">Lỗi tải dữ liệu NCKH: ${esc(err.message || err)}</div>`;
-    }
-}
-
-function downloadCsv(filename, csvText) {
-    const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = filename;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
-
-$('#vh-btn-refresh-rct').addEventListener('click', renderResearchDashboard);
-$('#vh-btn-export-progress').addEventListener('click', () => {
-    if (!cachedResearch) return;
-    const csv = buildProgressCsv(cachedResearch.progressRows, state.videosById);
-    downloadCsv(`medtok_progress_spss_${new Date().toISOString().slice(0, 10)}.csv`, csv);
-});
-$('#vh-btn-export-events').addEventListener('click', () => {
-    if (!cachedResearch) return;
-    const header = 'anon_id,arm,video_id,lesson_id,event_type,watched_ratio,position_sec,playback_rate,is_review,is_requeue,quiz_correct,rating,duration_ms,client_ts';
-    const rows = cachedResearch.eventRows.map((e) =>
-        [
-            e.anonId || anonymizeUid(e.userId),
-            e.arm || '',
-            e.videoId || '',
-            e.lessonId || '',
-            e.eventType || '',
-            e.watchedRatio ?? '',
-            e.positionSec ?? '',
-            e.playbackRate ?? '',
-            e.isReview ? 1 : 0,
-            e.isRequeue ? 1 : 0,
-            e.quizCorrect === null || e.quizCorrect === undefined ? '' : e.quizCorrect ? 1 : 0,
-            e.rating || '',
-            e.durationMs ?? '',
-            e.clientTs ? new Date(e.clientTs).toISOString() : '',
-        ].join(',')
-    );
-    downloadCsv(`medtok_events_log_${new Date().toISOString().slice(0, 10)}.csv`, '\uFEFF' + [header, ...rows].join('\r\n'));
-});
-
 /* ==================== MODAL THÊM VIDEO (ADMIN) ==================== */
 const modal = $('#vh-add-modal');
 const closeModal = () => modal.classList.add('hidden');
@@ -2241,7 +2140,6 @@ async function bootstrapData() {
     state.arm = assignRctArm(state.user?.uid, armParam);
 
     state.isAdmin = isVideoAdmin(state.user);
-    researchTabBtn.style.display = state.isAdmin || params.get('research') === '1' ? 'inline-flex' : 'none';
     addVideoBtn.style.display = state.isAdmin ? 'inline-flex' : 'none';
 
     updateSyncBadge(state.user ? 'Đang đồng bộ…' : 'Chế độ khách', !!state.user);

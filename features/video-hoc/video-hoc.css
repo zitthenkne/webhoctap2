@@ -200,8 +200,6 @@ html, body {
 }
 
 @media (max-width: 600px) {
-  .vh-stat-box { padding: 11px 6px; }
-  .vh-stat-num { font-size: 21px; }
   .vh-pill-status span { display: none; }
   .vh-pill-status { width: 40px; padding: 0; justify-content: center; }
   .vh-pill-status { display: none; }
@@ -1103,7 +1101,7 @@ html, body {
   margin-bottom: 2px;
 }
 
-/* ==================== 2. TAB THƯ VIỆN THEO BÀI & 3. TAB NCKH (DARK OLED) ==================== */
+/* ==================== 2. TAB THEO BÀI: KHUNG CUỘN ==================== */
 .vh-page-scroll {
   width: 100%;
   height: 100dvh;
@@ -1121,46 +1119,6 @@ html, body {
 }
 
 .vh-src { margin-top: 8px; font-size: 12px; line-height: 1.5; color: var(--vh-ink-3); }
-
-.vh-hero-stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-  margin: 24px 0 16px;
-}
-
-.vh-stat-box {
-  background: var(--vh-surface);
-  border: 1px solid var(--vh-border);
-  border-radius: 18px;
-  padding: 15px 12px;
-  text-align: center;
-  box-shadow: var(--vh-shadow-card);
-}
-
-.vh-stat-num {
-  font-family: var(--vh-font-mono);
-  font-weight: 700;
-  font-size: 25px;
-  line-height: 1.15;
-  font-variant-numeric: tabular-nums;
-}
-
-.vh-stat-lbl {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--vh-ink-2);
-  margin-top: 4px;
-}
-
-.vh-lesson-card {
-  background: var(--vh-surface);
-  border: 1px solid var(--vh-border);
-  border-radius: 22px;
-  padding: 16px;
-  margin-bottom: 16px;
-  box-shadow: var(--vh-shadow-card);
-}
 
 .vh-ep-list { display: flex; flex-direction: column; gap: 9px; }
 

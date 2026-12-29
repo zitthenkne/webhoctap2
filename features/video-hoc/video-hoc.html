@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="video-hoc.css?v=16">
+  <link rel="stylesheet" href="video-hoc.css?v=17">
 </head>
 <body>
   <!-- Thanh điều hướng tối tối giản kiểu TikTok -->
@@ -24,9 +24,6 @@
       <button type="button" class="vh-tab" data-tab="library" role="tab" aria-selected="false">
         Theo bài
         <span id="vh-due-badge" class="vh-dot" style="display:none">0</span>
-      </button>
-      <button type="button" class="vh-tab" id="vh-tab-research" data-tab="research" role="tab" aria-selected="false" style="display:none">
-        NCKH
       </button>
     </nav>
 
@@ -158,35 +155,6 @@
     <div id="vh-go" class="vh-go"></div>
   </section>
 
-  <!-- VIEW 3: BẢNG ĐIỀU KHIỂN NCKH QUỐC TẾ (RCT 2 NHÁNH) -->
-  <section id="view-research" class="vh-view hidden">
-    <div class="vh-page-scroll">
-      <div class="vh-container">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap">
-          <div>
-            <h1 style="margin:0;font-family:var(--vh-font-display);font-size:28px;font-weight:800">Bảng điều khiển NCKH (RCT 2 nhánh)</h1>
-            <div style="font-size:13.5px;color:var(--vh-ink-2)">Thu thập hành vi khách quan &amp; xuất dữ liệu ẩn danh chuẩn SPSS / R</div>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button type="button" id="vh-btn-refresh-rct" class="vh-btn vh-btn-soft"><i class="fas fa-rotate" aria-hidden="true"></i> Nạp lại</button>
-            <button type="button" id="vh-btn-export-progress" class="vh-btn vh-btn-mint"><i class="fas fa-file-csv" aria-hidden="true"></i> Xuất CSV Tiến độ</button>
-            <button type="button" id="vh-btn-export-events" class="vh-btn vh-btn-primary"><i class="fas fa-table" aria-hidden="true"></i> Xuất CSV Log Sự kiện</button>
-          </div>
-        </div>
-
-        <div class="vh-lesson-card">
-          <h3 class="vh-side-title"><i class="fas fa-link" style="color:var(--vh-primary)" aria-hidden="true"></i> Link phân nhánh thử nghiệm RCT</h3>
-          <div style="font-size:13px;color:var(--vh-ink-2);margin-bottom:10px">
-            Gửi link ngẫu nhiên 1:1 cho nhóm sinh viên tham gia nghiên cứu (mỗi UID cố định 1 nhánh xuyên suốt):
-          </div>
-          <div style="display:flex;flex-direction:column;gap:8px" id="vh-rct-links"></div>
-        </div>
-
-        <div id="vh-rct-summary"></div>
-      </div>
-    </div>
-  </section>
-
   <!-- MODAL THÊM / SỬA VIDEO (ADMIN) -->
   <div id="vh-add-modal" class="vh-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="vh-modal-title">
     <div class="vh-modal">
@@ -247,6 +215,6 @@
     </div>
   </div>
 
-  <script type="module" src="video-hoc.js?v=16"></script>
+  <script type="module" src="video-hoc.js?v=17"></script>
 </body>
 </html>
