@@ -1640,6 +1640,7 @@ function renderLibrary() {
     const unseen = state.videos.length - totalDone;
     const team = new Set(state.videos.filter((v) => { const c = countSolved(v, state.progressMap[v.id]); return c.total && c.solved === c.total; }).map((v) => stickerOf(v)[0]));
     $('#vh-n-unseen').textContent = unseen ? `(${unseen})` : '';
+    $('#vh-n-due').textContent = totalDue ? `(${totalDue})` : '';
     $('#vh-hero-stats').innerHTML = `
       <div class="vh-stat-box">
         <div class="vh-stat-num" style="color:var(--vh-primary)">${unseen}</div>

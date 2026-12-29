@@ -315,11 +315,12 @@ html, body {
 /* Badge ngữ cảnh nhỏ gọn phía trên */
 .vh-context-strip {
   position: absolute;
-  top: calc(62px + env(safe-area-inset-top));
+  top: calc(70px + env(safe-area-inset-top));
   left: 12px;
   right: 12px;
   z-index: 20;
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 8px;
   pointer-events: none;
@@ -1130,7 +1131,7 @@ html, body {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;
-  margin-bottom: 16px;
+  margin: 24px 0 16px;
 }
 
 .vh-stat-box {
@@ -1428,7 +1429,7 @@ details[open] > summary .vh-lesson-arrow { transform: rotate(180deg); }
 .vh-quiz-pill {
   pointer-events: auto;
   margin-left: auto;
-  min-height: 36px;
+  min-height: 34px;
   padding: 0 13px;
   border: 1px solid rgba(216, 180, 254, 0.45);
   border-radius: 99px;
