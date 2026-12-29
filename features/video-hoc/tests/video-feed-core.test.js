@@ -21,6 +21,7 @@ import {
     summarizeRctMetrics,
     tickStreak,
 } from '../video-feed-core.js';
+import { LO_TRINH, applyRoute } from '../lo-trinh.js';
 
 const SAMPLE_VIDEOS = [
     { id: 'v3', subject: 'Nhi khoa Y4', lessonId: 'tcc', lessonTitle: 'Tiêu chảy cấp', lessonOrder: 1, episodeOrder: 3, title: 'Tập 3', durationSec: 60 },
@@ -297,4 +298,51 @@ test('luồng không hết: tập chưa xem lên trước, kể cả bài khác;
     for (let i = n; i < feed.length; i++) assert.notEqual(feed[i].video.id, feed[i - 1].video.id);
     const ctl = extendFeed(buildSmartFeed({ videos, arm: 'control' }), { videos, arm: 'control' });
     assert.deepEqual(ctl.slice(4).map((s) => s.video.id), ['a1', 'a2', 'a3', 'b1']);
+});
+
+test('chọn một tập: luồng giữ đúng thứ tự bài, tập trước nằm ngay phía trên', () => {
+    const feed = buildSmartFeed({ videos: SAMPLE_VIDEOS, lessonFilter: 'tcc', startVideoId: 'v3' });
+    assert.deepEqual(feed.map((s) => s.video.id), ['v1', 'v2', 'v3', 'v4']);
+});
+
+test('có chia chương: thẻ ôn và thẻ nhắc đợi hết chương, không cắt ngang mạch bài', () => {
+    const now = 1000;
+    const videos = [
+        ...[1, 2, 3].map((n) => ({ id: `a${n}`, lessonId: 'L', lessonOrder: 1, episodeOrder: n, chapter: 'A' })),
+        ...[4, 5].map((n) => ({ id: `b${n}`, lessonId: 'L', lessonOrder: 1, episodeOrder: n, chapter: 'B' })),
+        { id: 'cu', lessonId: 'K', lessonOrder: 2, episodeOrder: 1, chapter: 'K' },
+    ];
+    const feed = buildSmartFeed({ videos, progressMap: { cu: { completed: true, dueAt: 1 } }, nowMs: now });
+    assert.deepEqual(feed.map((s) => s.video.id), ['a1', 'a2', 'a3', 'cu', 'b4', 'b5']);
+    const lines = buildSmartFeed({ videos, nowMs: now });
+    assert.deepEqual(insertRequeueCard(lines, 0, videos[0], 0.4).map((s) => s.video.id).slice(0, 5), ['a1', 'a2', 'a3', 'a1', 'b4']);
+});
+
+test('lộ trình: không tập nào xếp hai chỗ, tập mới nằm cuối bài, bạn sưu tầm giữ như cũ', () => {
+    const ids = LO_TRINH.flatMap((k) => k.bai.flatMap((b) => b.chuong.flatMap((c) => c.tap)));
+    assert.equal(new Set(ids).size, ids.length);
+    const goc = [
+        { id: 'ntt-tap11', lessonId: 'nhiem-trung-tieu', episodeOrder: 11 },
+        { id: 'ntt-tap05', lessonId: 'nhiem-trung-tieu', episodeOrder: 5 },
+        { id: 'ntt-tap99', lessonId: 'nhiem-trung-tieu', episodeOrder: 99 },
+        { id: 'nhi-cd32-ep01', lessonId: 'nhi-cd32-tieu-chay-cap', episodeOrder: 1 },
+        { id: 'la', subject: 'Ngoại', lessonId: 'la', episodeOrder: 1 },
+    ];
+    const xep = applyRoute(goc);
+    assert.deepEqual(sortVideosCurriculum(xep).map((v) => v.id), ['nhi-cd32-ep01', 'ntt-tap11', 'ntt-tap05', 'ntt-tap99', 'la']);
+    assert.equal(xep[0].chapter, 'Lấy và đọc nước tiểu');
+    assert.equal(xep[0].episodeTotal, 3);
+    xep.forEach((v, i) => assert.equal(stickerIndex(v, 19), stickerIndex(goc[i], 19)));
+});
+
+test('phim dựng lại: đổi link phim, chỉ giữ câu hỏi phim mới có dạy và trỏ đúng giây', () => {
+    const q = (id, at) => ({ id, at, question: id, options: ['a', 'b'], correctIndex: 0 });
+    const [v, khac] = applyRoute([
+        { id: 'ho-tap01', lessonId: 'tiep-can-ho', episodeOrder: 1, videoUrl: 'cu.mp4', durationSec: 52.9, questionBank: [q('hoq1', 43), q('ho1-1', 3), q('ho1-2', 9)] },
+        { id: 'ho-tap03', lessonId: 'tiep-can-ho', episodeOrder: 3, videoUrl: 'cu3.mp4', durationSec: 50, questionBank: [q('x', 1)] },
+    ]);
+    assert.match(v.videoUrl, /study-videos-seek-v1\/ho2-tap01-[0-9a-f]{8}\.mp4$/);
+    assert.deepEqual(v.questionBank.map((x) => x.id), ['ho1-2', 'ho1-1']);
+    assert.ok(v.questionBank.every((x) => x.at < v.durationSec));
+    assert.equal(khac.videoUrl, 'cu3.mp4');
 });

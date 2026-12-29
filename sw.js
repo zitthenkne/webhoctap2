@@ -4,7 +4,7 @@
 //    có mạng là máy tự lấy bản mới. Chỉ tăng khi thêm / bớt / đổi tên file trong urlsToCache (để nạp sẵn đúng bộ cho offline).
 //  - CDN_CACHE: thư viện + phông từ CDN (URL có phiên bản, gần như bất biến) → GIỮ qua các phiên bản.
 //  - IMG_CACHE: ảnh tải lúc chạy (nền, avatar, ảnh bệnh án) → giữ qua các phiên bản, tối đa IMG_MAX mục.
-const CACHE_NAME = 'zitthenkne-v410';
+const CACHE_NAME = 'zitthenkne-v412';
 const CDN_CACHE = 'zitthenkne-cdn';
 const IMG_CACHE = 'zitthenkne-img';
 const IMG_MAX = 600;
@@ -152,6 +152,7 @@ const urlsToCache = [
   'features/video-hoc/video-hoc.js',
   'features/video-hoc/video-feed-core.js',
   'features/video-hoc/video-seek.js',
+  'features/video-hoc/lo-trinh.js',
   'features/video-hoc/video-store.js',
   'features/editor/editor.html',
   'features/editor/editor.js',

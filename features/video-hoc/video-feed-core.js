@@ -44,6 +44,9 @@ export function sortVideosCurriculum(videos) {
     });
 }
 
+/** Hai tập liền nhau trong cùng một chương (video chưa chia chương thì luôn là không) */
+export const sameChapter = (a, b) => !!(a?.chapter && b && a.lessonId === b.lessonId && a.chapter === b.chapter);
+
 /** Gom nhóm video gọn gàng theo Môn -> Bài -> Tập theo thứ tự (cho Tab Thư viện) */
 export function groupVideosByLesson(videos, progressMap = {}, nowMs = Date.now()) {
     const sorted = sortVideosCurriculum(videos);
@@ -294,11 +297,12 @@ export function tickStreak(ret, today) {
     return { ...ret, streakDays: kept + 1, lastStudy: today, freezeAt: saved ? today : ret.freezeAt || null };
 }
 
-/** Bạn sưu tầm của một tập: cố định theo bài và số tập nên máy nào cũng ra giống nhau, trong một bài không trùng (n không chia hết cho 7) */
+/** Bạn sưu tầm của một tập (tính theo số tập gốc, đổi lộ trình không đổi bạn): cố định theo bài và số tập nên máy nào cũng ra giống nhau, trong một bài không trùng (n không chia hết cho 7) */
 export function stickerIndex(video, n) {
+    const { lessonId, episodeOrder } = video.origin || video;
     let h = 0;
-    for (const c of String(video.lessonId || '')) h = (h * 31 + c.charCodeAt(0)) % 100003;
-    return (h + (video.episodeOrder || 1) * 7) % n;
+    for (const c of String(lessonId || '')) h = (h * 31 + c.charCodeAt(0)) % 100003;
+    return (h + (episodeOrder || 1) * 7) % n;
 }
 
 /**
@@ -421,9 +425,8 @@ export function buildSmartFeed({
     if (startVideoId) {
         const idx = ordered.findIndex((v) => v.id === startVideoId);
         if (idx >= 0) {
-            const tail = ordered.slice(idx);
-            const head = ordered.slice(0, idx);
-            return [...tail, ...head].map((v) => ({
+            // Giữ nguyên thứ tự bài (không xoay vòng): vuốt xuống là tập trước, vuốt lên là tập kế. Trang tự cuộn tới tập được chọn.
+            return ordered.map((v) => ({
                 video: v,
                 slotType: progressMap[v.id]?.completed ? 'rewatch' : 'new',
                 badgeText: null,
@@ -497,8 +500,9 @@ export function buildSmartFeed({
         });
         sinceLastReview++;
 
-        // Cứ sau mỗi 2 video mới, tự động xen kẽ 1 video cũ ĐẾN HẠN ÔN theo đường cong lãng quên!
-        if (sinceLastReview >= INTERLEAVE_REVIEW_EVERY && revIdx < dueReviewQueue.length) {
+        // Cứ 2 video mới thì có 1 video cũ ĐẾN HẠN ÔN. Có chia chương thì dồn vào cuối chương để không cắt ngang mạch bài.
+        if (sameChapter(v, primaryLine[i + 1])) continue;
+        while (sinceLastReview >= INTERLEAVE_REVIEW_EVERY && revIdx < dueReviewQueue.length) {
             const rv = dueReviewQueue[revIdx++];
             const rp = progressMap[rv.id];
             feed.push({
@@ -507,8 +511,9 @@ export function buildSmartFeed({
                 badgeText: `Ôn đường cong lãng quên · Chu kỳ ${rp?.intervalDays || 1} ngày`,
                 slotKey: `${rv.id}__rev_${revIdx}`,
             });
-            sinceLastReview = 0;
+            sinceLastReview -= INTERLEAVE_REVIEW_EVERY;
         }
+        sinceLastReview = Math.min(sinceLastReview, INTERLEAVE_REVIEW_EVERY - 1);
     }
 
     // Nếu còn video đến hạn ôn chưa chèn hết -> thêm tiếp ngay sau đó
@@ -581,13 +586,14 @@ export function extendFeed(feed, { videos, progressMap = {}, arm = 'intervention
  */
 export function insertRequeueCard(feed, currentIndex, video, watchedRatio, offset = REQUEUE_AFTER_CARDS) {
     if (!Array.isArray(feed) || !video) return feed;
-    const lookAheadEnd = Math.min(feed.length, currentIndex + offset + 3);
+    let insertAt = Math.min(feed.length, currentIndex + Math.max(1, offset) + 1);
+    while (sameChapter(feed[insertAt - 1]?.video, feed[insertAt]?.video)) insertAt++; // đang giữa chương: đợi hết chương mới nhắc
+    const lookAheadEnd = Math.min(feed.length, insertAt + 3);
     for (let i = currentIndex + 1; i < lookAheadEnd; i++) {
         if (feed[i]?.video?.id === video.id && feed[i]?.slotType === 'requeue') {
             return feed; // đã có thẻ nhắc phía trước rồi
         }
     }
-    const insertAt = Math.min(feed.length, currentIndex + Math.max(1, offset) + 1);
     const pct = Math.round(Math.min(0.89, watchedRatio || 0) * 100);
     const card = {
         video,

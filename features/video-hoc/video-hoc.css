@@ -727,6 +727,7 @@ html, body {
 .vh-icon-btn:hover { background: rgba(255, 255, 255, 0.16); }
 .vh-icon-btn:active { transform: scale(0.92); }
 .vh-icon-btn.is-liked { color: var(--vh-primary); }
+.vh-icon-btn.hidden { display: none; }
 
 /* Vòng quanh nút não đầy dần tới mốc 90% */
 .vh-ring-btn.is-done { color: var(--vh-mint-bright); }
@@ -803,9 +804,18 @@ html, body {
 .vh-mq-note { margin-top: 10px; padding: 10px 12px; border-radius: 12px; font-size: 13.5px; line-height: 1.55; color: var(--vh-ink); background: rgba(168, 85, 247, 0.14); }
 .vh-srs-bar mark { padding: 0 3px; border-radius: 4px; color: #fde68a; background: rgba(251, 191, 36, 0.18); }
 .vh-end-p { margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: var(--vh-ink-2); }
-.vh-pips { display: inline-flex; gap: 4px; margin-left: 6px; }
-.vh-pips i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, 0.18); }
-.vh-pips i.on { background: var(--vh-mint-bright); }
+/* Vạch từng câu: vùng chạm cao 32px, vạch nhìn thấy cao 6px */
+.vh-steps { display: flex; gap: 4px; margin-bottom: 4px; }
+.vh-steps button { flex: 1; min-width: 0; height: 32px; padding: 0; border: 0; background: none; cursor: pointer; }
+.vh-steps button::before { content: ''; display: block; height: 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.2); transition: height 0.15s ease; }
+.vh-steps .ok::before { background: var(--vh-mint-bright); }
+.vh-steps .no::before { background: var(--vh-primary); }
+.vh-steps .is-now::before { height: 12px; box-shadow: 0 0 0 2px #fff; }
+.vh-quiz-nav { position: sticky; bottom: -16px; z-index: 1; display: grid; grid-template-columns: 1fr 1.3fr; gap: 10px; margin: 10px -16px -16px; padding: 10px 16px 16px; border-top: 1px solid var(--vh-border); background: rgb(17, 18, 26); }
+.vh-quiz-nav .vh-btn { min-height: 50px; padding: 0 10px; font-size: 15px; }
+.vh-quiz-nav .vh-btn:disabled { opacity: 0.35; cursor: default; }
+.vh-end-links { display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: 8px; }
+.vh-end-links button { min-height: 44px; padding: 0; border: 0; background: none; color: #d8b4fe; font: 600 13.5px var(--vh-font-sans); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .vh-next-btn { width: 100%; margin-top: 12px; min-height: 50px; font-size: 15px; }
 
 .vh-srs-row {
@@ -1204,38 +1214,18 @@ html, body {
   box-shadow: var(--vh-shadow-card);
 }
 
-.vh-lesson-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-  flex-wrap: wrap;
-}
-
-.vh-lesson-name {
-  font-family: var(--vh-font-display);
-  font-weight: 700;
-  font-size: 18px;
-  letter-spacing: -0.015em;
-  margin: 0;
-  color: var(--vh-ink);
-}
-
-.vh-lesson-bar {
-  width: 100%;
-  height: 6px;
-  border-radius: 99px;
-  background: rgba(255, 255, 255, 0.08);
-  overflow: hidden;
-  margin-bottom: 14px;
-}
-
-.vh-lesson-bar > div {
-  height: 100%;
-  border-radius: 99px;
-  background: linear-gradient(90deg, var(--vh-cyan), var(--vh-mint-bright));
-}
+.vh-lesson-head { display: flex; align-items: center; gap: 12px; min-height: 64px; cursor: pointer; list-style: none; }
+.vh-lesson-head::-webkit-details-marker { display: none; }
+.vh-lesson-cover { flex: none; width: 54px; aspect-ratio: 9 / 13; object-fit: cover; border-radius: 10px; background: var(--vh-surface-3); }
+.vh-lesson-info { flex: 1; min-width: 0; display: block; }
+.vh-lesson-name { display: block; font-family: var(--vh-font-display); font-weight: 700; font-size: 17px; line-height: 1.3; letter-spacing: -0.015em; color: var(--vh-ink); }
+.vh-lesson-note { display: block; margin: 3px 0 8px; font-size: 12.5px; color: var(--vh-ink-2); }
+.vh-lesson-arrow { flex: none; color: var(--vh-ink-2); transition: transform 0.2s ease; }
+details[open] > summary .vh-lesson-arrow { transform: rotate(180deg); }
+.vh-lesson-play { width: 100%; margin-top: 14px; }
+@media (min-width: 700px) { .vh-lesson-play { width: auto; } }
+.vh-lesson-bar { display: block; height: 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.vh-lesson-bar > span { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--vh-cyan), var(--vh-mint-bright)); }
 
 /* Lưới ảnh bìa trong thư viện */
 .vh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 14px 10px; align-items: start; }
@@ -1448,10 +1438,17 @@ html, body {
   cursor: pointer;
 }
 .vh-quiz-pill.is-done { color: #bbf7d0; border-color: rgba(74, 222, 128, 0.4); }
+.vh-quiz-pill.is-off { color: #a5f3fc; border-color: rgba(37, 244, 238, 0.4); background: rgba(7, 26, 32, 0.86); }
 .vh-badge-new { background: rgba(251, 191, 36, 0.94); color: #3b2503; }
+.vh-badge-chapter { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; background: rgba(7, 7, 10, 0.78); color: #fff; }
+.vh-badge-chapter b { font-weight: 700; }
+.vh-context-strip .vh-quiz-pill { flex-shrink: 0; }
+.vh-mode-seg { margin-bottom: 14px; }
+.vh-mode-seg button { flex: 1; height: 44px; font-size: 14px; }
+.vh-chapter { margin: 18px 0 10px; font: 700 15px/1.3 var(--vh-font-sans); color: var(--vh-ink); }
+.vh-ep-list .vh-chapter { margin: 8px 2px 0; font-size: 13px; color: var(--vh-ink-2); }
 .vh-watch-note { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; font-size: 13px; color: var(--vh-ink-2); }
-.vh-watch-note button, .vh-skip-q { min-height: 44px; border: 0; background: none; color: #d8b4fe; font: 600 13.5px var(--vh-font-sans); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.vh-skip-q { display: block; width: 100%; margin-top: 6px; color: var(--vh-ink-2); }
+.vh-watch-note button { min-height: 44px; border: 0; background: none; color: #d8b4fe; font: 600 13.5px var(--vh-font-sans); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .vh-gift { display: flex; align-items: center; gap: 12px; margin: 8px 0 12px; padding: 10px 14px; border-radius: 16px; background: linear-gradient(120deg, rgba(244, 114, 182, 0.26), rgba(168, 85, 247, 0.26)); }
 .vh-gift img { width: 84px; height: 84px; object-fit: contain; animation: vhGift 0.7s cubic-bezier(0.2, 1.5, 0.4, 1); }
 .vh-gift b { display: block; font-size: 16px; color: #fff; }

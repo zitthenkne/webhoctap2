@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="video-hoc.css?v=12">
+  <link rel="stylesheet" href="video-hoc.css?v=13">
 </head>
 <body>
   <!-- Thanh điều hướng tối tối giản kiểu TikTok -->
@@ -118,12 +118,12 @@
               ← → nhảy 5 giây, giữ → xem 2×, M tắt tiếng.
             </div>
             <div class="vh-rule-pill">
-              <b>Không sót tập nào</b>
-              Tập chưa xem luôn được đưa lên trước.
+              <b>Chỉ học bài</b>
+              Chọn trong nút ⋯: phim nối phim theo chương, không hỏi.
             </div>
             <div class="vh-rule-pill">
               <b>Làm câu hỏi lúc nào cũng được</b>
-              Bấm phím 1 đến 5 để chọn. Lỡ lướt đi, quay lại câu vẫn còn.
+              Phím 1 đến 5 để chọn, ← → để đổi câu.
             </div>
           </div>
         </div>
@@ -138,6 +138,7 @@
         <div class="js-sheet-ctl vh-sheet-ctl"></div>
         <button type="button" class="vh-icon-btn js-sheet-close" aria-label="Đóng"><i class="fas fa-times" aria-hidden="true"></i></button>
       </div>
+      <div class="js-sheet-mode"></div>
       <div class="js-sheet-eps vh-ep-list"></div>
     </div>
   </div>
@@ -160,13 +161,14 @@
           </div>
         </div>
 
+        <div id="vh-lib-mode"></div>
         <div id="vh-hero-stats" class="vh-hero-stats"></div>
 
         <div class="vh-filter-row" id="vh-lib-filters" role="group" aria-label="Lọc danh sách video">
           <button type="button" class="vh-filter-chip is-active" data-filter="all">Tất cả</button>
           <button type="button" class="vh-filter-chip" data-filter="unseen">Chưa xem <span id="vh-n-unseen"></span></button>
           <button type="button" class="vh-filter-chip" data-filter="due"><i class="fas fa-brain" aria-hidden="true"></i> Đến hạn ôn</button>
-                    <button type="button" class="vh-filter-chip" data-filter="done"><i class="fas fa-check" aria-hidden="true"></i> Đã xem hết</button>
+          <button type="button" class="vh-filter-chip" data-filter="done"><i class="fas fa-check" aria-hidden="true"></i> Đã xem hết</button>
         </div>
 
         <div id="vh-library-list"></div>
@@ -263,6 +265,6 @@
     </div>
   </div>
 
-  <script type="module" src="video-hoc.js?v=12"></script>
+  <script type="module" src="video-hoc.js?v=13"></script>
 </body>
 </html>
