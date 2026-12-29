@@ -155,6 +155,7 @@ const urlsToCache = [
   'features/video-hoc/video-seek.js',
   'features/video-hoc/lo-trinh.js',
   'features/video-hoc/video-store.js',
+  'features/video-hoc/am-thanh.js',
   'features/editor/editor.html',
   'features/editor/editor.js',
   'features/editor/editor.css',

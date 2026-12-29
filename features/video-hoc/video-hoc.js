@@ -37,6 +37,7 @@ import {
     saveTaste,
     saveVideoProgress,
 } from './video-store.js';
+import { initSound, music, setSound, sfx, soundOn, syncMusic } from './am-thanh.js';
 import { SEEK_FILES, SEEK_TAG } from './video-seek.js';
 import { BAI_GOP, KHUNG, applyRoute } from './lo-trinh.js';
 
@@ -128,6 +129,7 @@ const state = {
     feedDirty: false, // đổi mục theo dõi ở tab Theo bài: về Lướt học thì xếp lại luồng
     retention: loadRetentionState(),
     sessionCombo: 0,
+    run: 0, // số câu đúng liên tiếp
     quizzes: new Map(), // videoId -> { picked: { mã câu: đáp án đã chọn }, redo, gift }: lướt đi đâu quay lại vẫn còn
     quizRef: null, // tập đang mở bảng câu hỏi
     cheer: null, // vừa xong chặng hoặc đủ mục tiêu ngày: chờ hết phim mới ăn mừng
@@ -147,6 +149,8 @@ const quizEl = $('#vh-quiz');
 const quizList = $('.js-quiz-list');
 /** Màn ngang đủ rộng: câu hỏi nằm cột bên phải, phim vẫn chạy bình thường */
 const SIDE = matchMedia('(min-width: 700px) and (min-aspect-ratio: 1/1)');
+/** Người dùng xin bớt chuyển động thì bỏ các đoạn nhún, nhảy viết bằng JS */
+const CALM = matchMedia('(prefers-reduced-motion: reduce)');
 const cardOpen = (ref) => !!ref && state.quizRef === ref;
 const coveredByQuiz = (ref) => cardOpen(ref) && !SIDE.matches;
 const toastEl = $('#vh-toast');
@@ -274,7 +278,7 @@ function spawnHeartPop(stageEl, clientX, clientY) {
     el.className = 'vh-heart-pop';
     el.style.left = `${x}px`;
     el.style.top = `${y}px`;
-    el.innerHTML = '<i class="fas fa-heart" aria-hidden="true"></i>';
+    el.innerHTML = `<i class="fas fa-heart" aria-hidden="true"></i>${[0, 1, 2, 3, 4, 5].map((i) => `<b style="--a:${i * 60 - 20}deg"></b>`).join('')}`;
     stageEl.appendChild(el);
     setTimeout(() => el.remove(), 780);
 }
@@ -293,6 +297,8 @@ function toggleLikeVideo(video, slideEl, forceOn = false, tapPos = null) {
         state.retention.likedIds = state.retention.likedIds.filter((id) => id !== video.id);
         saveRetentionState(state.retention);
     }
+    if (nextLiked) sfx('tim');
+    else sfx('dong');
     if (nextLiked && stageEl) {
         spawnHeartPop(stageEl, tapPos?.x, tapPos?.y);
         try { navigator.vibrate?.(10); } catch (_) {}
@@ -315,6 +321,7 @@ function toggleLikeVideo(video, slideEl, forceOn = false, tapPos = null) {
 function switchTab(tab) {
     if (tab !== state.activeTab) toastEl.classList.remove('is-show'); // lời nhắc của tab cũ
     state.activeTab = tab;
+    if (tab === 'feed') music(null);
     document.querySelectorAll('.vh-tab').forEach((btn) => {
         const on = btn.dataset.tab === tab;
         btn.classList.toggle('is-active', on);
@@ -323,9 +330,11 @@ function switchTab(tab) {
     $('#view-feed').classList.toggle('hidden', tab !== 'feed');
     $('#view-library').classList.toggle('hidden', tab !== 'library');
 
+    paintMusicBtn();
     if (tab !== 'feed') {
         pauseActiveVideo();
-        if (tab === 'library') renderLibrary();
+        renderLibrary();
+        enterMap('vh-enter');
     } else if (state.feedDirty) {
         renderFeed();
     } else {
@@ -1038,7 +1047,9 @@ async function onQuizClick(e) {
         const now = repaint();
         now.classList.add('is-fresh');
         paintQuizHead(ref);
-        playNotes(ok ? NOTES.dung : NOTES.sai);
+        state.run = ok ? state.run + 1 : 0;
+        if (ok) sfx('dung', { rate: 2 ** (Math.min(state.run - 1, 7) / 12) }); // đúng liên tiếp: tiếng cao dần
+        else sfx('sai');
         try { navigator.vibrate?.(ok ? [10, 40, 16] : 30); } catch (_) {}
         // Lời giải nằm dưới màn thì kéo lên vừa đủ thấy
         const low = now.querySelector('.vh-mq-verdict').getBoundingClientRect().bottom + 90 - quizList.getBoundingClientRect().bottom;
@@ -1140,6 +1151,8 @@ function setMuted(on) {
     state.muted = on;
     state.autoplayMutedFallback = false;
     syncMuteButtons();
+    paintMusicBtn();
+    syncMusic();
 }
 
 function syncMuteButtons() {
@@ -1150,6 +1163,44 @@ function syncMuteButtons() {
 }
 
 /* ==================== BẢNG ⋯: TỐC ĐỘ, TIẾNG, XEM LẠI, DANH SÁCH TẬP ==================== */
+const soundBtn = (kind, label, icon) => `<button type="button" class="vh-btn vh-btn-soft vh-sound" data-sound="${kind}" aria-pressed="${soundOn(kind)}"><i class="fas ${icon}" aria-hidden="true"></i> ${label}</button>`;
+
+function paintMusicBtn() {
+    const b = $('#vh-music');
+    b.hidden = state.activeTab !== 'library';
+    b.setAttribute('aria-pressed', soundOn('nhac'));
+}
+
+/* ==================== TIẾNG BẤM VÀ NHÚN KHI CHẠM: một chỗ lo cho mọi nút ==================== */
+initSound(() => state.muted && !state.autoplayMutedFallback);
+const TAPS = [ // nút nào khớp trước thì lấy tiếng đó; null = chỗ khác đã tự phát tiếng
+    ['.vh-mq-opt, .js-like, [data-loot], [data-chest], .vh-unmute-banner', null],
+    ['.vh-tab', 'tab'],
+    ['[data-follow], [data-unfollow]', 'theo'],
+    ['.js-srs, .js-sheet, #vh-pick-btn', 'mo'],
+    ['[data-end="close"], .js-sheet-close, .vh-back', 'dong'],
+    ['.js-play-ep, [data-open], [data-hero], .js-lesson', 'nay'],
+    ['button, a, summary, label.vh-search', 'cham'],
+];
+window.addEventListener('click', (e) => {
+    const b = e.target.closest?.('button, a, summary, label.vh-search');
+    if (!b || b.getAttribute('aria-disabled')) return;
+    const [, name] = TAPS.find(([sel]) => b.matches(sel)) || [];
+    if (name) sfx(name, name === 'nay' ? { rate: 0.94 + Math.random() * 0.14 } : {});
+    if (CALM.matches) return;
+    const dip = Math.min(0.12, 9 / b.offsetWidth); // nút to nhún ít, nút nhỏ nhún nhiều
+    b.animate([{ scale: 1 - dip }, { scale: 1 + dip * 0.6, offset: 0.5 }, { scale: 1 }], { duration: 260, easing: 'ease-out' });
+}, true);
+document.addEventListener('click', (e) => {
+    const b = e.target.closest?.('[data-sound]');
+    if (!b) return;
+    const kind = b.dataset.sound;
+    const on = !soundOn(kind);
+    if (on && state.muted) setMuted(false);
+    setSound(kind, on);
+    paintMusicBtn();
+}, true);
+
 function closeSheet() {
     sheet.classList.add('hidden');
 }
@@ -1165,7 +1216,7 @@ function openSheet(ref) {
         sheet.querySelector('.js-sheet-mode').innerHTML = `${ARM_LOCKED ? '' : `<div class="vh-sheet-acts">
             ${followBtn(lessonPath(ref.slot.video), 'Theo dõi bài này')}
             <button type="button" class="vh-btn vh-btn-soft" data-act="other"><i class="fas fa-shuffle" aria-hidden="true"></i> Đổi bài khác</button>
-          </div>`}${modeSwitch()}${homeLink}`;
+          </div>`}<div class="vh-sheet-acts">${soundBtn('tieng', 'Tiếng bấm', 'fa-bell')}${soundBtn('nhac', 'Nhạc bản đồ', 'fa-music')}</div>${modeSwitch()}${homeLink}`;
         const other = sheet.querySelector('[data-act="other"]');
         if (other) other.onclick = () => {
             switchLesson(ref.slot.video);
@@ -1174,6 +1225,7 @@ function openSheet(ref) {
         };
     };
     render();
+    sheet.querySelector('.js-sheet-mode').onclick = (e) => { if (e.target.closest('[data-sound]')) render(); };
     sheet.querySelector('.js-sheet-ctl').onclick = (e) => {
         const b = e.target.closest('button');
         if (!b) return;
@@ -1263,7 +1315,6 @@ async function onVideoReached90(ref) {
     const part = partOf(v);
     const left = part.filter((x) => !isSeen(x)).length;
     popStars(ref.slide.querySelector('.vh-stage'), v, starsOf(v, prev), v.chapter && left ? `Còn ${left} tập là xong chặng ${v.chapter}` : '');
-    if (!prev?.completed) playNotes(NOTES.dung);
     if (!ARM_LOCKED) {
         if (!prev?.completed && !left) state.cheer = { v, part };
         else if (goalBefore < DAILY_GOAL && state.retention.todayDoneIds.length >= DAILY_GOAL) state.cheer = {};
@@ -1684,7 +1735,10 @@ function renderFeed({ lessonFilter = null, startVideoId = null } = {}) {
                     if (idx !== state.activeSlotIdx) {
                         const prev = state.activeSlotIdx;
                         state.activeSlotIdx = idx;
-                        if (prev >= 0) onSlideLeave(prev);
+                        if (prev >= 0) {
+                            sfx('luot', { rate: idx > prev ? 1 : 0.85 });
+                            onSlideLeave(prev);
+                        }
                         onSlideEnter(idx);
                     }
                 }
@@ -1797,7 +1851,7 @@ const WARD_ART = [ // trại → [nhân vật, đảo]
 ];
 const artOf = (trai) => WARD_ART.find(([re]) => re.test(trai)) || [0, 'gau-bac-si-vay', 'dao-chung'];
 const SPRITE_W = { 'phoi-hit-tho': 134, 'ruot-nhu-dong': 119, 'hong-cau-cho-oxy': 131, 'than-khoe': 122, 'gau-bac-si-vay': 109, 'soc-ngu-gat': 140, 'soc-co-vu': 136, 'tho-nhay-mung': 100, 'vit-zit-nhay-mung': 110, 'virus-lo-lung': 143 };
-const sprite = (name, cls = '', label = '') => `<span class="vh-nv ${cls}" style="--w:${SPRITE_W[name]};background-image:url(${MAP_DIR}nv-${name}.webp)" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'}></span>`;
+const sprite = (name, cls = '', label = '') => `<span class="vh-nv ${cls}" style="--w:${SPRITE_W[name]};--nv:url(${MAP_DIR}nv-${name}.webp)" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'}></span>`;
 /** Ô trong tờ đồ vật / cây cối (4 cột, 3 hàng) */
 const DO = { ruong: 0, ruongMo: 1, thuyen: 2, may: 3, ca: 7, chai: 8, phao: 9, lua: 10, sanHo: 11 };
 const tile = (sheet, n, cls = '', style = '') => `<span class="vh-do is-${sheet} ${cls}" style="--cx:${n % 4};--cy:${n >> 2};${style}" aria-hidden="true"></span>`;
@@ -1847,7 +1901,8 @@ function lootHtml(id) {
     if (won) g.hero = won[0];
     saveGame(g);
     const next = HEROES.find(([, , need]) => need > g.open.length);
-    playNotes(NOTES.thuong);
+    sfx('ruong');
+    if (won) sfx('thuong', { after: 0.6 });
     return `${tile('do', DO.ruongMo, 'vh-loot-chest')}${won ? sprite(won[0], 'vh-loot-nv') : ''}
         <b>${won ? `${esc(won[1])} nhập đội!` : `Rương thứ ${g.open.length}!`}</b>
         <span>${won ? 'Bạn mới sẽ đi cùng trên bản đồ.' : next ? `Còn ${next[2] - g.open.length} rương nữa là có ${esc(next[1])}.` : 'Đã đủ mọi bạn đồng hành.'}</span>
@@ -1871,7 +1926,8 @@ function showCheer(after) {
     state.cheer = null;
     pauseActiveVideo();
     closeSheet();
-    playNotes(NOTES.thuong);
+    sfx('thuong');
+    for (let i = 0; i < 3; i++) sfx('buoc', { after: 0.5 + i * 0.15, rate: 1 + i * 0.12 });
     const streak = currentStreak(state.retention, todayKey());
     const tileHtml = (n, label, cls) => `<li class="${cls}"><small>${label}</small><b>${n}</b></li>`;
     if (!v) {
@@ -1900,30 +1956,6 @@ function showCheer(after) {
     }, after);
 }
 
-/* Tiếng nhỏ khi đúng, sai, nhận thưởng: tự tạo bằng Web Audio, không cần tệp. Tắt tiếng phim thì cũng im */
-const NOTES = { dung: [[659, 0], [988, 0.09]], sai: [[233, 0], [185, 0.12]], thuong: [[523, 0], [659, 0.1], [784, 0.2], [1047, 0.32], [1319, 0.46]] };
-let audio = null;
-function playNotes(notes) {
-    if (state.muted) return;
-    try {
-        audio ||= new (window.AudioContext || window.webkitAudioContext)();
-        audio.resume();
-        for (const [hz, at] of notes) {
-            const t = audio.currentTime + at;
-            const osc = audio.createOscillator();
-            const vol = audio.createGain();
-            osc.type = 'triangle';
-            osc.frequency.value = hz;
-            vol.gain.setValueAtTime(0.0001, t);
-            vol.gain.exponentialRampToValueAtTime(0.16, t + 0.015);
-            vol.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
-            osc.connect(vol).connect(audio.destination);
-            osc.start(t);
-            osc.stop(t + 0.3);
-        }
-    } catch (_) { /* máy không cho phát thì thôi */ }
-}
-
 const starsFor = (v) => starsOf(v, state.progressMap[v.id]);
 const sumStars = (list) => list.reduce((n, v) => n + starsFor(v), 0);
 const stars = (n, cls = '') => `<span class="vh-stars ${cls}" role="img" aria-label="${n} trên 3 sao">${[1, 2, 3].map((i) => `<i class="fas fa-star ${i <= n ? 'is-on' : ''}" aria-hidden="true"></i>`).join('')}</span>`;
@@ -1935,6 +1967,7 @@ function popStars(stageEl, v, before, note = '') {
     if (ARM_LOCKED || !stageEl || n <= before) return;
     const el = document.createElement('div');
     el.className = 'vh-star-pop';
+    for (let i = 0; i < n; i++) sfx('sao', { after: 0.08 + i * 0.14, rate: 2 ** (i * 4 / 12) });
     el.innerHTML = `<div>${stars(n)}${note ? `<p>${esc(note)}</p>` : ''}</div>`;
     stageEl.appendChild(el);
     setTimeout(() => el.remove(), note ? 2900 : 1900);
@@ -1986,6 +2019,7 @@ function renderLibrary() {
     const page = state.libOpen;
     $('#vh-lib-home').hidden = !!page;
     $('#vh-team').hidden = !!page || words.length > 0;
+    if (state.activeTab === 'library') music(page && page !== 'due' ? 'nhac-duong' : 'nhac-bien');
     if (page) return renderLessonPage(list, page);
 
     paintGo(words.length ? null : nav.v, nav.started);
@@ -2018,7 +2052,7 @@ function renderLibrary() {
         const inWard = here.filter((v) => v.trai === trai);
         const ids = [...new Set(inWard.map((v) => v.lessonId))];
         const [, pet, dao] = artOf(trai);
-        return `<section class="vh-isle" style="--dao:url(${MAP_DIR}${dao}.webp)">
+        return `<section class="vh-isle" style="--n:${k};--dao:url(${MAP_DIR}${dao}.webp)">
             ${sprite(pet, 'vh-isle-pet')}${tile('do', nearby[k % nearby.length], 'vh-float')}
             <div class="vh-isle-head"><h3>${esc(trai)}</h3>${followBtn(`${lib.nam}/${lib.mon}/${trai}`, 'Theo dõi')}</div>
             <div class="vh-pins">${ids.map((id) => pin(inWard.filter((v) => v.lessonId === id))).join('')}</div>
@@ -2065,6 +2099,30 @@ function renderLessonPage(list, id) {
         </header>
         ${questMap(eps, cur)}
       </div>`;
+    walkHero(list, id, cur);
+}
+
+/** Vừa học xong tập nào thì bạn đồng hành nhảy từng trạm tới tập kế, ngay lần mở bản đồ đầu tiên sau đó */
+function walkHero(list, id, cur) {
+    if (state.activeTab !== 'library' || cur < 0) return;
+    const g = game();
+    const last = g.at?.[id];
+    if (last === cur) return;
+    saveGame({ ...g, at: { ...g.at, [id]: cur } });
+    const me = list.querySelector('.vh-stop.is-now > .vh-me');
+    if (!(last < cur) || !me || CALM.matches) return;
+    const spots = [...list.querySelectorAll('.vh-stop .vh-stop-img')].slice(Math.max(last, cur - 4), cur + 1).map((x) => x.getBoundingClientRect());
+    const end = spots[spots.length - 1];
+    const at = spots.map((b) => [b.left - end.left, b.top - end.top]);
+    const frames = at.flatMap(([x, y], i) => {
+        const next = at[i + 1];
+        const stand = { transform: `translate(${x}px, ${y}px)`, easing: 'cubic-bezier(0.3, 0, 0.7, 1)' };
+        return next ? [stand, { transform: `translate(${(x + next[0]) / 2}px, ${Math.min(y, next[1]) - 34}px)`, easing: 'cubic-bezier(0.3, 0, 0.8, 1)' }] : [stand];
+    });
+    const HOP = 0.46;
+    me.animate(frames, { duration: (at.length - 1) * HOP * 1000, delay: 450, fill: 'backwards' });
+    for (let i = 1; i < at.length; i++) sfx('nay', { after: 0.45 + (i - 1) * HOP, rate: 1 + i * 0.06, vol: 0.7 });
+    sfx('sao', { after: 0.45 + (at.length - 1) * HOP });
 }
 
 const ROAD_X = [25, 38, 62, 75, 62, 38]; // % bề ngang, chừa nửa kia cho tên tập
@@ -2133,7 +2191,19 @@ function paintTeam() {
 
 const libScroll = $('#view-library .vh-page-scroll');
 let libTop = 0; // mở bài rồi quay ra: về đúng chỗ đang xem
-function openLesson(id) {
+/** Bản đồ hiện ra: cả khung phóng nhẹ từ chỗ vừa bấm. Chỉ dùng transform nên máy yếu vẫn mượt */
+function enterMap(kind, x = innerWidth / 2, y = innerHeight / 2) {
+    if (CALM.matches) return;
+    if (kind === 'vh-enter') {
+        libScroll.classList.add(kind); // đảo nảy lên lần lượt
+        setTimeout(() => libScroll.classList.remove(kind), 1100);
+        return;
+    }
+    libScroll.style.transformOrigin = `${x}px ${y}px`;
+    libScroll.animate([{ opacity: 0, transform: `scale(${kind === 'vao' ? 0.88 : 1.12})` }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)' });
+}
+
+function openLesson(id, e = null) {
     libTop = libScroll.scrollTop;
     state.libOpen = id;
     history.pushState({ vhLesson: id }, '');
@@ -2141,12 +2211,32 @@ function openLesson(id) {
     // Mở ra là thấy ngay trạm đang học
     const now = $('#view-library .vh-stop.is-now');
     libScroll.scrollTop = now && now.previousElementSibling?.matches('.vh-stop') ? now.getBoundingClientRect().top + libScroll.scrollTop - innerHeight * 0.42 : 0;
+    enterMap('vao', e?.clientX || undefined, e?.clientY || undefined);
 }
 function closeLessonPage() {
     state.libOpen = null;
     renderLibrary();
     libScroll.scrollTop = libTop;
+    enterMap('ra');
 }
+/** Chạm nhân vật, thuyền, cây thì chúng nhảy; chạm mặt biển thì có gợn nước */
+function pokeMap(e) {
+    const pet = e.target.closest('.vh-nv, .vh-float, .vh-tree');
+    if (pet) {
+        sfx('nay', { rate: 0.9 + Math.random() * 0.3 });
+        if (!CALM.matches) pet.animate([{ translate: '0 0', scale: '1.12 0.86' }, { translate: '0 -26px', scale: '0.94 1.08', offset: 0.4 }, { translate: '0 0', scale: '1.1 0.9', offset: 0.8 }, { translate: '0 0', scale: '1 1' }], { duration: 480, easing: 'ease-out' });
+        return;
+    }
+    if (e.target.closest('.vh-isle, .vh-quest, .vh-team')) return;
+    sfx('nuoc', { rate: 0.9 + Math.random() * 0.25 });
+    const box = libScroll.getBoundingClientRect();
+    const el = document.createElement('i');
+    el.className = 'vh-ripple';
+    el.style.cssText = `left:${e.clientX - box.left}px;top:${e.clientY - box.top + libScroll.scrollTop}px`;
+    libScroll.appendChild(el);
+    setTimeout(() => el.remove(), 700);
+}
+
 function togglePicker(open = $('#vh-picker').hidden) {
     $('#vh-picker').hidden = !open;
     $('#vh-pick-btn').setAttribute('aria-expanded', String(open));
@@ -2161,13 +2251,13 @@ window.addEventListener('popstate', () => {
 $('#vh-pick-btn').addEventListener('click', () => togglePicker());
 $('#view-library').addEventListener('click', (e) => {
     const b = e.target.closest('.js-play-ep, [data-open], [data-close], [data-year], [data-subject], [data-chest], [data-hero]');
-    if (!b) return;
+    if (!b) return void (e.target.closest('button, a, input, label, .vh-picker') || pokeMap(e));
     const d = b.dataset;
     if (d.ep) {
         switchTab('feed');
         return renderFeed({ lessonFilter: d.lesson, startVideoId: d.ep });
     }
-    if (d.open) return openLesson(d.open);
+    if (d.open) return openLesson(d.open, e);
     if (d.chest) return openChest(d.chest);
     if (d.hero) { saveGame({ ...game(), hero: d.hero }); return renderLibrary(); }
     if (d.close !== undefined) return history.state?.vhLesson ? history.back() : closeLessonPage();
@@ -2341,6 +2431,7 @@ async function bootstrapData() {
     updateSyncBadge(state.user ? 'Firebase OK' : 'Lưu cục bộ', !!state.user);
 }
 
+idle(() => document.fonts?.load('700 20px Handjet')); // có sẵn phông trước khi mở bản đồ
 let bootStarted = false;
 onSessionUser((u) => {
     const changed = state.user?.uid !== u?.uid;
