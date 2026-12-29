@@ -1,13 +1,13 @@
 /**
  * features/video-hoc/am-thanh.js
  * Tiếng bấm và nhạc nền khu bản đồ, phát bằng Web Audio (iPhone chỉnh được âm lượng, vòng lặp không hở tiếng).
- * Nhạc CC0: nhac-bien = "Flowerbed Fields", nhac-duong = "Talking Cute Chiptune" của Pro Sensory (opengameart.org).
+ * Nhạc CC0 (opengameart.org): nhac-cau-ca = "Gone Fishin'" của Memoraphile, nhac-con-trung = "Insect Factory" của Zane Little.
  */
 const DIR = '../../assets/am-thanh/';
 /** Chỗ của từng tiếng trong tieng.mp3: [giây bắt đầu, độ dài] */
 const TIENG = { cham: [0.1, 0.09], tab: [0.29, 0.255], luot: [0.645, 0.26], mo: [1.005, 0.27], dong: [1.375, 0.15], tim: [1.625, 0.47], theo: [2.195, 0.229], nay: [2.524, 0.18], nuoc: [2.804, 0.271], buoc: [3.174, 0.12], dung: [3.394, 0.6], sai: [4.094, 0.49], sao: [4.684, 0.45], thuong: [5.234, 1.42], ruong: [6.754, 0.729] };
 /** Độ dài một vòng lặp. Tệp có dư 0,25 giây mỗi đầu, trùng khớp với đầu bên kia */
-const VONG = { 'nhac-bien': 52.9655, 'nhac-duong': 37.3333 };
+const VONG = { 'nhac-cau-ca': 44.8598, 'nhac-con-trung': 33.9823 };
 const DU = 0.25;
 const TO_NHAC = 0.32;
 const KEY = 'vh_am_v1';
@@ -22,7 +22,10 @@ let want = null; // bài nên đang phát
 let playing = null; // { name, src, vol }
 let muted = () => false;
 
-const load = (name) => fetch(`${DIR}${name}.mp3`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+/** Mạng chập thì tải lại, đừng để cả buổi im tiếng */
+const load = (name, tries = 3) => fetch(`${DIR}${name}.mp3`, { signal: AbortSignal.timeout?.(8000) })
+    .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .catch((e) => { if (tries < 2) throw e; return new Promise((ok) => setTimeout(ok, 800)).then(() => load(name, tries - 1)); });
 const tieng = load('tieng').catch(() => null); // tải sẵn để cú chạm đầu tiên đã có tiếng; thiếu thì web vẫn chạy
 
 /** Trình duyệt chỉ cho phát tiếng sau cú chạm đầu tiên */

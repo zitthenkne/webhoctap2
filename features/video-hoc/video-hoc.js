@@ -2019,7 +2019,7 @@ function renderLibrary() {
     const page = state.libOpen;
     $('#vh-lib-home').hidden = !!page;
     $('#vh-team').hidden = !!page || words.length > 0;
-    if (state.activeTab === 'library') music(page && page !== 'due' ? 'nhac-duong' : 'nhac-bien');
+    if (state.activeTab === 'library') music(page && page !== 'due' ? 'nhac-con-trung' : 'nhac-cau-ca');
     if (page) return renderLessonPage(list, page);
 
     paintGo(words.length ? null : nav.v, nav.started);
