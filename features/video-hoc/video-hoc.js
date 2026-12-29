@@ -147,8 +147,9 @@ function fmtTime(sec) {
 function resolveMediaUrl(rawUrl, original = false) {
     let s = String(rawUrl || '').trim();
     if (!s) return '';
-    // Phim đã có bản khung chính dày thì dùng bản đó: tua ra hình ngay. original = bản đó hỏng, quay về phim gốc
-    if (!original && SEEK_FILES.has(s.split('/').pop())) s = s.replace('/download/study-videos-v1/', `/download/${SEEK_TAG}/`);
+    // Phim có bản khung chính dày (tua ra hình ngay), ảnh bìa có bản nhỏ: dùng bản đó. original = bản đó hỏng, quay về tệp gốc
+    const light = s.replace(/\.(png|jpe?g)$/, '.jpg').replace('/download/study-videos-v1/', `/download/${SEEK_TAG}/`);
+    if (!original && SEEK_FILES.has(light.split('/').pop())) s = light;
     const isDeployed = location.protocol === 'https:' && !/^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
     if (isDeployed) {
         const m = s.match(/^https:\/\/github\.com\/zitthenkne\/webhoctap2\/releases\/download\/([^/?#]+)\/([^/?#]+)$/i);
