@@ -35,6 +35,7 @@ import {
     saveStudyVideo,
     saveVideoProgress,
 } from './video-store.js';
+import { SEEK_FILES, SEEK_TAG } from './video-seek.js';
 
 const SPEED_STEPS = [1, 1.25, 1.5, 2];
 const HOLD_THRESHOLD_MS = 260;
@@ -42,6 +43,7 @@ const DOUBLE_TAP_MS = 240;
 const SKIP_SEC = 5;
 const SKIP_RUN_MS = 650; // đang nhảy đoạn: chạm thêm trong khoảng này là nhảy tiếp 5 giây nữa
 const LOCK_2X_PX = 56;
+const SEEK_WAIT_MS = 250; // cú tua trước còn chờ mạng quá chừng này thì bỏ nó, tua theo cú mới nhất
 const DAILY_GOAL = 5;
 const RING_CIRC = 125.7;
 const RETENTION_STORAGE_KEY = 'vh_retention_v1';
@@ -142,9 +144,11 @@ function fmtTime(sec) {
 }
 
 /** Trên web deploy Vercel, chuyển link GitHub Releases qua /api/video-stream để iOS Safari nhận chuẩn Content-Type: video/mp4 + Range 206 */
-function resolveMediaUrl(rawUrl) {
-    const s = String(rawUrl || '').trim();
+function resolveMediaUrl(rawUrl, original = false) {
+    let s = String(rawUrl || '').trim();
     if (!s) return '';
+    // Phim đã có bản khung chính dày thì dùng bản đó: tua ra hình ngay. original = bản đó hỏng, quay về phim gốc
+    if (!original && SEEK_FILES.has(s.split('/').pop())) s = s.replace('/download/study-videos-v1/', `/download/${SEEK_TAG}/`);
     const isDeployed = location.protocol === 'https:' && !/^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
     if (isDeployed) {
         const m = s.match(/^https:\/\/github\.com\/zitthenkne\/webhoctap2\/releases\/download\/([^/?#]+)\/([^/?#]+)$/i);
@@ -325,6 +329,8 @@ function createSlideElement(slot, idx) {
         <div class="vh-skip-pop" aria-hidden="true"></div>
         <div class="vh-scrub-time" aria-hidden="true"></div>
         <div class="vh-pause-icon"><i class="fas fa-play" aria-hidden="true"></i></div>
+        <button type="button" class="vh-skip-btn" data-skip="-1" aria-label="Lùi 5 giây"><i class="fas fa-rotate-left" aria-hidden="true"></i><b>5</b></button>
+        <button type="button" class="vh-skip-btn is-right" data-skip="1" aria-label="Tới 5 giây"><i class="fas fa-rotate-right" aria-hidden="true"></i><b>5</b></button>
         <button type="button" class="vh-unmute-banner hidden"><i class="fas fa-volume-high" aria-hidden="true"></i> Chạm để bật tiếng</button>
       </div>
 
@@ -387,7 +393,8 @@ function createSlideElement(slot, idx) {
         savedSec: 0,
         want: null, // giây đang muốn tua tới; null = không tua
         sent: null, // giây của lệnh tua đã gửi cho trình duyệt
-        coarse: false, // lệnh vừa gửi là tua nhanh theo khung chính, thả tay phải tua lại cho đúng
+        sentAt: 0,
+        seekTimer: null,
         scrubbing: false,
         skipRun: null, // { side, sum, until }: chuỗi nhảy 5 giây liên tiếp
         retries: 0,
@@ -413,6 +420,7 @@ function createSlideElement(slot, idx) {
     applySpeed(ref);
 
     videoEl.addEventListener('loadedmetadata', () => {
+        clearTimeout(ref.seekTimer);
         ref.want = ref.sent = null;
         if (videoEl.duration && Number.isFinite(videoEl.duration)) {
             tracker.setDuration(videoEl.duration);
@@ -435,8 +443,10 @@ function createSlideElement(slot, idx) {
             if (cur < 1.5 && tracker.hasCompleted()) startNewViewing(ref);
             tracker.onTimeUpdate(cur, videoEl.playbackRate || 1, performance.now());
         }
+        settleSeek(ref); // trình duyệt nào lỡ không báo 'seeked' thì thanh thời gian cũng không kẹt
         if (ref.want === null) paintTime(ref, cur, !videoEl.paused);
         paintSeen(ref);
+        warmNext(ref);
 
         if (tracker.hasCompleted() && !ref.completedFired) {
             ref.completedFired = true;
@@ -480,7 +490,7 @@ function createSlideElement(slot, idx) {
     const scrub = slide.querySelector('.js-scrub');
     const scrubAt = (e) => {
         const rect = scrub.getBoundingClientRect();
-        seekTo(ref, ((e.clientX - rect.left) / rect.width) * (videoEl.duration || 0), true);
+        seekTo(ref, ((e.clientX - rect.left) / rect.width) * (videoEl.duration || 0));
     };
     scrub.addEventListener('pointerdown', (e) => {
         if (!e.isPrimary || e.button || !videoEl.duration) return;
@@ -536,7 +546,7 @@ function createSlideElement(slot, idx) {
         const dx = e.clientX - ptr.x;
         const dy = e.clientY - ptr.y;
         if (ptr.mode === 'scrub') {
-            seekTo(ref, ptr.from + (dx / stage.clientWidth) * videoEl.duration, true);
+            seekTo(ref, ptr.from + (dx / stage.clientWidth) * videoEl.duration);
         } else if (ptr.mode === 'hold') {
             if (dy < LOCK_2X_PX) return;
             ptr.mode = 'done';
@@ -597,6 +607,7 @@ function createSlideElement(slot, idx) {
         }, DOUBLE_TAP_MS);
     });
     ref.rateChip.addEventListener('click', () => setSpeed(1));
+    slide.querySelectorAll('.vh-skip-btn').forEach((b) => b.addEventListener('click', () => skipBy(ref, b.dataset.skip * SKIP_SEC)));
 
     slide.querySelectorAll('.js-sheet').forEach((b) => b.addEventListener('click', () => openSheet(ref)));
 
@@ -660,8 +671,44 @@ function loadAround(idx) {
         } else if (has && gap > 2) {
             ref.video.removeAttribute('src');
             ref.video.load();
+            dropWhole(ref);
         }
     });
+}
+
+/** Tập đang xem đã tải dư thì tải trọn tập kế vào bộ nhớ: tới lượt nó, tua đi tua lại không cần mạng nữa */
+function warmNext(ref) {
+    const net = navigator.connection;
+    if (!isActive(ref) || net?.saveData || /2g|3g/.test(net?.effectiveType || '')) return;
+    const next = state.slideRefs.get(state.feed[state.activeSlotIdx + 1]?.slotKey);
+    if (!next || next.whole || !next.video.hasAttribute('src')) return;
+    const { buffered, currentTime: cur, duration } = ref.video;
+    for (let i = 0; i < buffered.length; i++) {
+        if (buffered.start(i) <= cur + 0.1 && buffered.end(i) >= Math.min(cur + 10, duration - 0.5)) return void holdWhole(next);
+    }
+}
+
+async function holdWhole(ref) {
+    const ctl = ref.whole = new AbortController(); // còn đó = đã thử rồi, khỏi tải lại
+    const url = resolveMediaUrl(ref.slot.video.videoUrl);
+    if (!url.startsWith('../')) return; // chạy trên máy: link GitHub không cho fetch
+    try {
+        // Range 0- để máy chủ trả mã 206: service worker chỉ lưu mã 200, mà nó dò theo tên đường dẫn nên lưu là trả nhầm phim
+        const res = await fetch(url, { headers: { Range: 'bytes=0-' }, signal: ctl.signal });
+        const blob = await res.blob();
+        if (!res.ok || blob.size !== Number(res.headers.get('content-range')?.split('/')[1])) return;
+        // Đang vuốt dở thì phim kế lộ một phần trên màn hình: đợi đứng yên rồi mới đổi nguồn, không chớp hình
+        while (!ctl.signal.aborted && scroller.scrollTop % scroller.clientHeight > 2) await new Promise((r) => setTimeout(r, 300));
+        if (ctl.signal.aborted || isActive(ref) || !ref.video.hasAttribute('src')) return;
+        ref.blobUrl = URL.createObjectURL(blob);
+        ref.video.src = ref.blobUrl;
+    } catch (_) { /* mất mạng hoặc đã lướt tới: xem theo kiểu tải dần như thường */ }
+}
+
+function dropWhole(ref) {
+    ref.whole?.abort();
+    if (ref.blobUrl) URL.revokeObjectURL(ref.blobUrl);
+    ref.whole = ref.blobUrl = null;
 }
 
 const isActive = (ref) => state.feed[state.activeSlotIdx] === ref.slot;
@@ -672,6 +719,10 @@ const idle = window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { time
 function reloadVideo(ref) {
     if (!ref.video.hasAttribute('src')) return;
     ref.reloadAt = ref.shownSec;
+    if (ref.retries > 1) {
+        dropWhole(ref);
+        ref.video.src = resolveMediaUrl(ref.slot.video.videoUrl, true);
+    }
     ref.video.load();
     if (canPlay(ref) && !ref.slide.classList.contains('is-paused')) ref.video.play().catch(() => {});
 }
@@ -690,24 +741,25 @@ function paintTime(ref, sec, glide = false) {
     if (ref.timeLabel.textContent !== label) ref.timeLabel.textContent = ref.scrubTime.textContent = label;
 }
 
-function seekTo(ref, sec, coarse = false) {
+function seekTo(ref, sec) {
     const dur = ref.video.duration;
     if (!(dur > 0)) return void (ref.video.currentTime = Math.max(0, sec));
     ref.want = Math.max(0, Math.min(dur - 0.1, sec));
     paintTime(ref, ref.want);
-    if (!ref.video.seeking) sendSeek(ref, coarse);
+    const wait = ref.video.seeking ? ref.sentAt + SEEK_WAIT_MS - performance.now() : 0;
+    clearTimeout(ref.seekTimer);
+    if (wait <= 0) sendSeek(ref);
+    else ref.seekTimer = setTimeout(() => { if (ref.want !== null && ref.want !== ref.sent) sendSeek(ref); }, wait);
 }
 
-function sendSeek(ref, coarse) {
-    ref.sent = ref.want;
-    ref.coarse = coarse && !!ref.video.fastSeek; // Safari: đang kéo thì nhảy theo khung chính cho lẹ
-    if (ref.coarse) ref.video.fastSeek(ref.want);
-    else ref.video.currentTime = ref.want;
+function sendSeek(ref) {
+    ref.sentAt = performance.now();
+    ref.video.currentTime = ref.sent = ref.want;
 }
 
 function settleSeek(ref) {
     if (ref.want === null || ref.video.seeking) return;
-    if (ref.want !== ref.sent || (ref.coarse && !ref.scrubbing)) sendSeek(ref, ref.scrubbing);
+    if (ref.want !== ref.sent) sendSeek(ref);
     else if (!ref.scrubbing) ref.want = ref.sent = null;
 }
 
@@ -738,6 +790,7 @@ function skipBy(ref, sec) {
     ref.skipRun = { side, sum: run + Math.abs(sec), until: now + SKIP_RUN_MS };
     if (side > 0) ref.fillTo = null;
     seekTo(ref, (ref.want ?? ref.video.currentTime) + sec);
+    try { navigator.vibrate?.(8); } catch (_) {}
     ref.skipPop.textContent = `${side > 0 ? '+' : '−'}${ref.skipRun.sum} giây`;
     ref.skipPop.classList.toggle('is-right', side > 0);
     ref.skipPop.getAnimations().forEach((a) => a.cancel());
@@ -1169,6 +1222,7 @@ async function onSlideEnter(idx) {
     ref.video.muted = state.muted;
     ref.slide.classList.remove('is-paused');
     closeSheet();
+    if (!ref.blobUrl) dropWhole(ref); // chưa tải trọn kịp: nhường mạng cho bản đang phát
     loadAround(idx);
     ref.slide.classList.toggle('is-buffering', ref.video.readyState < 3);
     if (idx >= state.feed.length - 1) growFeed(idx);
@@ -1221,7 +1275,7 @@ function showGestureHint() {
         if (!matchMedia('(max-width: 959px)').matches || localStorage.getItem('vh_hint_v1')) return;
         localStorage.setItem('vh_hint_v1', '1');
     } catch (_) { return; }
-    showToast('Kéo ngang để tua · Chạm đúp hai bên để nhảy 5 giây · Nhấn giữ để xem 2×', 6000);
+    showToast('Kéo ngang để tua · Chạm đúp hai bên để nhảy 5 giây · Nhấn giữ để xem 2×', 6000); // cử chỉ ẩn, phải nói ra
 }
 
 /** Gần cuối luồng thì nối thêm: tập chưa xem trước, rồi tập cũ còn câu chưa giải. Không bao giờ hết phim. */
@@ -1369,6 +1423,7 @@ function renderFeed({ lessonFilter = null, startVideoId = null } = {}) {
     });
 
     if (state.observer) state.observer.disconnect();
+    state.slideRefs.forEach(dropWhole);
     state.slideRefs.clear();
     state.trackers.clear();
     state.activeSlotIdx = -1;
