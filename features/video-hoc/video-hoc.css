@@ -29,7 +29,7 @@
   --vh-shadow-float: 0 24px 60px rgba(0, 0, 0, 0.68);
   --vh-dock: calc(88px + env(safe-area-inset-bottom));
   --vh-top: calc(56px + env(safe-area-inset-top));
-  --fw: calc((100dvh - var(--vh-top) - var(--vh-dock)) * 9 / 16); /* bề ngang phim 9:16 khi màn hình rộng */
+  --fw: calc((var(--cao, 100dvh) - var(--vh-top) - var(--vh-dock)) * 9 / 16); /* bề ngang phim 9:16 khi màn hình rộng */
   --cot: clamp(290px, 31vw, 420px); /* cột bên phải của màn ngang */
   --noi: drop-shadow(0 0 1px rgba(0, 0, 0, 0.75)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.55)); /* chữ và nút trắng nổi trên nền phim sáng */
   --vh-font-display: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
@@ -165,7 +165,7 @@ html, body {
   position: fixed;
   inset: 0;
   width: 100%;
-  height: 100dvh;
+  height: var(--cao, 100dvh);
 }
 
 .vh-view.hidden { display: none !important; }
@@ -173,7 +173,7 @@ html, body {
 /* ==================== 1. MÀN HÌNH LƯỚT VIDEO TỐI OLED ==================== */
 .vh-feed-shell {
   width: 100%;
-  height: 100dvh;
+  height: var(--cao, 100dvh);
   display: flex;
   justify-content: center;
   align-items: stretch;
@@ -184,7 +184,7 @@ html, body {
 .vh-phone-col {
   position: relative;
   width: 100%;
-  height: 100dvh;
+  height: var(--cao, 100dvh);
   display: flex;
   flex-direction: column;
 }
@@ -217,7 +217,7 @@ html, body {
 
 /* Sân khấu 9:16: phim rộng hết màn hình. Màn hình thấp thì phim chui xuống dưới dock tối đa 9% (vùng trống dưới phụ đề) */
 .vh-stage {
-  --thua: calc(100dvh - 100vw * 16 / 9 - var(--vh-dock));
+  --thua: calc(var(--cao, 100dvh) - 100vw * 16 / 9 - var(--vh-dock));
   position: relative;
   flex: 1;
   min-height: 0;
@@ -513,19 +513,22 @@ html, body {
 
 /* Thanh tua sắc nét sát mép trên dock kiểu TikTok */
 .vh-progress-wrap {
+  order: -1; /* sát dưới phim, trên tên tập: thanh địa chỉ hay vạch vuốt của máy không che được */
   position: relative;
+  z-index: 1;
+  flex: none;
   padding: 9px 0 10px;
   cursor: pointer;
   touch-action: none;
 }
-.vh-progress-wrap::before { content: ''; position: absolute; inset: -10px -14px 0; } /* vùng chạm lớn hơn vạch nhìn thấy */
+.vh-progress-wrap::before { content: ''; position: absolute; inset: -15px -14px 0; } /* vùng chạm lớn hơn vạch nhìn thấy */
 
 .vh-progress-track {
   position: relative;
   width: 100%;
   height: 4px;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.3);
 }
 
 .vh-progress-clip {
@@ -813,7 +816,7 @@ html, body {
 @media (min-width: 600px) and (min-aspect-ratio: 5/8) {
   .vh-slide::before { content: ''; position: absolute; inset: -80px; background: var(--bia) center / cover; filter: blur(60px) brightness(0.34) saturate(1.2); }
   .vh-slide, .vh-bottom-dock { background: none; }
-  .vh-stage { flex: none; width: var(--fw); height: calc(100dvh - var(--vh-top) - var(--vh-dock)); margin: var(--vh-top) auto 0; padding: 0; border-radius: 14px; }
+  .vh-stage { flex: none; width: var(--fw); height: calc(var(--cao, 100dvh) - var(--vh-top) - var(--vh-dock)); margin: var(--vh-top) auto 0; padding: 0; border-radius: 14px; }
   .vh-bottom-dock { width: max(var(--fw), 260px); margin: 0 auto; padding: 0 2px env(safe-area-inset-bottom); }
   .vh-rail { right: auto; left: calc(50% + var(--fw) / 2 + 12px); }
   .vh-act > i { font-size: 34px; }
@@ -864,7 +867,7 @@ html, body {
 /* ==================== 2. TAB THEO BÀI: KHUNG CUỘN ==================== */
 .vh-page-scroll {
   width: 100%;
-  height: 100dvh;
+  height: var(--cao, 100dvh);
   overflow-y: auto;
   padding: max(76px, calc(66px + env(safe-area-inset-top))) 16px 96px;
   background:

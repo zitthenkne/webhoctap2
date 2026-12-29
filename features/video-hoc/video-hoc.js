@@ -1151,6 +1151,20 @@ function goNext(slide) {
     window.addEventListener('scroll', () => { if (scrollX || scrollY) scrollTo(0, 0); }, { passive: true });
 }
 
+/* Điện thoại hay báo sai 100dvh lúc mới mở (thanh địa chỉ chưa yên), đáy màn hình rớt ra ngoài. Lấy chiều cao thật và đo lại vài nhịp */
+{
+    let cao = 0;
+    const fit = () => {
+        if (innerHeight === cao || (window.visualViewport?.scale || 1) > 1.01) return;
+        cao = innerHeight;
+        document.documentElement.style.setProperty('--cao', `${cao}px`);
+    };
+    fit();
+    for (const n of ['resize', 'orientationchange', 'pageshow', 'load', 'touchend']) window.addEventListener(n, fit, { passive: true });
+    window.visualViewport?.addEventListener('resize', fit);
+    for (const ms of [150, 500, 1200, 3000]) setTimeout(fit, ms);
+}
+
 function togglePlay(ref) {
     // Đang phát câm do trình duyệt chặn tiếng: cú chạm đầu tiên là bật tiếng, không phải dừng
     if (state.autoplayMutedFallback && !ref.video.paused) return setMuted(false);
