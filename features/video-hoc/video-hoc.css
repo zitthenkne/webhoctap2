@@ -659,10 +659,11 @@ html, body {
 /* ==================== CÂU HỎI KIỂU BÌNH LUẬN ==================== */
 .vh-quiz { position: absolute; inset: 0; z-index: 60; display: none; align-items: flex-end; justify-content: center; }
 .vh-quiz.is-open { display: flex; }
-.vh-quiz-box { position: relative; width: 100%; max-width: 640px; height: 66dvh; display: flex; flex-direction: column; border-radius: 18px 18px 0 0; background: #16181f; box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.45); transition: transform 0.2s ease; animation: vhRise 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.vh-quiz-box { position: relative; width: 100%; max-width: 640px; height: 66dvh; display: flex; flex-direction: column; border-radius: 18px 18px 0 0; background: #16181f; box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.45); transition: transform 0.2s ease, height 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), border-radius 0.2s ease; animation: vhRise 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes vhRise { from { transform: translateY(100%); } }
 @keyframes vhPop { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-.vh-quiz-head { position: relative; flex: none; display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; padding: 10px 8px 8px; touch-action: none; }
+.vh-quiz-size i { transition: transform 0.25s ease; }
+.vh-quiz-head { position: relative; flex: none; cursor: grab; user-select: none; -webkit-user-select: none; display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; padding: 10px 8px 8px; touch-action: none; }
 .vh-quiz-head::before { content: ''; position: absolute; top: 7px; left: 50%; width: 38px; height: 4px; margin-left: -19px; border-radius: 9px; background: rgba(255, 255, 255, 0.24); }
 .vh-quiz-head b { grid-column: 2; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }
 .vh-quiz-head .vh-icon-btn { background: none; }
@@ -832,7 +833,8 @@ html, body {
   .vh-keys kbd:not(:first-child):not(kbd + kbd) { margin-left: 10px; }
   .vh-quiz { inset: 0 0 0 auto; width: var(--cot); padding-top: var(--vh-top); z-index: 5; background: #0d0e13; }
   .vh-quiz-box { height: 100%; border-radius: 0; background: none; box-shadow: none; animation: vhPop 0.2s ease; }
-  .vh-quiz-head { padding-top: 4px; touch-action: auto; }
+  .vh-quiz-head { padding-top: 4px; touch-action: auto; cursor: auto; }
+  .vh-quiz-size { visibility: hidden; }
   .vh-quiz-head::before { display: none; }
 }
 @media (min-width: 700px) and (min-aspect-ratio: 1/1) and (hover: none) { .vh-keys { display: none; } }
@@ -846,6 +848,10 @@ html, body {
 @media not all and (min-width: 700px) and (min-aspect-ratio: 1/1) {
   .is-quiz .vh-stage { transform-origin: 50% 0; transform: scale(0.38); border-radius: 26px; }
   .is-quiz :is(.vh-rail, .vh-bottom-dock) { opacity: 0; }
+  .is-full .vh-quiz-box { height: 100%; border-radius: 0; }
+  .is-full .vh-quiz-head { padding-top: calc(10px + env(safe-area-inset-top)); }
+  .is-full .vh-quiz-head::before { top: calc(7px + env(safe-area-inset-top)); }
+  .is-full .vh-quiz-size i { transform: rotate(180deg); }
   body:has(.is-quiz:not(.hidden)) .vh-topbar { display: none; }
 }
 @media (min-width: 600px) and (min-aspect-ratio: 5/8) and (max-aspect-ratio: 1/1) {
@@ -1126,6 +1132,8 @@ body:has(#view-library:not(.hidden)) :is(.vh-streak-pill, .vh-pill-status) { pad
 .vh-star-pop .vh-stars i:nth-child(3) { animation-delay: 0.28s; }
 .vh-quiz .vh-star-pop { top: -170px; } /* đang làm câu hỏi: nổi trên bảng, không che lời giải */
 .vh-quiz .vh-xp-burst { bottom: calc(100% + 6px); }
+.vh-quiz.is-full .vh-star-pop { top: 90px; }
+.vh-quiz.is-full .vh-xp-burst { bottom: 74px; }
 @media (min-width: 700px) and (min-aspect-ratio: 1/1) { .vh-quiz .vh-star-pop { top: 90px; } .vh-quiz .vh-xp-burst { bottom: 74px; } }
 @keyframes vhStarIn { from { transform: scale(0) rotate(-120deg); } }
 @keyframes vhStarOut { to { opacity: 0; } }

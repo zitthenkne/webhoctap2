@@ -943,6 +943,7 @@ function openEndCard(ref) {
 function hideQuiz() {
     state.quizRef = null;
     quizEl.classList.remove('is-open');
+    setQuizFull(false);
     feedView.classList.remove('is-quiz');
 }
 
@@ -1058,8 +1059,10 @@ async function onQuizClick(e) {
     }
     switch (b.dataset.end) {
         case 'close': return closeQuiz();
+        case 'full': return setQuizFull(!quizEl.classList.contains('is-full'));
         case 'fill': return fillNextGap(ref);
         case 'scene': // phim nhỏ phía trên chạy đúng đoạn đó, lời giải vẫn còn trước mắt
+            setQuizFull(false);
             ref.slide.classList.remove('is-paused');
             seekTo(ref, q.at);
             return void ref.video.play().catch(() => {});
@@ -1075,24 +1078,43 @@ async function onQuizClick(e) {
 }
 quizEl.addEventListener('click', onQuizClick);
 
-// Kéo đầu bảng xuống để đóng
+/** Bảng câu hỏi kín màn hình hay nửa màn (điện thoại, iPad dọc) */
+function setQuizFull(on) {
+    quizEl.classList.toggle('is-full', on);
+    const btn = quizEl.querySelector('[data-end="full"]');
+    btn.setAttribute('aria-expanded', String(on));
+    btn.setAttribute('aria-label', on ? 'Thu nhỏ bảng câu hỏi' : 'Mở câu hỏi kín màn hình');
+    if (on) state.quizRef?.video.pause(); // phim bị che thì đừng phát tiếng
+}
+
+// Thanh kéo: lên là kín màn, xuống là về nửa màn, xuống nữa thì đóng. Bấm một cái cũng đổi cỡ
 {
     const box = quizEl.querySelector('.vh-quiz-box');
     const head = quizEl.querySelector('.vh-quiz-head');
-    let y0 = null;
+    let drag = null; // { y, h, full, half, dy }
     head.addEventListener('pointerdown', (e) => {
         if (SIDE.matches || !e.isPrimary || e.target.closest('button')) return;
-        y0 = e.clientY;
+        const full = quizEl.classList.contains('is-full');
+        drag = { y: e.clientY, h: box.offsetHeight, full, half: full ? quizEl.clientHeight * 0.66 : box.offsetHeight, dy: 0 };
         head.setPointerCapture(e.pointerId);
         box.style.transition = 'none';
     });
-    head.addEventListener('pointermove', (e) => { if (y0 !== null) box.style.transform = `translateY(${Math.max(0, e.clientY - y0)}px)`; });
-    head.addEventListener('lostpointercapture', (e) => {
-        if (y0 === null) return;
-        const far = e.clientY - y0 > 80;
-        y0 = null;
-        box.style.transition = box.style.transform = '';
-        if (far) closeQuiz();
+    head.addEventListener('pointermove', (e) => {
+        if (!drag) return;
+        drag.dy = e.clientY - drag.y;
+        const want = drag.h - drag.dy;
+        box.style.height = `${Math.min(quizEl.clientHeight, Math.max(drag.half, want))}px`;
+        box.style.transform = `translateY(${Math.max(0, drag.half - want)}px)`;
+    });
+    head.addEventListener('lostpointercapture', () => {
+        if (!drag) return;
+        const { h, full, half, dy } = drag;
+        drag = null;
+        box.offsetHeight; // chốt cỡ đang kéo dở để trượt tiếp từ đó
+        box.style.transition = box.style.transform = box.style.height = '';
+        if (Math.abs(dy) < 6) return setQuizFull(!full); // chỉ bấm, không kéo
+        if (h - dy < half - 80) return closeQuiz();
+        setQuizFull(full ? dy < 60 : dy < -50);
     });
 }
 
