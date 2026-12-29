@@ -273,6 +273,7 @@ function toggleLikeVideo(video, slideEl, forceOn = false, tapPos = null) {
 
 /* ==================== CHUYỂN TAB ==================== */
 function switchTab(tab) {
+    if (tab !== state.activeTab) toastEl.classList.remove('is-show'); // lời nhắc của tab cũ
     state.activeTab = tab;
     document.querySelectorAll('.vh-tab').forEach((btn) => {
         const on = btn.dataset.tab === tab;
@@ -1495,7 +1496,7 @@ function renderDesktopSide(slot) {
 
 function chipDone(ep) {
     const c = countSolved(ep, ep.progress);
-    return [c.solved < c.total ? `Đã xem · ${c.solved}/${c.total}` : '✓ Thuộc'];
+    return [c.solved < c.total ? `✓ ${c.solved}/${c.total} câu` : '✓ Thuộc'];
 }
 
 function renderEpisodeRows(epWrap, v) {

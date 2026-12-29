@@ -1262,7 +1262,7 @@ html, body {
   font-size: 12px;
   font-weight: 700;
 }
-.vh-card-num { top: 6px; }
+.vh-card-num { bottom: 10px; left: auto; right: 6px; } /* góc dưới: hàng trên để trọn cho nhãn, số tập 2 chữ số không bị đè */
 .vh-card-time { bottom: 10px; font-weight: 600; }
 .vh-card .vh-chip { position: absolute; top: 6px; right: 6px; padding: 3px 8px; background: rgba(7, 7, 10, 0.82); }
 .vh-card-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255, 255, 255, 0.22); }
