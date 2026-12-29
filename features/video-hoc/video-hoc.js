@@ -1785,7 +1785,7 @@ const isSeen = (v) => !!state.progressMap[v.id]?.completed;
 /** Hình bản đồ: đảo, biển, đồ vật (Banana vẽ); nhân vật là dải 8 khung lấy từ kho pixel */
 const MAP_DIR = '../../assets/ban-do/';
 const WARD_ART = [ // trại → [nhân vật, đảo]
-    [/hô hấp|phổi/i, 'phoi-hit-tho', 'dao-chung'], [/tiêu hóa|dinh dưỡng/i, 'ruot-nhu-dong', 'dao-tieu-hoa'],
+    [/hô hấp|phổi/i, 'phoi-hit-tho', 'dao-ho-hap'], [/tiêu hóa|dinh dưỡng/i, 'ruot-nhu-dong', 'dao-tieu-hoa'],
     [/huyết/i, 'hong-cau-cho-oxy', 'dao-huyet-hoc'], [/thận|niệu/i, 'than-khoe', 'dao-than'],
 ];
 const artOf = (trai) => WARD_ART.find(([re]) => re.test(trai)) || [0, 'gau-bac-si-vay', 'dao-chung'];
@@ -1990,7 +1990,7 @@ function questMap(eps, cur) {
     let y = 0;
     const lands = parts.map((c, i) => {
         const top = y;
-        y += 150;
+        y += 180;
         for (const v of c) { const stop = { v, x: ROAD_X[stops.length % ROAD_X.length], y, c: i % 6 }; stops.push(stop); trail.push(stop); y += ROAD_STEP; }
         const chest = { x: 50, y: y + 4, id: `${c[0].lessonId}/${c[0].chapter || ''}`, left: c.filter((v) => !isSeen(v)).length };
         chests.push(chest); trail.push(chest);

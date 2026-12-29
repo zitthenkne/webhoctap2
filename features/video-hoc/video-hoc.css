@@ -1519,7 +1519,7 @@ body:has(#view-library:not(.hidden)) .vh-tab { border-radius: 6px; }
 .vh-stop.is-now .vh-stop-img::before { background: #e11d48; animation: vhPulse 0.8s steps(2) infinite; }
 @keyframes vhPulse { to { background: #ff8fab; } }
 .vh-stop-pet { position: absolute; right: -16px; top: -14px; width: 44px; height: 44px; object-fit: contain; }
-.vh-stop > .vh-me { top: -34px; left: calc(var(--x) - 24px); }
+.vh-stop > .vh-me { top: -20px; left: calc(var(--x) - 24px); }
 .vh-stop-txt { position: absolute; top: 0; bottom: 0; left: calc(var(--x) + 54px); right: 12px; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
 .vh-stop-txt > b { font-size: 14.5px; line-height: 1.28; text-wrap: balance; }
 .vh-stop-txt > span { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12.5px; }
