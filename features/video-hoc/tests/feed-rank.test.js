@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bumpTaste, followedVideos, isFollowed, planFeed, readExit, tasteOf, toggleFollow } from '../feed-rank.js';
+import { starsOf } from '../video-feed-core.js';
 import { LO_TRINH, applyRoute, tachMon } from '../lo-trinh.js';
 
 const NOW = 1_800_000_000_000;
@@ -93,4 +94,16 @@ test('Chỉ học bài: trọn bài đúng thứ tự, không thẻ ôn', () => 
     const next = plan({ quiet: true, count: 14, progressMap: seen(['ntt-tap01'], { dueAt: NOW - 1 }) , videos: followedVideos(ALL, [HO, 'Y4/Nhi/Thận, niệu']) });
     assert.ok(next.every((s) => s.slotType === 'new'));
     assert.equal(lessonsOf(next).length, 1);
+});
+
+test('sao của tập: xem hết, đúng nửa số câu, đúng hết câu; tập không có câu hỏi thì xem hết là ba', () => {
+    const q = (id) => ({ id, question: id, options: ['a', 'b'], correctIndex: 0 });
+    const v = { questionBank: ['1', '2', '3', '4'].map(q) };
+    assert.equal(starsOf(v, null), 0);
+    assert.equal(starsOf(v, { completed: true }), 1);
+    assert.equal(starsOf(v, { completed: true, quizSolved: ['1'] }), 1);
+    assert.equal(starsOf(v, { completed: true, quizSolved: ['1', '2'] }), 2);
+    assert.equal(starsOf(v, { quizSolved: ['1', '2', '3', '4'] }), 2);
+    assert.equal(starsOf(v, { completed: true, quizSolved: ['1', '2', '3', '4'] }), 3);
+    assert.equal(starsOf({}, { completed: true }), 3);
 });

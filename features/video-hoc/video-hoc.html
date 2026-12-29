@@ -12,16 +12,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="video-hoc.css?v=15">
+  <link rel="stylesheet" href="video-hoc.css?v=16">
 </head>
 <body>
   <!-- Thanh điều hướng tối tối giản kiểu TikTok -->
   <header class="vh-topbar">
-    <a class="vh-back-btn" href="../../index.html" aria-label="Về trang chủ Zitthenkne">
-      <i class="fas fa-arrow-left" aria-hidden="true"></i>
-      <span>Trang chủ</span>
-    </a>
-
     <nav class="vh-tabs" role="tablist" aria-label="Chế độ video học">
       <button type="button" class="vh-tab is-active" data-tab="feed" role="tab" aria-selected="true">
         Lướt học
@@ -147,36 +142,20 @@
   <section id="view-library" class="vh-view hidden">
     <div class="vh-page-scroll">
       <div class="vh-container">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap">
-          <div>
-            <h1 style="margin:0;font-family:var(--vh-font-display);font-size:24px;font-weight:800">Video theo bài</h1>
+        <div id="vh-lib-home">
+          <div class="vh-lib-bar">
+            <button type="button" id="vh-pick-btn" class="vh-pick-btn" aria-expanded="false" aria-controls="vh-picker"></button>
+            <span id="vh-total"></span>
+            <label class="vh-search"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><input id="vh-search" type="search" placeholder="Tìm tập" aria-label="Tìm bài, tập" autocomplete="off" enterkeyhint="search"></label>
+            <button type="button" id="vh-btn-add-video" class="vh-icon-btn" aria-label="Thêm video" style="display:none"><i class="fas fa-plus" aria-hidden="true"></i></button>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button type="button" id="vh-btn-resume-smart" class="vh-btn vh-btn-mint">
-              <i class="fas fa-bolt" aria-hidden="true"></i> Học tiếp
-            </button>
-            <button type="button" id="vh-btn-add-video" class="vh-btn vh-btn-primary" style="display:none">
-              <i class="fas fa-plus" aria-hidden="true"></i> Thêm video
-            </button>
-          </div>
+          <div id="vh-picker" class="vh-picker" hidden></div>
         </div>
-
-        <div id="vh-following"></div>
-        <div id="vh-years" class="vh-seg vh-years" role="group" aria-label="Năm học"></div>
-        <div id="vh-subjects" class="vh-subjects" role="group" aria-label="Môn"></div>
-
-        <div class="vh-filter-row" id="vh-lib-filters" role="group" aria-label="Lọc danh sách video">
-          <button type="button" class="vh-filter-chip is-active" data-filter="all">Tất cả</button>
-          <button type="button" class="vh-filter-chip" data-filter="unseen">Chưa xem <span id="vh-n-unseen"></span></button>
-          <button type="button" class="vh-filter-chip" data-filter="due"><i class="fas fa-brain" aria-hidden="true"></i> Đến hạn ôn <span id="vh-n-due"></span></button>
-          <button type="button" class="vh-filter-chip" data-filter="done"><i class="fas fa-check" aria-hidden="true"></i> Đã xem hết</button>
-        </div>
-
         <div id="vh-library-list"></div>
-        <div id="vh-lib-mode"></div>
-        <div id="vh-hero-stats" class="vh-hero-stats"></div>
+        <div id="vh-team"></div>
       </div>
     </div>
+    <div id="vh-go" class="vh-go"></div>
   </section>
 
   <!-- VIEW 3: BẢNG ĐIỀU KHIỂN NCKH QUỐC TẾ (RCT 2 NHÁNH) -->
@@ -268,6 +247,6 @@
     </div>
   </div>
 
-  <script type="module" src="video-hoc.js?v=15"></script>
+  <script type="module" src="video-hoc.js?v=16"></script>
 </body>
 </html>

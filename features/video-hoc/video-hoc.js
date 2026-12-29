@@ -17,10 +17,11 @@ import {
     evaluateVideoExit,
     extendFeed,
     getQuestionBank,
-    groupVideosByLesson,
     insertRequeueCard,
     isReviewDue,
     pickQuestion,
+    sortVideosCurriculum,
+    starsOf,
     stickerIndex,
     summarizeRctMetrics,
     tickStreak,
@@ -121,8 +122,9 @@ const state = {
     baseSpeed: 1,
     mode: localStorage.getItem(MODE_KEY) === 'hoc' ? 'hoc' : 'on',
     lessonFilter: null,
-    libFilter: 'all',
     lib: null, // { nam, mon } đang mở ở tab Theo bài
+    libOpen: null, // mã bài đang mở trang riêng, 'due' = danh sách cần ôn hôm nay
+    libQuery: '',
     follows: [], // đường dẫn đang theo dõi, xem feed-rank.js
     taste: { taste: {}, known: null },
     fresh: new Set(), // tập đăng sau lần ghé trước, chưa xem
@@ -1173,7 +1175,7 @@ function openSheet(ref) {
         sheet.querySelector('.js-sheet-mode').innerHTML = `${ARM_LOCKED ? '' : `<div class="vh-sheet-acts">
             ${followBtn(lessonPath(ref.slot.video), 'Theo dõi bài này')}
             <button type="button" class="vh-btn vh-btn-soft" data-act="other"><i class="fas fa-shuffle" aria-hidden="true"></i> Đổi bài khác</button>
-          </div>`}${modeSwitch()}`;
+          </div>`}${modeSwitch()}${homeLink}`;
         const other = sheet.querySelector('[data-act="other"]');
         if (other) other.onclick = () => {
             switchLesson(ref.slot.video);
@@ -1267,6 +1269,7 @@ async function onVideoReached90(ref) {
     const bonusXp = state.sessionCombo >= 2 ? 15 : 10;
     const xpLbl = state.arm === 'intervention' ? `Ôn lại sau ${res.nextProgress.intervalDays} ngày` : 'Đạt mốc 90%';
     awardXp(ref.slide.querySelector('.vh-stage'), bonusXp, xpLbl, v.id);
+    popStars(ref.slide.querySelector('.vh-stage'), v, starsOf(v, prev));
     try { navigator.vibrate?.([14, 40, 22]); } catch (_) {}
     updateDueBadge();
     renderDesktopSide(ref.slot);
@@ -1574,11 +1577,13 @@ async function applyManualRating(video, rating, slot) {
 async function recordQuizAnswer(ref, quiz, q) {
     const ok = quiz.picked[q.id] === q.correctIndex;
     const { video, slotType } = ref.slot;
+    const had = starsFor(video);
     const res = applyQuizAnswer(state.progressMap[video.id] || blankProgress(video, ref.slot), video, q.id, ok);
     if (res.justFinished) quiz.gift = q.id;
     state.progressMap[video.id] = res.next;
     ref.engaged = true;
     likeLesson(video, 0.5);
+    popStars(ref.slide, video, had); // trên cả thẻ câu hỏi
     const paid = (quiz.paid ??= new Set()); // làm lại câu vừa đúng thì không cộng điểm lần nữa
     if (ok && !paid.has(q.id)) awardXp(ref.slide.querySelector('.vh-stage'), res.justFinished ? 30 : 15, res.justFinished ? 'Giải hết tập này!' : 'Giải đúng');
     if (ok) paid.add(q.id);
@@ -1696,6 +1701,7 @@ function renderFeed({ lessonFilter = null, startVideoId = null } = {}) {
 
 /* ==================== THEO DÕI NĂM / MÔN / TRẠI / BÀI / PHẦN ==================== */
 const lessonPath = (v) => [v.nam, v.mon, v.trai, v.lessonId].join('/');
+const homeLink = '<a class="vh-home-link" href="../../index.html"><i class="fas fa-house" aria-hidden="true"></i> Trang chủ</a>';
 const followBtn = (path, label = '') => {
     if (ARM_LOCKED) return '';
     const on = isFollowed(state.follows, path);
@@ -1705,28 +1711,14 @@ const followBtn = (path, label = '') => {
 function setFollows(next) {
     state.follows = next;
     saveFollows(state.user?.uid, next);
-    document.querySelectorAll('[data-follow]').forEach((b) => { b.outerHTML = followBtn(b.dataset.follow, b.dataset.label); });
-    paintFollowing();
+    sheet.querySelectorAll('[data-follow]').forEach((b) => { b.outerHTML = followBtn(b.dataset.follow, b.dataset.label); });
     updateDueBadge();
-    if (state.activeTab === 'feed') replanTail();
-    else state.feedDirty = true;
+    if (state.activeTab === 'feed') return replanTail();
+    state.feedDirty = true;
+    renderLibrary();
 }
 
-/** Hàng "Đang theo dõi" ở đầu tab Theo bài: chạm là bỏ */
-function paintFollowing() {
-    const names = Object.fromEntries(state.videos.map((v) => [v.lessonId, v.lessonTitle]));
-    const label = (path) => {
-        const [nam, mon, trai, bai, phan] = path.split('/');
-        return phan || names[bai] || bai || trai || (mon ? `${mon} ${nam}` : nam);
-    };
-    $('#vh-following').innerHTML = state.follows.length ? `
-      <div class="vh-filter-row" role="group" aria-label="Đang theo dõi">
-        ${state.follows.map((p) => `<button type="button" class="vh-filter-chip is-follow" data-unfollow="${esc(p)}" aria-label="Bỏ theo dõi ${esc(label(p))}"><span>${esc(label(p))}</span> <i class="fas fa-times" aria-hidden="true"></i></button>`).join('')}
-        ${state.follows.length > 1 ? '<button type="button" class="vh-filter-chip" data-unfollow="">Bỏ hết</button>' : ''}
-      </div>` : '';
-}
-
-// Bắt ở pha capture: nút nằm trong <summary>, không để bấm theo dõi lại mở/đóng bài
+// Bắt ở pha capture: bấm theo dõi không được lọt xuống phim hay thẻ bên dưới
 document.addEventListener('click', (e) => {
     const b = e.target.closest?.('[data-follow], [data-unfollow]');
     if (!b) return;
@@ -1794,163 +1786,253 @@ function renderEpisodeRows(epWrap, v) {
 }
 
 /* ==================== TAB 2: THƯ VIỆN THEO BÀI ==================== */
-function renderLibrary() {
-    const now = Date.now();
-    const recentVid = state.videos.reduce((m, v) => ((state.progressMap[v.id]?.lastWatchedAt || 0) > (state.progressMap[m?.id]?.lastWatchedAt || 0) ? v : m), state.videos[0]);
-    if (!state.lib) {
-        try { state.lib = JSON.parse(localStorage.getItem(LIB_KEY)); } catch (_) {}
-        if (!KHUNG[state.lib?.nam]) state.lib = { nam: recentVid?.nam || 'Y4', mon: recentVid?.mon || 'Nhi' };
-    }
-    const { nam } = state.lib;
-    const inYear = state.videos.filter((v) => v.nam === nam);
-    const subjects = [...new Set([...KHUNG[nam], ...inYear.map((v) => v.mon)])];
-    if (!subjects.includes(state.lib.mon)) state.lib.mon = inYear[0]?.mon || subjects[0] || '';
-    const { mon } = state.lib;
-    const here = inYear.filter((v) => v.mon === mon);
-    const groups = groupVideosByLesson(here, state.progressMap, now);
-    $('#vh-years').innerHTML = Object.keys(KHUNG).map((y) => `<button type="button" data-year="${y}" aria-pressed="${y === nam}" class="${y === nam ? 'is-on' : ''} ${state.videos.some((v) => v.nam === y) ? '' : 'is-empty'}">${y}</button>`).join('');
-    $('#vh-subjects').innerHTML = subjects.map((m) => {
-        const n = inYear.filter((v) => v.mon === m).length;
-        return `<button type="button" class="vh-subject ${m === mon ? 'is-on' : ''}" data-subject="${esc(m)}" aria-pressed="${m === mon}"><b>${esc(m)}</b><span>${n ? `${n} tập` : 'Chưa có'}</span></button>`;
-    }).join('');
-    paintFollowing();
-    let totalDone = 0, totalDue = 0;
-    for (const v of state.videos) {
-        const p = state.progressMap[v.id];
-        if (p?.completed) totalDone++;
-        if (isReviewDue(p, now)) totalDue++;
-    }
+const bare = (t) => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase();
+const cover = (v, cls = '') => `<img class="${cls}" src="${coverUrl(v)}" data-fallback="${esc(resolveMediaUrl(v.posterUrl))}" alt="" loading="lazy" decoding="async">`;
+const isSeen = (v) => !!state.progressMap[v.id]?.completed;
+/** Nhân vật canh đảo của từng trại, lấy trong bộ sưu tầm */
+const WARD_PETS = [[/hô hấp|phổi/i, 'phoi-hit-tho'], [/tiêu hóa|dinh dưỡng/i, 'ruot-nhu-dong'], [/huyết/i, 'hong-cau-cho-oxy'], [/thận|niệu/i, 'than-khoe'], [/tim/i, 'tim-khoe'], [/thần kinh/i, 'nao-suy-nghi'], [/gan|mật/i, 'gan-tui-mat'], [/nhiễm/i, 'bach-cau-duoi-khuan'], [/sản|sơ sinh/i, 'be-ngu']];
+const petOf = (trai) => `${STICKER_DIR}${(WARD_PETS.find(([re]) => re.test(trai)) || [0, 'gau-bac-si-vay'])[1]}.webp`;
+const HERO_PET = `${STICKER_DIR}tho-nhay-mung.webp`; // người chơi
 
-    const unseen = state.videos.length - totalDone;
-    const team = new Set(state.videos.filter((v) => { const c = countSolved(v, state.progressMap[v.id]); return c.total && c.solved === c.total; }).map((v) => stickerOf(v)[0]));
-    $('#vh-n-unseen').textContent = unseen ? `(${unseen})` : '';
-    $('#vh-n-due').textContent = totalDue ? `(${totalDue})` : '';
-    $('#vh-hero-stats').innerHTML = `
-      <div class="vh-stat-box">
-        <div class="vh-stat-num" style="color:var(--vh-primary)">${unseen}</div>
-        <div class="vh-stat-lbl">Tập chưa xem hết</div>
-      </div>
-      <div class="vh-stat-box">
-        <div class="vh-stat-num" style="color:var(--vh-mint)">${totalDone}/${state.videos.length}</div>
-        <div class="vh-stat-lbl">Tập đã xem hết</div>
-      </div>
-      <div class="vh-stat-box">
-        <div class="vh-stat-num" style="color:var(--vh-lav)">${totalDue}</div>
-        <div class="vh-stat-lbl">Đến hạn ôn hôm nay</div>
-      </div>
-      ${quizOn() ? `<div class="vh-team">
-        <b>Đội của bạn ${team.size}/${STICKERS.length}</b><span>Giải hết câu của một tập là có thêm một bạn</span>
-        <div>${STICKERS.map(([f, n]) => `<img src="${STICKER_DIR}${f}.webp" alt="${team.has(f) ? esc(n) : 'Chưa có'}" title="${team.has(f) ? esc(n) : 'Chưa có'}" loading="lazy" class="${team.has(f) ? '' : 'is-off'}">`).join('')}</div>
-      </div>` : ''}
-    `;
+const starsFor = (v) => starsOf(v, state.progressMap[v.id]);
+const sumStars = (list) => list.reduce((n, v) => n + starsFor(v), 0);
+const stars = (n, cls = '') => `<span class="vh-stars ${cls}" role="img" aria-label="${n} trên 3 sao">${[1, 2, 3].map((i) => `<i class="fas fa-star ${i <= n ? 'is-on' : ''}" aria-hidden="true"></i>`).join('')}</span>`;
+const starCount = (list) => `<span class="vh-star-count"><i class="fas fa-star" aria-hidden="true"></i> ${sumStars(list)}/${list.length * 3}</span>`;
 
-    const filteredGroups = groups
-        .map((g) => ({
-            ...g,
-            lessons: g.lessons
-                .map((les) => ({
-                    ...les,
-                    episodes: les.episodes.filter((ep) => {
-                        if (state.libFilter === 'due') return ep.isDue;
-                        if (state.libFilter === 'unseen') return !ep.completed;
-                        if (state.libFilter === 'done') return ep.completed;
-                        return true;
-                    }),
-                }))
-                .filter((les) => les.episodes.length > 0),
-        }))
-        .filter((g) => g.lessons.length > 0);
-
-    $('#vh-lib-mode').innerHTML = modeSwitch();
-    const listEl = $('#vh-library-list');
-    if (!here.length) {
-        const path = mon ? `${nam}/${mon}` : nam;
-        listEl.innerHTML = `<div class="vh-lesson-card vh-lib-empty"><b>${esc(mon ? `${mon} ${nam}` : nam)} chưa có phim</b><p>Theo dõi trước, có phim mới là lên luồng.</p>${followBtn(path, `Theo dõi ${mon || nam}`)}</div>`;
-        return;
-    }
-    if (filteredGroups.length === 0) {
-        listEl.innerHTML = `<div class="vh-lesson-card" style="text-align:center;padding:34px;color:var(--vh-ink-2)">Không có tập video nào trong bộ lọc này.</div>`;
-        return;
-    }
-
-    // Mở sẵn bài đang học (bài có tập xem gần nhất, chưa có thì bài đầu còn tập chưa xem); đang lọc thì mở hết
-    const all = groups.flatMap((g) => g.lessons);
-    const lastAt = (les) => Math.max(0, ...les.episodes.map((ep) => ep.progress?.lastWatchedAt || 0));
-    const recent = all.reduce((m, les) => (lastAt(les) > (m ? lastAt(m) : 0) ? les : m), null);
-    const openId = (recent || all.find((les) => les.completedCount < les.episodes.length) || all[0]).lessonId;
-    const card = (ep) => {
-        const tag = ep.isDue ? ['due', 'Ôn hôm nay'] : ep.completed ? ['done', ...chipDone(ep)] : ep.watchedPct > 0 ? ['requeue', `Dở ${ep.watchedPct}%`] : null;
-        return `<button type="button" class="vh-card js-play-ep ${ep.completed ? 'is-seen' : ''}" data-lesson="${esc(ep.lessonId)}" data-ep="${esc(ep.id)}">
-          <span class="vh-card-img">
-            <img src="${coverUrl(ep)}" data-fallback="${esc(resolveMediaUrl(ep.posterUrl))}" alt="" loading="lazy" decoding="async">
-            ${tag ? `<span class="vh-chip vh-chip-${tag[0]}">${tag[1]}</span>` : ''}
-            <b class="vh-card-num">${ep.episodeOrder || 1}</b>
-            <span class="vh-card-time">${fmtTime(ep.durationSec)}</span>
-            ${ep.completed || ep.watchedPct ? `<span class="vh-card-bar"><span style="width:${ep.completed ? 100 : ep.watchedPct}%"></span></span>` : ''}
-          </span>
-          <span class="vh-card-title">${esc(ep.title)}</span>
-        </button>`;
-    };
-    const chapters = (eps) => {
-        const out = [];
-        for (const ep of eps) {
-            if (!out.length || out[out.length - 1].ten !== ep.chapter) out.push({ ten: ep.chapter, eps: [] });
-            out[out.length - 1].eps.push(ep);
-        }
-        return out.map((c) => `${c.ten ? `<div class="vh-chapter-row"><h4 class="vh-chapter">${esc(c.ten)}</h4>${followBtn(c.eps[0].path)}</div>` : ''}<div class="vh-grid">${c.eps.map(card).join('')}</div>`).join('');
-    };
-    listEl.innerHTML = `<div class="vh-ward-head is-top"><h2>${esc(mon)} ${nam}</h2>${followBtn(`${nam}/${mon}`, `Cả môn ${mon}`)}</div>` + filteredGroups
-        .map((g) => ({ ...g, trai: g.lessons[0].episodes[0].trai }))
-        .map((g) => `
-          <div class="vh-ward-head"><h3>${esc(g.trai)}</h3>${followBtn(`${nam}/${mon}/${g.trai}`, 'Cả trại')}</div>
-          ${g.lessons.map((les) => {
-              const total = all.find((x) => x.lessonId === les.lessonId).episodes.length;
-              const next = les.episodes.find((ep) => !ep.completed) || les.episodes[0];
-              const notes = [
-                  `${les.completedCount}/${total} tập đã xem hết`,
-                  les.episodes.some((ep) => state.fresh.has(ep.id) && !ep.completed) ? '<b style="color:var(--vh-gold)">Có tập mới</b>' : '',
-                  les.dueCount ? `<b style="color:var(--vh-lav)">${les.dueCount} tập cần ôn</b>` : '',
-                  les.needsReturnCount ? `<b style="color:#ff859d">${les.needsReturnCount} tập xem dở</b>` : '',
-              ].filter(Boolean).join(' · ');
-              return `
-          <details class="vh-lesson-card" ${state.libFilter !== 'all' || les.lessonId === openId ? 'open' : ''}>
-            <summary class="vh-lesson-head">
-              <img class="vh-lesson-cover" src="${coverUrl(next)}" data-fallback="${esc(resolveMediaUrl(next.posterUrl))}" alt="" loading="lazy" decoding="async">
-              <span class="vh-lesson-info">
-                <span class="vh-lesson-name">${esc(les.lessonTitle)}</span>
-                <span class="vh-lesson-note">${notes}</span>
-                <span class="vh-lesson-bar"><span style="width:${Math.round((les.completedCount / total) * 100)}%"></span></span>
-              </span>
-              ${followBtn(lessonPath(next))}
-              <i class="fas fa-chevron-down vh-lesson-arrow" aria-hidden="true"></i>
-            </summary>
-            <button type="button" class="vh-btn vh-btn-primary vh-lesson-play js-play-ep" data-lesson="${esc(les.lessonId)}" data-ep="${esc(next.id)}">
-              <i class="fas fa-play" aria-hidden="true"></i> ${les.completedCount ? 'Học tiếp' : 'Bắt đầu'}: tập ${next.episodeOrder}
-            </button>
-            ${chapters(les.episodes)}
-          </details>`;
-          }).join('')}`)
-        .join('');
-
-    listEl.querySelectorAll('.js-play-ep').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            switchTab('feed');
-            renderFeed({ lessonFilter: btn.dataset.lesson, startVideoId: btn.dataset.ep });
-        });
-    });
+/** Vừa có thêm sao: bung ba sao ngay trên phim */
+function popStars(stageEl, v, before) {
+    const n = starsFor(v);
+    if (ARM_LOCKED || !stageEl || n <= before) return;
+    const el = document.createElement('div');
+    el.className = 'vh-star-pop';
+    el.innerHTML = stars(n);
+    stageEl.appendChild(el);
+    setTimeout(() => el.remove(), 1900);
 }
 
+/** Tập nên học kế: bài vừa học còn dở thì tiếp bài đó, không thì tập đầu tiên chưa xem trong mục đang theo dõi */
+function nextUp() {
+    const mine = sortVideosCurriculum(pool());
+    const at = (v) => state.progressMap[v.id]?.lastWatchedAt || 0;
+    const last = mine.reduce((m, v) => (at(v) > (m ? at(m) : 0) ? v : m), null);
+    const left = mine.filter((v) => !isSeen(v));
+    return { v: left.find((v) => v.lessonId === last?.lessonId) || left[0], started: !!last };
+}
+
+/** Trạng thái đáng nói của một tập, không có gì thì để trống */
+function noteOf(v) {
+    const p = state.progressMap[v.id];
+    const pct = Math.round((p?.maxWatchedRatio || 0) * 100);
+    return isReviewDue(p) ? '<b class="is-due">Ôn hôm nay</b>' : !p?.completed && pct ? `<b class="is-part">Dở ${pct}%</b>` : state.fresh.has(v.id) && !p?.completed ? '<b class="is-new">Mới</b>' : '';
+}
+
+/** Một dòng tập trong kết quả tìm và danh sách cần ôn */
+const episodeRow = (v) => `<button type="button" class="vh-row js-play-ep" data-lesson="${esc(v.lessonId)}" data-ep="${esc(v.id)}">
+      <span class="vh-row-img">${cover(v)}</span>
+      <span class="vh-row-txt"><span class="vh-row-title">${esc(v.title)}</span><span class="vh-row-meta">${esc(v.lessonTitle)}</span><span class="vh-row-meta">${stars(starsFor(v))}${noteOf(v)}</span></span>
+    </button>`;
+
+/** Nút duy nhất nổi ở đáy: việc nên làm kế tiếp */
+function paintGo(v, started) {
+    $('#vh-go').innerHTML = v ? `<button type="button" class="js-play-ep" data-lesson="${esc(v.lessonId)}" data-ep="${esc(v.id)}">
+        ${cover(v)}<span><b>${started ? 'Học tiếp' : 'Bắt đầu'}: tập ${v.episodeOrder}</b><span>${esc(v.title)}</span></span><i class="fas fa-play" aria-hidden="true"></i></button>` : '';
+}
+
+/** Trang ngoài là biển đảo: mỗi trại một đảo, mỗi bài một ghim. Bấm ghim thì mở đường đi của bài đó */
+function renderLibrary() {
+    const nav = nextUp();
+    if (!state.lib) {
+        try { state.lib = JSON.parse(localStorage.getItem(LIB_KEY)); } catch (_) {}
+        if (!KHUNG[state.lib?.nam]) state.lib = nav.v ? { nam: nav.v.nam, mon: nav.v.mon } : { nam: 'Y4', mon: 'Nhi' };
+    }
+    const lib = state.lib;
+    const count = {};
+    for (const v of state.videos) if (v.nam === lib.nam) count[v.mon] = (count[v.mon] || 0) + 1;
+    const subjects = [...new Set([...KHUNG[lib.nam], ...Object.keys(count)])];
+    if (!subjects.includes(lib.mon)) lib.mon = Object.keys(count)[0] || subjects[0] || '';
+    const here = sortVideosCurriculum(state.videos).filter((v) => v.nam === lib.nam && v.mon === lib.mon);
+    const list = $('#vh-library-list');
+    const words = bare(state.libQuery).split(/\s+/).filter(Boolean);
+    const page = state.libOpen;
+    $('#vh-lib-home').hidden = !!page;
+    $('#vh-team').hidden = !!page || words.length > 0;
+    if (page) return renderLessonPage(list, page);
+
+    paintGo(words.length ? null : nav.v, nav.started);
+    paintPicker(subjects, count, here);
+    paintTeam();
+
+    if (words.length) {
+        const found = sortVideosCurriculum(state.videos).filter((v) => { const t = bare(`${v.title} ${v.lessonTitle} ${v.chapter || ''} ${v.trai} ${v.mon}`); return words.every((w) => t.includes(w)); });
+        list.innerHTML = found.length ? `<p class="vh-count">${found.length} tập</p><div class="vh-rows">${found.map(episodeRow).join('')}</div>` : '<p class="vh-none">Không tìm thấy tập nào</p>';
+        return;
+    }
+    const due = pool().filter((v) => isReviewDue(state.progressMap[v.id])).length;
+    const dueBtn = due ? `<button type="button" class="vh-due" data-open="due"><i class="fas fa-brain" aria-hidden="true"></i><span><b>${due} tập</b> cần ôn hôm nay</span><i class="fas fa-chevron-right" aria-hidden="true"></i></button>` : '';
+    if (!here.length) {
+        const name = lib.mon || lib.nam;
+        list.innerHTML = `${dueBtn}<div class="vh-isle is-empty"><img class="vh-isle-pet" src="${STICKER_DIR}be-ngu.webp" alt=""><b>Đảo ${esc(name)} chưa có phim</b><p>Theo dõi trước, có phim mới là lên luồng.</p>${followBtn(lib.mon ? `${lib.nam}/${lib.mon}` : lib.nam, `Theo dõi ${name}`)}</div>`;
+        return;
+    }
+    const pin = (eps) => {
+        const got = sumStars(eps);
+        const fresh = eps.some((v) => state.fresh.has(v.id) && !isSeen(v));
+        return `<button type="button" class="vh-pin" data-open="${esc(eps[0].lessonId)}">
+            <span class="vh-pin-img" style="--p:${Math.round((got / (eps.length * 3)) * 100)}%">${cover(eps.find((v) => !isSeen(v)) || eps[0])}
+              ${eps[0].lessonId === nav.v?.lessonId ? `<img class="vh-me" src="${HERO_PET}" alt="Bạn đang ở đây">` : ''}${fresh ? '<em>Mới</em>' : ''}${!ARM_LOCKED && isFollowed(state.follows, lessonPath(eps[0])) ? '<i class="fas fa-check" role="img" aria-label="Đang theo dõi"></i>' : ''}</span>
+            <span class="vh-pin-name">${esc(eps[0].lessonTitle)}</span>${starCount(eps)}
+          </button>`;
+    };
+    list.innerHTML = `${dueBtn}<div class="vh-sea">${[...new Set(here.map((v) => v.trai))].map((trai) => {
+        const inWard = here.filter((v) => v.trai === trai);
+        const ids = [...new Set(inWard.map((v) => v.lessonId))];
+        return `<section class="vh-isle">
+            <img class="vh-isle-pet" src="${petOf(trai)}" alt="">
+            <div class="vh-isle-head"><h3>${esc(trai)}</h3>${followBtn(`${lib.nam}/${lib.mon}/${trai}`, 'Theo dõi')}</div>
+            <div class="vh-pins">${ids.map((id) => pin(inWard.filter((v) => v.lessonId === id))).join('')}</div>
+          </section>`;
+    }).join('')}</div>`;
+}
+
+/** Bảng chọn năm, môn và các mục đang theo dõi: bình thường gập lại thành một dòng "Nhi Y4" */
+function paintPicker(subjects, count, here) {
+    const { nam, mon } = state.lib;
+    $('#vh-pick-btn').innerHTML = `<span>${esc(mon ? `${mon} ${nam}` : nam)}</span><i class="fas fa-chevron-down" aria-hidden="true"></i>`;
+    $('#vh-total').innerHTML = here.length ? starCount(here) : '';
+    const names = Object.fromEntries(state.videos.map((v) => [v.lessonId, v.lessonTitle]));
+    const label = (path) => {
+        const [y, m, trai, bai, phan] = path.split('/');
+        return phan || names[bai] || bai || trai || (m ? `${m} ${y}` : y);
+    };
+    $('#vh-picker').innerHTML = `
+      <div class="vh-seg vh-years" role="group" aria-label="Năm học">${Object.keys(KHUNG).map((y) => `<button type="button" data-year="${y}" aria-pressed="${y === nam}" class="${y === nam ? 'is-on' : ''} ${state.videos.some((v) => v.nam === y) ? '' : 'is-empty'}">${y}</button>`).join('')}</div>
+      ${subjects.length ? subjects.map((m) => `<div class="vh-pick-row"><button type="button" class="${m === mon ? 'is-on' : ''}" data-subject="${esc(m)}" aria-pressed="${m === mon}"><b>${esc(m)}</b><span>${count[m] ? `${count[m]} tập` : 'Chưa có phim'}</span></button>${followBtn(`${nam}/${m}`, 'Theo dõi')}</div>`).join('') : `<div class="vh-pick-row"><button type="button" disabled><b>${nam}</b><span>Chưa có phim</span></button>${followBtn(nam, 'Theo dõi')}</div>`}
+      ${state.follows.length && !ARM_LOCKED ? `<div class="vh-pick-follow"><span>Đang theo dõi</span>${state.follows.map((p) => `<button type="button" data-unfollow="${esc(p)}" aria-label="Bỏ theo dõi ${esc(label(p))}"><span>${esc(label(p))}</span><i class="fas fa-times" aria-hidden="true"></i></button>`).join('')}${state.follows.length > 1 ? '<button type="button" class="is-clear" data-unfollow="">Bỏ hết</button>' : ''}</div>` : ''}${homeLink}`;
+}
+
+/** Trang riêng của một bài: đường đi qua từng chặng (phần), mỗi tập một trạm có sao. 'due' = danh sách cần ôn */
+function renderLessonPage(list, id) {
+    const back = (label) => `<button type="button" class="vh-back" data-close><i class="fas fa-chevron-left" aria-hidden="true"></i> ${esc(label)}</button>`;
+    if (id === 'due') {
+        const due = pool().filter((v) => isReviewDue(state.progressMap[v.id])).sort((a, b) => state.progressMap[a.id].dueAt - state.progressMap[b.id].dueAt);
+        paintGo(null);
+        list.innerHTML = `${back('Bản đồ')}<h2 class="vh-page-title">Cần ôn hôm nay</h2>${due.length ? `<div class="vh-rows">${due.map(episodeRow).join('')}</div>` : '<p class="vh-none">Ôn xong hết rồi</p>'}`;
+        return;
+    }
+    const eps = sortVideosCurriculum(state.videos).filter((v) => v.lessonId === id);
+    if (!eps.length) { state.libOpen = null; return renderLibrary(); }
+    const cur = eps.findIndex((v) => !isSeen(v));
+    paintGo(eps[Math.max(0, cur)], cur !== 0);
+    list.innerHTML = `${back('Bản đồ')}
+      <div class="vh-lesson-page">
+        <header class="vh-lesson-top">
+          <img src="${petOf(eps[0].trai)}" alt="">
+          <div><h2 class="vh-page-title">${esc(eps[0].lessonTitle)}</h2>
+          <div class="vh-lesson-acts">${starCount(eps)}${followBtn(lessonPath(eps[0]), 'Theo dõi')}</div>
+          <p class="vh-star-rule">Xem hết <b>1 sao</b>, đúng nửa số câu <b>2 sao</b>, đúng hết <b>3 sao</b></p></div>
+        </header>
+        ${questMap(eps, cur)}
+      </div>`;
+}
+
+const ROAD_X = [25, 38, 62, 75, 62, 38]; // % bề ngang, chừa nửa kia cho tên tập
+const ROAD_STEP = 118;
+
+function questMap(eps, cur) {
+    const parts = [];
+    for (const v of eps) {
+        if (!parts.length || parts[parts.length - 1][0].chapter !== v.chapter) parts.push([]);
+        parts[parts.length - 1].push(v);
+    }
+    const stops = [];
+    let y = 0;
+    const lands = parts.map((c, i) => {
+        const top = y;
+        y += 150;
+        for (const v of c) { stops.push({ v, x: ROAD_X[stops.length % ROAD_X.length], y }); y += ROAD_STEP; }
+        y -= 34;
+        const n = Math.floor(sumStars(c) / c.length); // đủ ba sao khi mọi tập trong chặng đều ba sao
+        return `<section class="vh-land" style="--c:${i % 6};top:${top}px;height:${y - top + 60}px"><div class="vh-sign ${n === 3 ? 'is-full' : ''}"><span><small>Chặng ${i + 1}</small><b>${esc(c[0].chapter || 'Các tập')}</b></span>${stars(n, 'is-big')}${c[0].chapter ? followBtn(c[0].path) : ''}</div></section>`;
+    }).join('');
+    const end = { x: 50, y: y + 90 };
+    const height = end.y + 130;
+    const road = (pts) => pts.map((p, i) => (i ? `C${pts[i - 1].x} ${(pts[i - 1].y + p.y) / 2} ${p.x} ${(pts[i - 1].y + p.y) / 2} ${p.x} ${p.y}` : `M${p.x} ${p.y}`)).join('');
+    const all = [...stops, end];
+    const walked = cur < 0 ? all : stops.slice(0, cur + 1);
+    const full = sumStars(eps) === eps.length * 3;
+    return `<div class="vh-quest" style="height:${height}px">
+        ${lands}
+        <section class="vh-land is-goal" style="top:${y}px;height:${height - y}px"></section>
+        <svg viewBox="0 0 100 ${height}" preserveAspectRatio="none" aria-hidden="true"><path class="vh-road-edge" d="${road(all)}"/><path class="vh-road" d="${road(all)}"/>${walked.length > 1 ? `<path class="vh-road-done" d="${road(walked)}"/>` : ''}<path class="vh-road-dash" d="${road(all)}"/></svg>
+        ${stops.map(({ v, x, y: at }, i) => {
+            const left = x < 50;
+            const won = countSolved(v, state.progressMap[v.id]);
+            return `<button type="button" class="vh-stop js-play-ep ${i === cur ? 'is-now' : ''} ${isSeen(v) ? 'is-seen' : ''} ${left ? '' : 'is-right'}" style="top:${at - 52}px;--x:${left ? x : 100 - x}%" data-lesson="${esc(v.lessonId)}" data-ep="${esc(v.id)}">
+              <span class="vh-stop-img">${cover(v)}<i>${v.episodeOrder}</i>${won.total && won.solved === won.total && quizOn() ? `<img class="vh-stop-pet" src="${STICKER_DIR}${stickerOf(v)[0]}.webp" alt="${esc(stickerOf(v)[1])}">` : ''}</span>
+              ${i === cur ? `<img class="vh-me" src="${HERO_PET}" alt="Bạn đang ở đây">` : ''}
+              <span class="vh-stop-txt"><b>${esc(v.title)}</b><span>${stars(starsFor(v))}${noteOf(v)}</span></span>
+            </button>`;
+        }).join('')}
+        <div class="vh-goal" style="top:${end.y - 56}px"><img src="${petOf(eps[0].trai)}" alt=""><b>${full ? 'Trọn vẹn 3 sao mọi trạm!' : cur < 0 ? 'Đã về đích, còn sao để gom' : 'Đích đến'}</b></div>
+      </div>`;
+}
+
+/** Đội bạn sưu tầm, cuối trang */
+function paintTeam() {
+    const team = new Set(state.videos.filter((v) => { const c = countSolved(v, state.progressMap[v.id]); return c.total && c.solved === c.total; }).map((v) => stickerOf(v)[0]));
+    $('#vh-team').innerHTML = quizOn() ? `<div class="vh-team">
+        <b>Đội của bạn ${team.size}/${STICKERS.length}</b><span>Giải hết câu của một tập là có thêm một bạn</span>
+        <div>${STICKERS.map(([f, n]) => `<img src="${STICKER_DIR}${f}.webp" alt="${team.has(f) ? esc(n) : 'Chưa có'}" title="${team.has(f) ? esc(n) : 'Chưa có'}" loading="lazy" class="${team.has(f) ? '' : 'is-off'}">`).join('')}</div>
+      </div>` : '';
+}
+
+const libScroll = $('#view-library .vh-page-scroll');
+let libTop = 0; // mở bài rồi quay ra: về đúng chỗ đang xem
+function closeLessonPage() {
+    state.libOpen = null;
+    renderLibrary();
+    libScroll.scrollTop = libTop;
+}
+function togglePicker(open = $('#vh-picker').hidden) {
+    $('#vh-picker').hidden = !open;
+    $('#vh-pick-btn').setAttribute('aria-expanded', String(open));
+}
+// Nút lùi của điện thoại: đang xem phim thì về lại trang bài, đang ở trang bài thì về danh sách
+window.addEventListener('popstate', () => {
+    if (!state.libOpen) return;
+    if (state.activeTab === 'feed') switchTab('library');
+    else closeLessonPage();
+});
+
+$('#vh-pick-btn').addEventListener('click', () => togglePicker());
 $('#view-library').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-year], [data-subject]');
+    const b = e.target.closest('.js-play-ep, [data-open], [data-close], [data-year], [data-subject]');
     if (!b) return;
-    state.lib = b.dataset.year ? { nam: b.dataset.year, mon: '' } : { ...state.lib, mon: b.dataset.subject };
+    const d = b.dataset;
+    if (d.ep) {
+        switchTab('feed');
+        return renderFeed({ lessonFilter: d.lesson, startVideoId: d.ep });
+    }
+    if (d.open) {
+        libTop = libScroll.scrollTop;
+        state.libOpen = d.open;
+        history.pushState({ vhLesson: d.open }, '');
+        renderLibrary();
+        // Mở ra là thấy ngay trạm đang học
+        const now = $('#view-library .vh-stop.is-now');
+        libScroll.scrollTop = now && now.previousElementSibling?.matches('.vh-stop') ? now.getBoundingClientRect().top + libScroll.scrollTop - innerHeight * 0.42 : 0;
+        return;
+    }
+    if (d.close !== undefined) return history.state?.vhLesson ? history.back() : closeLessonPage();
+    if (d.year) state.lib = { nam: d.year };
+    if (d.subject) { state.lib = { nam: state.lib.nam, mon: d.subject }; togglePicker(false); }
     renderLibrary();
     try { localStorage.setItem(LIB_KEY, JSON.stringify(state.lib)); } catch (_) {}
 });
-
-$('#vh-btn-resume-smart').addEventListener('click', () => {
-    switchTab('feed');
-    renderFeed({ lessonFilter: null });
+$('#vh-search').addEventListener('input', (e) => {
+    state.libQuery = e.target.value;
+    togglePicker(false);
+    renderLibrary();
 });
 
 $('#vh-btn-prev')?.addEventListener('click', () => {
@@ -1961,14 +2043,6 @@ $('#vh-btn-prev')?.addEventListener('click', () => {
 $('#vh-btn-next')?.addEventListener('click', () => {
     const nextEl = scroller.children[state.activeSlotIdx + 1];
     if (nextEl) nextEl.scrollIntoView({ behavior: 'smooth' });
-});
-
-document.querySelectorAll('#vh-lib-filters .vh-filter-chip').forEach((chip) => {
-    chip.addEventListener('click', () => {
-        state.libFilter = chip.dataset.filter || 'all';
-        document.querySelectorAll('#vh-lib-filters .vh-filter-chip').forEach((c) => c.classList.toggle('is-active', c === chip));
-        renderLibrary();
-    });
 });
 
 /* ==================== TAB 3: BẢNG ĐIỀU KHIỂN NCKH QUỐC TẾ ==================== */

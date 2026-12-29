@@ -249,6 +249,13 @@ export function countSolved(video, prog) {
     return { solved: bank.filter((q) => solved.includes(q.id)).length, total: bank.length };
 }
 
+/** Sao của một tập: xem hết, giải đúng nửa số câu, giải hết câu, mỗi việc một sao. Tập không có câu hỏi thì xem hết là đủ ba */
+export function starsOf(video, prog) {
+    const { solved, total } = countSolved(video, prog);
+    const seen = prog?.completed ? 1 : 0;
+    return total ? seen + (solved && solved * 2 >= total ? 1 : 0) + (solved === total ? 1 : 0) : seen * 3;
+}
+
 /** Câu cho lượt xem này: câu chưa giải trước, trong đó câu lâu chưa hỏi nhất lên đầu. Giải hết rồi thì xoay vòng để ôn. */
 export function pickQuestion(video, prog) {
     const bank = getQuestionBank(video);
