@@ -22,8 +22,8 @@ let want = null; // bài nên đang phát
 let playing = null; // { name, src, vol }
 let muted = () => false;
 
-/** Mạng chập thì tải lại, đừng để cả buổi im tiếng */
-const load = (name, tries = 3) => fetch(`${DIR}${name}.mp3`, { signal: AbortSignal.timeout?.(8000) })
+/** credentials omit = trình duyệt mở đường truyền riêng: đi chung với phim đang tải dở thì nhạc kẹt, có lúc câm hẳn. Mạng chập thì tải lại */
+const load = (name, tries = 3) => fetch(`${DIR}${name}.mp3`, { credentials: 'omit', signal: AbortSignal.timeout?.(8000) })
     .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
     .catch((e) => { if (tries < 2) throw e; return new Promise((ok) => setTimeout(ok, 800)).then(() => load(name, tries - 1)); });
 const tieng = load('tieng').catch(() => null); // tải sẵn để cú chạm đầu tiên đã có tiếng; thiếu thì web vẫn chạy
