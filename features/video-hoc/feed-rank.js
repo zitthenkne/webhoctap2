@@ -90,12 +90,12 @@ export function planFeed({
     const due = quiet ? [] : ordered.filter((v) => isReviewDue(prog(v), nowMs) && !used.has(v.id) && !isCool(v.lessonId)).sort((a, b) => prog(a).dueAt - prog(b).dueAt);
     const pushDue = () => push(due.shift(), 'review', 'Đến hạn ôn');
 
-    const score = (l, last) =>
+    const score = (l, last, lately) =>
         tasteOf(taste[l.id], nowMs)
         + (l.lastAt === recentAt && nowMs - l.lastAt < 2 * DAY_MS ? 0.6 : 0) // nối tiếp bài đang học dở
         + (l.seen / l.all >= 0.7 ? 0.4 : 0) // gần xong cả bài
         + (prog(l.queue[0])?.maxWatchedRatio >= 0.4 ? 0.3 : 0) // tập kế đang xem dở quá nửa
-        - (l.id === last ? 1.2 : 0) // vừa phát một mạch rồi, cho bài khác lên
+        - (l.id === last ? 1.2 : lately.has(l.id) ? 0.9 : 0) // mới lên gần đây thì nhường, khỏi đảo qua lại hai bài
         - l.i * 0.05
         + (quiet ? 0 : rng() * 0.5); // chừa chỗ cho bài ít gặp
 
@@ -104,7 +104,8 @@ export function planFeed({
         const open = [...lessons.values()].filter((l) => l.queue.length && !isCool(l.id));
         if (!open.length) break;
         const last = (out[out.length - 1] || feed[feed.length - 1])?.video.lessonId;
-        const best = open.map((l) => ({ l, s: score(l, last) })).reduce((a, b) => (b.s > a.s ? b : a)).l;
+        const lately = new Set([...feed.slice(-8), ...out].slice(-8).map((s) => s.video.lessonId));
+        const best = open.map((l) => ({ l, s: score(l, last, lately) })).reduce((a, b) => (b.s > a.s ? b : a)).l;
         const t = tasteOf(taste[best.id], nowMs);
         const run = quiet ? Infinity : t > 0.8 ? 5 : t < 0 ? 2 : 3;
         for (let n = 0; n < run && best.queue.length; n++) {

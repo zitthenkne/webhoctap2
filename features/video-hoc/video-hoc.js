@@ -1782,9 +1782,56 @@ const bare = (t) => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').repl
 const cover = (v, cls = '') => `<img class="${cls}" src="${coverUrl(v)}" data-fallback="${esc(resolveMediaUrl(v.posterUrl))}" alt="" loading="lazy" decoding="async">`;
 const isSeen = (v) => !!state.progressMap[v.id]?.completed;
 /** Nhân vật canh đảo của từng trại, lấy trong bộ sưu tầm */
-const WARD_PETS = [[/hô hấp|phổi/i, 'phoi-hit-tho'], [/tiêu hóa|dinh dưỡng/i, 'ruot-nhu-dong'], [/huyết/i, 'hong-cau-cho-oxy'], [/thận|niệu/i, 'than-khoe'], [/tim/i, 'tim-khoe'], [/thần kinh/i, 'nao-suy-nghi'], [/gan|mật/i, 'gan-tui-mat'], [/nhiễm/i, 'bach-cau-duoi-khuan'], [/sản|sơ sinh/i, 'be-ngu']];
-const petOf = (trai) => `${STICKER_DIR}${(WARD_PETS.find(([re]) => re.test(trai)) || [0, 'gau-bac-si-vay'])[1]}.webp`;
-const HERO_PET = `${STICKER_DIR}tho-nhay-mung.webp`; // người chơi
+/** Hình bản đồ: đảo, biển, đồ vật (Banana vẽ); nhân vật là dải 8 khung lấy từ kho pixel */
+const MAP_DIR = '../../assets/ban-do/';
+const WARD_ART = [ // trại → [nhân vật, đảo]
+    [/hô hấp|phổi/i, 'phoi-hit-tho', 'dao-chung'], [/tiêu hóa|dinh dưỡng/i, 'ruot-nhu-dong', 'dao-tieu-hoa'],
+    [/huyết/i, 'hong-cau-cho-oxy', 'dao-huyet-hoc'], [/thận|niệu/i, 'than-khoe', 'dao-than'],
+];
+const artOf = (trai) => WARD_ART.find(([re]) => re.test(trai)) || [0, 'gau-bac-si-vay', 'dao-chung'];
+const SPRITE_W = { 'phoi-hit-tho': 134, 'ruot-nhu-dong': 119, 'hong-cau-cho-oxy': 131, 'than-khoe': 122, 'gau-bac-si-vay': 109, 'soc-ngu-gat': 140, 'soc-co-vu': 136, 'tho-nhay-mung': 100, 'vit-zit-nhay-mung': 110, 'virus-lo-lung': 143 };
+const sprite = (name, cls = '', label = '') => `<span class="vh-nv ${cls}" style="--w:${SPRITE_W[name]};background-image:url(${MAP_DIR}nv-${name}.webp)" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'}></span>`;
+/** Ô trong tờ đồ vật / cây cối (4 cột, 3 hàng) */
+const DO = { ruong: 0, ruongMo: 1, thuyen: 2, may: 3, ca: 7, chai: 8, phao: 9, lua: 10, sanHo: 11 };
+const tile = (sheet, n, cls = '', style = '') => `<span class="vh-do is-${sheet} ${cls}" style="--cx:${n % 4};--cy:${n >> 2};${style}" aria-hidden="true"></span>`;
+
+/** Bạn đồng hành: [nhân vật, tên, số rương cần mở] */
+const HEROES = [['tho-nhay-mung', 'Thỏ', 0], ['vit-zit-nhay-mung', 'Vịt', 1], ['soc-co-vu', 'Sóc', 3], ['gau-bac-si-vay', 'Gấu bác sĩ', 6], ['virus-lo-lung', 'Virus', 10]];
+const GAME_KEY = 'vh_game_v1'; // rương đã mở và bạn đồng hành đang chọn, theo máy
+const gameKey = () => `${GAME_KEY}::${state.user?.uid || 'guest'}`;
+function game() {
+    try { const g = JSON.parse(localStorage.getItem(gameKey())); if (Array.isArray(g?.open)) return g; } catch (_) {}
+    return { open: [], hero: HEROES[0][0] };
+}
+const saveGame = (g) => { try { localStorage.setItem(gameKey(), JSON.stringify(g)); } catch (_) {} };
+const heroNow = () => { const g = game(); return (HEROES.find(([f, , need]) => f === g.hero && g.open.length >= need) || HEROES[0])[0]; };
+
+/** Mở rương cuối chặng: ghi lại, bật bảng thưởng */
+function openChest(id) {
+    const g = game();
+    if (g.open.includes(id)) return;
+    g.open.push(id);
+    const won = HEROES.find(([, , need]) => need === g.open.length);
+    if (won) g.hero = won[0];
+    saveGame(g);
+    renderLibrary();
+    const next = HEROES.find(([, , need]) => need > g.open.length);
+    const box = document.createElement('div');
+    box.className = 'vh-loot';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-label', 'Mở rương');
+    box.innerHTML = `<div class="vh-loot-box">${tile('do', DO.ruongMo, 'vh-loot-chest')}${won ? sprite(won[0], 'vh-loot-nv') : ''}
+        <b>${won ? `${esc(won[1])} nhập đội!` : `Rương thứ ${g.open.length}!`}</b>
+        <span>${won ? 'Bạn mới sẽ đi cùng trên bản đồ.' : next ? `Còn ${next[2] - g.open.length} rương nữa là có ${esc(next[1])}.` : 'Đã đủ mọi bạn đồng hành.'}</span>
+        <button type="button">Đi tiếp</button></div>${Array.from({ length: 14 }, (_, i) => `<i style="--a:${i * 26}deg;--d:${(i % 4) * 0.06}s"></i>`).join('')}`;
+    const back = document.activeElement;
+    const close = () => { box.remove(); document.removeEventListener('keydown', onKey); back?.focus?.(); };
+    const onKey = (e) => { if (e.key === 'Escape') close(); else if (e.key === 'Tab') e.preventDefault(); };
+    box.addEventListener('click', (e) => { if (e.target === box || e.target.closest('button')) close(); });
+    document.addEventListener('keydown', onKey);
+    $('#view-library').appendChild(box);
+    box.querySelector('button').focus();
+}
 
 const starsFor = (v) => starsOf(v, state.progressMap[v.id]);
 const sumStars = (list) => list.reduce((n, v) => n + starsFor(v), 0);
@@ -1863,7 +1910,7 @@ function renderLibrary() {
     const dueBtn = due ? `<button type="button" class="vh-due" data-open="due"><i class="fas fa-brain" aria-hidden="true"></i><span><b>${due} tập</b> cần ôn hôm nay</span><i class="fas fa-chevron-right" aria-hidden="true"></i></button>` : '';
     if (!here.length) {
         const name = lib.mon || lib.nam;
-        list.innerHTML = `${dueBtn}<div class="vh-isle is-empty"><img class="vh-isle-pet" src="${STICKER_DIR}be-ngu.webp" alt=""><b>Đảo ${esc(name)} chưa có phim</b><p>Theo dõi trước, có phim mới là lên luồng.</p>${followBtn(lib.mon ? `${lib.nam}/${lib.mon}` : lib.nam, `Theo dõi ${name}`)}</div>`;
+        list.innerHTML = `${dueBtn}<div class="vh-isle is-empty" style="--dao:url(${MAP_DIR}dao-ngu.webp)">${sprite('soc-ngu-gat', 'vh-isle-pet')}<b>Đảo ${esc(name)} chưa có phim</b><p>Theo dõi trước, có phim mới là lên luồng.</p>${followBtn(lib.mon ? `${lib.nam}/${lib.mon}` : lib.nam, `Theo dõi ${name}`)}</div>`;
         return;
     }
     const pin = (eps) => {
@@ -1871,15 +1918,17 @@ function renderLibrary() {
         const fresh = eps.some((v) => state.fresh.has(v.id) && !isSeen(v));
         return `<button type="button" class="vh-pin" data-open="${esc(eps[0].lessonId)}">
             <span class="vh-pin-img" style="--p:${Math.round((got / (eps.length * 3)) * 100)}%">${cover(eps.find((v) => !isSeen(v)) || eps[0])}
-              ${eps[0].lessonId === nav.v?.lessonId ? `<img class="vh-me" src="${HERO_PET}" alt="Bạn đang ở đây">` : ''}${fresh ? '<em>Mới</em>' : ''}${!ARM_LOCKED && isFollowed(state.follows, lessonPath(eps[0])) ? '<i class="fas fa-check" role="img" aria-label="Đang theo dõi"></i>' : ''}</span>
+              ${eps[0].lessonId === nav.v?.lessonId ? sprite(heroNow(), 'vh-me', 'Bạn đang ở đây') : ''}${fresh ? '<em>Mới</em>' : ''}${!ARM_LOCKED && isFollowed(state.follows, lessonPath(eps[0])) ? '<i class="fas fa-check" role="img" aria-label="Đang theo dõi"></i>' : ''}</span>
             <span class="vh-pin-name">${esc(eps[0].lessonTitle)}</span>${starCount(eps)}
           </button>`;
     };
-    list.innerHTML = `${dueBtn}<div class="vh-sea">${[...new Set(here.map((v) => v.trai))].map((trai) => {
+    const nearby = [DO.thuyen, DO.ca, DO.phao, DO.sanHo, DO.chai];
+    list.innerHTML = `${dueBtn}<div class="vh-sea">${[0, 1, 2].map((i) => tile('do', DO.may, 'vh-cloud', `--i:${i}`)).join('')}${[...new Set(here.map((v) => v.trai))].map((trai, k) => {
         const inWard = here.filter((v) => v.trai === trai);
         const ids = [...new Set(inWard.map((v) => v.lessonId))];
-        return `<section class="vh-isle">
-            <img class="vh-isle-pet" src="${petOf(trai)}" alt="">
+        const [, pet, dao] = artOf(trai);
+        return `<section class="vh-isle" style="--dao:url(${MAP_DIR}${dao}.webp)">
+            ${sprite(pet, 'vh-isle-pet')}${tile('do', nearby[k % nearby.length], 'vh-float')}
             <div class="vh-isle-head"><h3>${esc(trai)}</h3>${followBtn(`${lib.nam}/${lib.mon}/${trai}`, 'Theo dõi')}</div>
             <div class="vh-pins">${ids.map((id) => pin(inWard.filter((v) => v.lessonId === id))).join('')}</div>
           </section>`;
@@ -1918,7 +1967,7 @@ function renderLessonPage(list, id) {
     list.innerHTML = `${back('Bản đồ')}
       <div class="vh-lesson-page">
         <header class="vh-lesson-top">
-          <img src="${petOf(eps[0].trai)}" alt="">
+          ${sprite(artOf(eps[0].trai)[1])}
           <div><h2 class="vh-page-title">${esc(eps[0].lessonTitle)}</h2>
           <div class="vh-lesson-acts">${starCount(eps)}${followBtn(lessonPath(eps[0]), 'Theo dõi')}</div>
           <p class="vh-star-rule">Xem hết <b>1 sao</b>, đúng nửa số câu <b>2 sao</b>, đúng hết <b>3 sao</b></p></div>
@@ -1936,46 +1985,59 @@ function questMap(eps, cur) {
         if (!parts.length || parts[parts.length - 1][0].chapter !== v.chapter) parts.push([]);
         parts[parts.length - 1].push(v);
     }
-    const stops = [];
+    const stops = [], chests = [], trail = []; // trail: mọi điểm con đường đi qua, kể cả rương
+    const opened = game().open;
     let y = 0;
     const lands = parts.map((c, i) => {
         const top = y;
         y += 150;
-        for (const v of c) { stops.push({ v, x: ROAD_X[stops.length % ROAD_X.length], y }); y += ROAD_STEP; }
-        y -= 34;
+        for (const v of c) { const stop = { v, x: ROAD_X[stops.length % ROAD_X.length], y, c: i % 6 }; stops.push(stop); trail.push(stop); y += ROAD_STEP; }
+        const chest = { x: 50, y: y + 4, id: `${c[0].lessonId}/${c[0].chapter || ''}`, left: c.filter((v) => !isSeen(v)).length };
+        chests.push(chest); trail.push(chest);
+        y += 84;
         const n = Math.floor(sumStars(c) / c.length); // đủ ba sao khi mọi tập trong chặng đều ba sao
-        return `<section class="vh-land" style="--c:${i % 6};top:${top}px;height:${y - top + 60}px"><div class="vh-sign ${n === 3 ? 'is-full' : ''}"><span><small>Chặng ${i + 1}</small><b>${esc(c[0].chapter || 'Các tập')}</b></span>${stars(n, 'is-big')}${c[0].chapter ? followBtn(c[0].path) : ''}</div></section>`;
+        return `<section class="vh-land" style="--c:${i % 6};top:${top}px;height:${y - top + 60}px"></section><div class="vh-sign ${n === 3 ? 'is-full' : ''}" style="top:${top + 34}px"><span><small>Chặng ${i + 1}</small><b>${esc(c[0].chapter || 'Các tập')}</b></span>${stars(n, 'is-big')}${c[0].chapter ? followBtn(c[0].path) : ''}</div>`;
     }).join('');
-    const end = { x: 50, y: y + 90 };
-    const height = end.y + 130;
+    const end = { x: 50, y: y + 150 };
+    const height = end.y + 132;
     const road = (pts) => pts.map((p, i) => (i ? `C${pts[i - 1].x} ${(pts[i - 1].y + p.y) / 2} ${p.x} ${(pts[i - 1].y + p.y) / 2} ${p.x} ${p.y}` : `M${p.x} ${p.y}`)).join('');
-    const all = [...stops, end];
-    const walked = cur < 0 ? all : stops.slice(0, cur + 1);
+    const all = [...trail, end];
+    const walked = cur < 0 ? all : trail.slice(0, trail.indexOf(stops[cur]) + 1);
     const full = sumStars(eps) === eps.length * 3;
     return `<div class="vh-quest" style="height:${height}px">
         ${lands}
         <section class="vh-land is-goal" style="top:${y}px;height:${height - y}px"></section>
         <svg viewBox="0 0 100 ${height}" preserveAspectRatio="none" aria-hidden="true"><path class="vh-road-edge" d="${road(all)}"/><path class="vh-road" d="${road(all)}"/>${walked.length > 1 ? `<path class="vh-road-done" d="${road(walked)}"/>` : ''}<path class="vh-road-dash" d="${road(all)}"/></svg>
+        ${stops.map(({ x, y: at, c }, i) => tile('cay', c * 2 + (i % 2), 'vh-tree', `top:${at + 14}px;${x < 50 ? 'left' : 'right'}:${x === 25 || x === 75 ? 2 : 5}%`)).join('')}
+        ${chests.map((c) => {
+            const done = opened.includes(c.id);
+            const ready = !done && !c.left;
+            return `<button type="button" class="vh-chest ${ready ? 'is-ready' : ''}" style="top:${c.y - 46}px" ${ready ? `data-chest="${esc(c.id)}"` : 'disabled'}>${tile('do', done ? DO.ruongMo : DO.ruong)}<b>${done ? 'Đã mở' : ready ? 'Mở rương!' : `Còn ${c.left} tập`}</b></button>`;
+        }).join('')}
         ${stops.map(({ v, x, y: at }, i) => {
             const left = x < 50;
             const won = countSolved(v, state.progressMap[v.id]);
             return `<button type="button" class="vh-stop js-play-ep ${i === cur ? 'is-now' : ''} ${isSeen(v) ? 'is-seen' : ''} ${left ? '' : 'is-right'}" style="top:${at - 52}px;--x:${left ? x : 100 - x}%" data-lesson="${esc(v.lessonId)}" data-ep="${esc(v.id)}">
               <span class="vh-stop-img">${cover(v)}<i>${v.episodeOrder}</i>${won.total && won.solved === won.total && quizOn() ? `<img class="vh-stop-pet" src="${STICKER_DIR}${stickerOf(v)[0]}.webp" alt="${esc(stickerOf(v)[1])}">` : ''}</span>
-              ${i === cur ? `<img class="vh-me" src="${HERO_PET}" alt="Bạn đang ở đây">` : ''}
+              ${i === cur ? sprite(heroNow(), 'vh-me', 'Bạn đang ở đây') : ''}
               <span class="vh-stop-txt"><b>${esc(v.title)}</b><span>${stars(starsFor(v))}${noteOf(v)}</span></span>
             </button>`;
         }).join('')}
-        <div class="vh-goal" style="top:${end.y - 56}px"><img src="${petOf(eps[0].trai)}" alt=""><b>${full ? 'Trọn vẹn 3 sao mọi trạm!' : cur < 0 ? 'Đã về đích, còn sao để gom' : 'Đích đến'}</b></div>
+        <div class="vh-goal" style="top:${end.y - 150}px"><img src="${MAP_DIR}lau-dai.webp" alt="" loading="lazy">${sprite(artOf(eps[0].trai)[1])}<b>${full ? 'Trọn vẹn 3 sao mọi trạm!' : cur < 0 ? 'Đã về đích, còn sao để gom' : 'Đích đến'}</b></div>
       </div>`;
 }
 
 /** Đội bạn sưu tầm, cuối trang */
 function paintTeam() {
     const team = new Set(state.videos.filter((v) => { const c = countSolved(v, state.progressMap[v.id]); return c.total && c.solved === c.total; }).map((v) => stickerOf(v)[0]));
-    $('#vh-team').innerHTML = quizOn() ? `<div class="vh-team">
+    const g = game();
+    const now = heroNow();
+    $('#vh-team').innerHTML = `<div class="vh-team vh-heroes"><b>Bạn đồng hành</b><span>Xem hết một chặng là được mở rương, gom rương để có bạn mới</span>
+        <div>${HEROES.map(([f, n, need]) => { const has = g.open.length >= need; return `<button type="button" data-hero="${f}" aria-pressed="${f === now}" class="${f === now ? 'is-on' : ''}" ${has ? '' : 'disabled'}>${sprite(f, has ? '' : 'is-off')}<small>${has ? esc(n) : `${need} rương`}</small></button>`; }).join('')}</div>
+      </div>` + (quizOn() ? `<div class="vh-team">
         <b>Đội của bạn ${team.size}/${STICKERS.length}</b><span>Giải hết câu của một tập là có thêm một bạn</span>
         <div>${STICKERS.map(([f, n]) => `<img src="${STICKER_DIR}${f}.webp" alt="${team.has(f) ? esc(n) : 'Chưa có'}" title="${team.has(f) ? esc(n) : 'Chưa có'}" loading="lazy" class="${team.has(f) ? '' : 'is-off'}">`).join('')}</div>
-      </div>` : '';
+      </div>` : '');
 }
 
 const libScroll = $('#view-library .vh-page-scroll');
@@ -1998,7 +2060,7 @@ window.addEventListener('popstate', () => {
 
 $('#vh-pick-btn').addEventListener('click', () => togglePicker());
 $('#view-library').addEventListener('click', (e) => {
-    const b = e.target.closest('.js-play-ep, [data-open], [data-close], [data-year], [data-subject]');
+    const b = e.target.closest('.js-play-ep, [data-open], [data-close], [data-year], [data-subject], [data-chest], [data-hero]');
     if (!b) return;
     const d = b.dataset;
     if (d.ep) {
@@ -2015,6 +2077,8 @@ $('#view-library').addEventListener('click', (e) => {
         libScroll.scrollTop = now && now.previousElementSibling?.matches('.vh-stop') ? now.getBoundingClientRect().top + libScroll.scrollTop - innerHeight * 0.42 : 0;
         return;
     }
+    if (d.chest) return openChest(d.chest);
+    if (d.hero) { saveGame({ ...game(), hero: d.hero }); return renderLibrary(); }
     if (d.close !== undefined) return history.state?.vhLesson ? history.back() : closeLessonPage();
     if (d.year) state.lib = { nam: d.year };
     if (d.subject) { state.lib = { nam: state.lib.nam, mon: d.subject }; togglePicker(false); }
