@@ -1845,11 +1845,11 @@ const isSeen = (v) => !!state.progressMap[v.id]?.completed;
 /** Nhân vật canh đảo của từng trại, lấy trong bộ sưu tầm */
 /** Hình bản đồ: đảo, biển, đồ vật (Banana vẽ); nhân vật là dải 8 khung lấy từ kho pixel */
 const MAP_DIR = '../../assets/ban-do/';
-const WARD_ART = [ // trại → [nhân vật, đảo]
-    [/hô hấp|phổi/i, 'phoi-hit-tho', 'dao-ho-hap'], [/tiêu hóa|dinh dưỡng/i, 'ruot-nhu-dong', 'dao-tieu-hoa'],
-    [/huyết/i, 'hong-cau-cho-oxy', 'dao-huyet-hoc'], [/thận|niệu/i, 'than-khoe', 'dao-than'],
+const WARD_ART = [ // trại → [nhân vật, đảo, nhạc]
+    [/hô hấp|phổi/i, 'phoi-hit-tho', 'dao-ho-hap', 'nhac-ukulele'], [/tiêu hóa|dinh dưỡng/i, 'ruot-nhu-dong', 'dao-tieu-hoa', 'nhac-con-trung'],
+    [/huyết/i, 'hong-cau-cho-oxy', 'dao-huyet-hoc', 'nhac-linh-chi'], [/thận|niệu/i, 'than-khoe', 'dao-than', 'nhac-cau-ca'],
 ];
-const artOf = (trai) => WARD_ART.find(([re]) => re.test(trai)) || [0, 'gau-bac-si-vay', 'dao-chung'];
+const artOf = (trai) => WARD_ART.find(([re]) => re.test(trai)) || [0, 'gau-bac-si-vay', 'dao-chung', 'nhac-cau-ca'];
 const SPRITE_W = { 'phoi-hit-tho': 134, 'ruot-nhu-dong': 119, 'hong-cau-cho-oxy': 131, 'than-khoe': 122, 'gau-bac-si-vay': 109, 'soc-ngu-gat': 140, 'soc-co-vu': 136, 'tho-nhay-mung': 100, 'vit-zit-nhay-mung': 110, 'virus-lo-lung': 143 };
 const sprite = (name, cls = '', label = '') => `<span class="vh-nv ${cls}" style="--w:${SPRITE_W[name]};--nv:url(${MAP_DIR}nv-${name}.webp)" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'}></span>`;
 /** Ô trong tờ đồ vật / cây cối (4 cột, 3 hàng) */
@@ -2019,7 +2019,7 @@ function renderLibrary() {
     const page = state.libOpen;
     $('#vh-lib-home').hidden = !!page;
     $('#vh-team').hidden = !!page || words.length > 0;
-    if (state.activeTab === 'library') music(page && page !== 'due' ? 'nhac-con-trung' : 'nhac-cau-ca');
+    queueMusic();
     if (page) return renderLessonPage(list, page);
 
     paintGo(words.length ? null : nav.v, nav.started);
@@ -2052,7 +2052,7 @@ function renderLibrary() {
         const inWard = here.filter((v) => v.trai === trai);
         const ids = [...new Set(inWard.map((v) => v.lessonId))];
         const [, pet, dao] = artOf(trai);
-        return `<section class="vh-isle" style="--n:${k};--dao:url(${MAP_DIR}${dao}.webp)">
+        return `<section class="vh-isle" data-trai="${esc(trai)}" style="--n:${k};--dao:url(${MAP_DIR}${dao}.webp)">
             ${sprite(pet, 'vh-isle-pet')}${tile('do', nearby[k % nearby.length], 'vh-float')}
             <div class="vh-isle-head"><h3>${esc(trai)}</h3>${followBtn(`${lib.nam}/${lib.mon}/${trai}`, 'Theo dõi')}</div>
             <div class="vh-pins">${ids.map((id) => pin(inWard.filter((v) => v.lessonId === id))).join('')}</div>
@@ -2190,6 +2190,23 @@ function paintTeam() {
 }
 
 const libScroll = $('#view-library .vh-page-scroll');
+/** Mỗi đảo một bài nhạc: lướt tới đảo nào thì nhạc đảo đó, mở bài ra thì nghe tiếp. Lướt ngang qua nhanh thì không đổi */
+let musicTimer = 0;
+function queueMusic(ms = 0) {
+    clearTimeout(musicTimer);
+    musicTimer = setTimeout(() => {
+        if (state.activeTab !== 'library') return; // đang xem phim: không có nhạc nền
+        const lesson = state.libOpen && state.videos.find((v) => v.lessonId === state.libOpen);
+        const far = (el) => { const b = el.getBoundingClientRect(); return Math.abs(b.top + b.height / 2 - innerHeight / 2); };
+        // Máy tính xếp đảo hai cột: rê chuột tới đảo nào thì nghe đảo đó
+        const isle = (MOUSE.matches && document.querySelector('#view-library .vh-isle:hover')) || [...document.querySelectorAll('#view-library .vh-isle')].sort((a, b) => far(a) - far(b))[0];
+        music(artOf(lesson ? lesson.trai : isle?.dataset.trai || '')[3]);
+    }, ms);
+}
+const MOUSE = matchMedia('(hover: hover)');
+libScroll.addEventListener('scroll', () => { if (!state.libOpen) queueMusic(500); }, { passive: true });
+libScroll.addEventListener('pointerover', (e) => { if (MOUSE.matches && !state.libOpen && e.target.closest('.vh-isle')) queueMusic(500); });
+
 let libTop = 0; // mở bài rồi quay ra: về đúng chỗ đang xem
 /** Bản đồ hiện ra: cả khung phóng nhẹ từ chỗ vừa bấm. Chỉ dùng transform nên máy yếu vẫn mượt */
 function enterMap(kind, x = innerWidth / 2, y = innerHeight / 2) {
