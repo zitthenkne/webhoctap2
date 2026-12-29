@@ -8,6 +8,7 @@ import {
     collection,
     deleteDoc,
     doc,
+    getDoc,
     getDocs,
     query,
     serverTimestamp,
@@ -19,6 +20,8 @@ import { anonymizeUid } from './video-feed-core.js';
 const ADMIN_EMAILS = ['vietthanhne@gmail.com'];
 const ADMIN_UIDS = ['qZ5dzmJzrjdpN9l4n9x5UGPwHE43'];
 const LOCAL_PROG_PREFIX = 'zitthenk_video_prog_v1::';
+const LOCAL_FOLLOW_PREFIX = 'vh_follow_v1::';
+const LOCAL_TASTE_PREFIX = 'vh_taste_v1::';
 const LOCAL_VIDEOS_CACHE = 'zitthenk_study_videos_cache_v1';
 
 export function isVideoAdmin(user) {
@@ -69,6 +72,7 @@ export async function loadStudyVideos(user) {
             }
         }
         const list = Array.from(map.values());
+        if (!list.length) throw new Error('danh sách rỗng'); // mất mạng thì Firestore trả rỗng chứ không báo lỗi: đừng ghi đè bản trong máy
         writeLocalJson(LOCAL_VIDEOS_CACHE, list);
         return list;
     } catch (err) {
@@ -84,6 +88,39 @@ export function readCachedVideos(user) {
         progress: readLocalJson(LOCAL_PROG_PREFIX + (user?.uid || 'guest'), {}),
     };
 }
+
+/** Mục đang theo dõi { paths, at }: lưu trong máy theo người, đồng bộ qua users/{uid}. Mới đăng nhập thì mang theo lựa chọn lúc còn là khách */
+export function readFollows(uid) {
+    const saved = readLocalJson(LOCAL_FOLLOW_PREFIX + (uid || 'guest'), null) || readLocalJson(LOCAL_FOLLOW_PREFIX + 'guest', null);
+    return Array.isArray(saved?.paths) ? saved : { paths: [], at: 0 };
+}
+
+export async function loadFollows(uid) {
+    const local = readFollows(uid);
+    if (!uid) return local;
+    try {
+        const remote = (await getDoc(doc(db, 'users', uid))).data()?.videoFollows;
+        if (Array.isArray(remote?.paths) && remote.at > local.at) {
+            writeLocalJson(LOCAL_FOLLOW_PREFIX + uid, remote);
+            return remote;
+        }
+    } catch (err) {
+        console.warn('[video-store] Dùng mục theo dõi trong máy:', err);
+    }
+    return local;
+}
+
+export function saveFollows(uid, paths) {
+    const val = { paths: paths.slice(0, 200), at: Date.now() };
+    writeLocalJson(LOCAL_FOLLOW_PREFIX + (uid || 'guest'), val);
+    if (uid && auth.currentUser) {
+        setDoc(doc(db, 'users', uid), { videoFollows: val }, { merge: true }).catch((err) => console.warn('[video-store] Chưa đồng bộ được mục theo dõi:', err));
+    }
+}
+
+/** Sở thích theo bài + các tập đã từng thấy (để biết tập nào mới đăng). Chỉ nằm trong máy */
+export const readTaste = (uid) => ({ taste: {}, known: null, ...readLocalJson(LOCAL_TASTE_PREFIX + (uid || 'guest'), {}) });
+export const saveTaste = (uid, val) => writeLocalJson(LOCAL_TASTE_PREFIX + (uid || 'guest'), val);
 
 /** Tải toàn bộ tiến độ xem & lịch đường cong lãng quên của người dùng hiện tại */
 export async function loadUserProgress(uid) {

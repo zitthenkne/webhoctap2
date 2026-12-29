@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="video-hoc.css?v=14">
+  <link rel="stylesheet" href="video-hoc.css?v=15">
 </head>
 <body>
   <!-- Thanh điều hướng tối tối giản kiểu TikTok -->
@@ -161,7 +161,9 @@
           </div>
         </div>
 
-        <div id="vh-lib-mode"></div>
+        <div id="vh-following"></div>
+        <div id="vh-years" class="vh-seg vh-years" role="group" aria-label="Năm học"></div>
+        <div id="vh-subjects" class="vh-subjects" role="group" aria-label="Môn"></div>
 
         <div class="vh-filter-row" id="vh-lib-filters" role="group" aria-label="Lọc danh sách video">
           <button type="button" class="vh-filter-chip is-active" data-filter="all">Tất cả</button>
@@ -171,6 +173,7 @@
         </div>
 
         <div id="vh-library-list"></div>
+        <div id="vh-lib-mode"></div>
         <div id="vh-hero-stats" class="vh-hero-stats"></div>
       </div>
     </div>
@@ -217,8 +220,8 @@
       <form id="vh-add-form">
         <div class="vh-grid-2">
           <div class="vh-field">
-            <label for="f-subject">Môn học</label>
-            <input id="f-subject" required placeholder="Nhi khoa Y4">
+            <label for="f-subject">Năm · Môn · Trại</label>
+            <input id="f-subject" required placeholder="Y4 · Nhi · Hô hấp">
           </div>
           <div class="vh-field">
             <label for="f-lesson-title">Tên bài học</label>
@@ -265,6 +268,6 @@
     </div>
   </div>
 
-  <script type="module" src="video-hoc.js?v=14"></script>
+  <script type="module" src="video-hoc.js?v=15"></script>
 </body>
 </html>

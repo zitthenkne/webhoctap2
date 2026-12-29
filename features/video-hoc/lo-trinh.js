@@ -1,13 +1,17 @@
 /**
  * features/video-hoc/lo-trinh.js
- * Thứ tự học của Lướt Video: Khoa -> Bài -> Chương -> Tập, xếp theo mạch "hiểu bệnh, nhận ra, xét nghiệm, chữa, ca tổng".
+ * Thứ tự học của Lướt Video: Năm -> Môn · Trại (khoa) -> Bài -> Phần (chương) -> Tập, xếp theo mạch "hiểu bệnh, nhận ra, xét nghiệm, chữa, ca tổng".
  * Muốn đổi thứ tự thì sửa ở đây, Firestore giữ nguyên. Tập chưa xếp chương tự nằm cuối bài của nó.
  */
 const so = (ma, ds) => ds.map((n) => (typeof n === 'number' ? `${ma}-tap${String(n).padStart(2, '0')}` : n));
 const bai = (id, ten, ma, chuong) => ({ id, ten, chuong: chuong.map(([tenChuong, ds]) => ({ ten: tenChuong, tap: so(ma, ds) })) });
 
+/** Môn của từng năm, hiện ở tab Theo bài kể cả khi chưa có phim. Môn ngoài danh sách tự hiện khi có phim. */
+export const KHUNG = { Y1: [], Y2: [], Y3: [], Y4: ['Nội', 'Nhi', 'Sản', 'Lẻ'], Y5: [], Y6: [] };
+
+// Đổi tên năm, khoa, chương thì ai đang theo dõi mục đó phải bấm theo dõi lại (theo dõi lưu bằng tên)
 export const LO_TRINH = [
-    { khoa: 'Nhi · Hô hấp', bai: [
+    { nam: 'Y4', khoa: 'Nhi · Hô hấp', bai: [
         bai('tiep-can-ho', 'Ho, viêm hô hấp trên, viêm phổi', 'ho', [
             ['Nghe tiếng ho', [1]],
             ['Mũi, xoang, họng', [2, 3, 4]],
@@ -23,7 +27,7 @@ export const LO_TRINH = [
             ['Tách bốn bệnh', [14]],
         ]),
     ] },
-    { khoa: 'Nhi · Tiêu hóa, dinh dưỡng', bai: [
+    { nam: 'Y4', khoa: 'Nhi · Tiêu hóa, dinh dưỡng', bai: [
         bai('tiep-can-tieu-chay', 'Tiêu chảy, lỵ, nôn, đau bụng, táo bón', 'tieuchay', [
             ['Hiểu tiêu chảy', [1, 2, 3]],
             ['Đo mất nước rồi bù', [4, 5, 'nhi-cd32-ep01', 6, 7, 8, 9]],
@@ -38,7 +42,7 @@ export const LO_TRINH = [
             ['Thiếu vi chất, béo phì', [14, 15, 16]],
         ]),
     ] },
-    { khoa: 'Nhi · Huyết học', bai: [
+    { nam: 'Y4', khoa: 'Nhi · Huyết học', bai: [
         bai('tiep-can-thieu-mau', 'Thiếu máu, thiếu sắt, thalassemia', 'thieumau', [
             ['Nhận ra và chia nhóm', [1, 2, 3, 4]],
             ['Thiếu sắt', [6, 7, 8, 9, 10]],
@@ -52,7 +56,7 @@ export const LO_TRINH = [
             ['Viêm mạch IgA', [14, 15]],
         ]),
     ] },
-    { khoa: 'Nhi · Thận, niệu', bai: [
+    { nam: 'Y4', khoa: 'Nhi · Thận, niệu', bai: [
         bai('nhiem-trung-tieu', 'Nhiễm trùng tiểu', 'ntt', [
             ['Vi khuẩn vào thế nào', [1, 2]],
             ['Nghi ngờ, hỏi, khám', [3, 12]],
@@ -90,12 +94,21 @@ function remake(v) {
     return { ...v, videoUrl: `https://github.com/zitthenkne/webhoctap2/releases/download/study-videos-seek-v1/${m.file}`, durationSec: m.durationSec, questionBank: bank.length ? bank : v.questionBank };
 }
 
+/** "Y4 · Nhi · Hô hấp" hay "Nhi khoa Y4" -> { nam, mon, trai }. Không ghi năm thì coi là Y4 */
+export function tachMon(subject) {
+    const nam = /\bY[1-6]\b/.exec(subject)?.[0] || 'Y4';
+    const [ten = '', ...con] = String(subject || '').replace(/\bY[1-6]\b/, '').split('·').map((x) => x.trim().replaceAll('/', '-')).filter(Boolean);
+    const mon = KHUNG[nam].find((m) => m === ten || ten === `${m} khoa`) || ten || 'Khác';
+    return { nam, mon, trai: con.join(', ') || 'Chung' };
+}
+const gan = (v) => ({ ...v, path: [v.nam, v.mon, v.trai, v.lessonId, v.chapter].filter(Boolean).join('/') });
+
 const CHO = new Map(); // id tập -> chỗ của nó trong lộ trình
 const BAI = new Map(); // id bài -> { subject, ... }
 let stt = 0;
 LO_TRINH.forEach((k, ki) => k.bai.forEach((b) => {
     const total = b.chuong.reduce((n, c) => n + c.tap.length, 0);
-    const lesson = { subject: k.khoa, subjectOrder: ki + 1, lessonId: b.id, lessonTitle: b.ten, lessonOrder: ++stt };
+    const lesson = { ...tachMon(`${k.nam} · ${k.khoa}`), subject: k.khoa, subjectOrder: ki + 1, lessonId: b.id, lessonTitle: b.ten, lessonOrder: ++stt };
     BAI.set(b.id, { ...lesson, total });
     let ep = 0;
     b.chuong.forEach((c, ci) => c.tap.forEach((id, i) => CHO.set(id, {
@@ -110,9 +123,9 @@ export function applyRoute(videos) {
         const at = CHO.get(v.id);
         if (at) return { ...v, ...at, origin };
         const { total, ...lesson } = BAI.get(BAI_GOP[v.lessonId] || v.lessonId) || {};
-        return total ? { ...v, ...lesson, episodeOrder: total + (v.episodeOrder || 1), chapter: 'Tập mới', chapterNo: 99, origin } : { ...v, subjectOrder: 100 + (v.subjectOrder || 0), origin };
+        return total ? { ...v, ...lesson, episodeOrder: total + (v.episodeOrder || 1), chapter: 'Tập mới', chapterNo: 99, origin } : { ...v, ...tachMon(v.subject), subjectOrder: 100 + (v.subjectOrder || 0), origin };
     });
     const count = {};
     for (const v of list) count[v.lessonId] = (count[v.lessonId] || 0) + 1;
-    return list.map((v) => ({ ...v, episodeTotal: count[v.lessonId] }));
+    return list.map((v) => gan({ ...v, episodeTotal: count[v.lessonId] }));
 }
