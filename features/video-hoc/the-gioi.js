@@ -64,27 +64,16 @@ export function theGioiOf(id) {
 }
 
 /** Nối trạm p tới trạm q, tính bằng px. Kiểu nào cũng rời trạm và tới trạm theo chiều dọc để khỏi chạy ngang qua tên tập */
-const NOI = {
-    cong: (p, q) => { const m = (p.y + q.y) / 2; return `C${p.x} ${m} ${q.x} ${m} ${q.x} ${q.y}`; },
-    // Cầu treo: chéo thẳng từ vách này sang vách kia
-    gap: (p, q) => `L${q.x} ${q.y}`,
-    // Bậc thang hai nấc, góc bo
-    bac: (p, q) => {
-        const d = Math.sign(q.x - p.x), c = d * Math.min(14, Math.abs(q.x - p.x) / 5), m = (p.x + q.x) / 2, h = q.y - p.y;
-        if (!d) return `L${q.x} ${q.y}`;
-        const y1 = p.y + h * 0.42, y2 = p.y + h * 0.62;
-        return `V${y1 - 14}Q${p.x} ${y1} ${p.x + c} ${y1}H${m - c}Q${m} ${y1} ${m} ${(y1 + y2) / 2}Q${m} ${y2} ${m + c} ${y2}H${q.x - c}Q${q.x} ${y2} ${q.x} ${y2 + 14}V${q.y}`;
-    },
-    // Lượn: đi quá đà một chút rồi mới vòng về
-    luon: (p, q) => { const d = (q.x - p.x) * 0.22, h = q.y - p.y; return `C${p.x - d} ${p.y + h * 0.5} ${q.x + d} ${p.y + h * 0.5} ${q.x} ${q.y}`; },
-    song: (p, q) => { const h = q.y - p.y; return `C${p.x} ${p.y + h * 0.75} ${q.x} ${p.y + h * 0.25} ${q.x} ${q.y}`; },
-    ray: (p, q) => { const h = q.y - p.y; return `C${p.x} ${p.y + h * 0.4} ${q.x} ${p.y + h * 0.6} ${q.x} ${q.y}`; },
-    // Ống nước: hai khúc co vuông góc
-    ong: (p, q) => {
-        const m = (p.y + q.y) / 2, d = Math.sign(q.x - p.x);
-        return d ? `V${m - 22}Q${p.x} ${m} ${p.x + d * 22} ${m}H${q.x - d * 22}Q${q.x} ${m} ${q.x} ${m + 22}V${q.y}` : `V${q.y}`;
-    },
+const uon = (a, b = 0) => (p, q) => { // a: độ uốn theo chiều dọc, b: đi quá đà sang ngang rồi mới vòng về
+    const d = (q.x - p.x) * b, h = (q.y - p.y) * a;
+    return `C${p.x - d} ${p.y + h} ${q.x + d} ${q.y - h} ${q.x} ${q.y}`;
 };
+// Hai khúc quanh bo thật tròn, ở giữa đi ngang
+const khuc = (r) => (p, q) => {
+    const m = (p.y + q.y) / 2, d = Math.sign(q.x - p.x), c = Math.min(r, Math.abs(q.x - p.x) / 2);
+    return d ? `V${m - r}Q${p.x} ${m} ${p.x + d * c} ${m}H${q.x - d * c}Q${q.x} ${m} ${q.x} ${m + r}V${q.y}` : `V${q.y}`;
+};
+const NOI = { cong: uon(0.72), gap: uon(0.45), bac: khuc(40), luon: uon(0.62, 0.3), song: uon(0.95), ray: uon(0.6), ong: khuc(52) };
 
 export function duongDi(kieu, pts) {
     return pts.map((p, i) => (i ? NOI[kieu](pts[i - 1], p) : `M${p.x} ${p.y}`)).join('');

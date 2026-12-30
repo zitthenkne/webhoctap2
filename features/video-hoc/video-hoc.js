@@ -2375,7 +2375,11 @@ const foeDown = (f) => (KHO_QUAI[`${f.ma}-nhot`] ? quaiImg(`${f.ma}-nhot`) : `${
 const foeNote = (f, mat) => (mat >= f.max ? (f.trum ? 'Đã đầu hàng' : 'Đã bị nhốt') : `Còn ${f.max - mat} ${f.trum && f.hoi ? 'câu' : 'tập'}`);
 
 let foeEye = null;
+let dongEye = null; // cảnh trong tầm nhìn thì cho động đậy
 function watchFoes(list, eps) {
+    dongEye?.disconnect();
+    dongEye = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('is-dong', e.isIntersecting)), { root: libScroll });
+    list.querySelectorAll('.vh-lats > div, .vh-tree').forEach((el) => dongEye.observe(el));
     foeEye?.disconnect();
     const foes = foesOf(eps);
     foeEye = new IntersectionObserver((es) => es.forEach((e) => {
@@ -2471,16 +2475,18 @@ function raiLat(tg, all, walked, to, stops, W) {
     const cach = co * (tg.quay ? 0.9 : 1.12);
     const tong = dai.getTotalLength();
     const khuat = to ? 58 : 36;
-    let html = '';
+    const KHUC = 500; // gom viên theo từng khúc cao 500px để chỉ khúc đang thấy mới nhấp nhô
+    const khuc = [];
     for (let i = 1; i * cach < tong; i++) {
         const p = dai.getPointAtLength(i * cach);
         if (stops.some((s) => Math.abs(s.x - p.x) < khuat && Math.abs(s.y - p.y) < khuat)) continue;
         const sang = i * cach <= xong;
         let goc = 0;
         if (tg.quay) { const q = dai.getPointAtLength(Math.min(tong, i * cach + 3)); goc = Math.atan2(q.y - p.y, q.x - p.x) * 57.3 - 90; }
-        html += `<i style="left:${((p.x / W) * 100).toFixed(2)}%;top:${p.y.toFixed(0)}px;--o:${sang ? 2 : i % 2}${goc ? `;rotate:${goc.toFixed(0)}deg` : ''}"${sang ? ' class="is-sang"' : ''}></i>`;
+        const n = Math.floor(p.y / KHUC);
+        khuc[n] = `${khuc[n] || ''}<i style="left:${((p.x / W) * 100).toFixed(2)}%;top:${(p.y - n * KHUC).toFixed(0)}px;--k:${i % 13};--o:${sang ? 2 : i % 2}${goc ? `;rotate:${goc.toFixed(0)}deg` : ''}"${sang ? ' class="is-sang"' : ''}></i>`;
     }
-    return html;
+    return khuc.map((h, n) => `<div style="top:${n * KHUC}px;height:${KHUC}px">${h}</div>`).join('');
 }
 
 /** Cả bản đồ của một bài. Kiểu đường, nền, cảnh, quái lấy từ thế giới của bài */
@@ -2492,7 +2498,7 @@ function questMap(eps, cur) {
         parts[parts.length - 1].push(v);
     }
     const to = RONG.matches;
-    const D = to ? { dau: 250, buoc: 1.36, ruong: 74, sau: 170, quai: 142, mon: 128, trum: 262, cuoi: 700 } : { dau: 196, buoc: 1, ruong: 34, sau: 108, quai: 92, mon: 88, trum: 214, cuoi: 512 };
+    const D = to ? { dau: 250, buoc: 1.66, ruong: 74, sau: 170, quai: 142, mon: 128, trum: 262, cuoi: 700 } : { dau: 196, buoc: 1.24, ruong: 34, sau: 108, quai: 92, mon: 88, trum: 214, cuoi: 512 };
     const foes = foesOf(eps);
     const stops = [], chests = [], trail = []; // trail: mọi điểm con đường đi qua, kể cả rương
     const opened = game().open;
