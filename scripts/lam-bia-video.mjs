@@ -21,6 +21,7 @@ const MAU = {
     'tiep-can-ho': ['#7dd3fc', '#2563eb'], 'tiep-can-kho-khe': ['#a5b4fc', '#6d28d9'],
     'tiep-can-tieu-chay': ['#fcd34d', '#ea580c'], 'dinh-duong-tre-em': ['#bef264', '#15803d'],
     'tiep-can-thieu-mau': ['#fda4af', '#be123c'], 'tiep-can-xuat-huyet': ['#f0abfc', '#a21caf'],
+    'tiem-chung': ['#c4b5fd', '#4338ca'], 'phat-trien': ['#fdba74', '#db2777'],
     'nhiem-trung-tieu': ['#5eead4', '#0f766e'], 'phu-viem-cau-than': ['#93c5fd', '#1e40af'],
 };
 // Tập lẻ không nằm trong thư mục bài: mượn hình của bài khác

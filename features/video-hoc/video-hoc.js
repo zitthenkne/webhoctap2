@@ -265,7 +265,7 @@ function awardXp(stageEl, amount, label, videoIdForGoal = null) {
     if (stageEl) {
         const pop = document.createElement('div');
         pop.className = 'vh-xp-burst';
-        pop.textContent = `+${amount} XP · ${label}`;
+        pop.textContent = `+${amount} XP${label ? ` · ${label}` : ''}`;
         stageEl.appendChild(pop);
         setTimeout(() => pop.remove(), 1550);
     }
@@ -319,7 +319,57 @@ function toggleLikeVideo(video, slideEl, forceOn = false, tapPos = null) {
 }
 
 /* ==================== CHUYỂN TAB ==================== */
-function switchTab(tab) {
+const libView = $('#view-library');
+const tabsEl = $('.vh-tabs');
+const EASE_OUT = 'cubic-bezier(0.2, 0.9, 0.3, 1)';
+/** Lò xo kiểu iOS: vọt qua đích một chút rồi về. Máy cũ không có linear() thì dùng đường cong thường */
+const SPRING = CSS.supports('transition-timing-function', 'linear(0, 1)') ? 'linear(0, 0.078, 0.249, 0.444, 0.624, 0.77, 0.879, 0.952, 0.997, 1.021, 1.03, 1.031, 1.027, 1.021, 1.015, 1.01, 1.006, 1.003, 1.001, 1, 0.999, 0.999, 0.999, 0.999, 0.999, 1, 1)' : EASE_OUT;
+
+/** Vạch dưới chữ (màn phim) hay viên nền (bản đồ) trượt theo tab đang mở */
+function moveThumb() {
+    const on = tabsEl.querySelector('.is-active');
+    tabsEl.style.setProperty('--x', `${on.offsetLeft}px`);
+    tabsEl.style.setProperty('--w', `${on.offsetWidth}px`);
+}
+addEventListener('resize', moveThumb);
+document.fonts?.ready.then(moveThumb);
+moveThumb();
+
+let viewMoves = [];
+/** Đổi giữa hai màn. rect = ô vừa bấm: màn phim phóng to từ đúng ô đó như mở app; không có thì hai màn trượt ngang */
+function moveViews(into, rect = null) {
+    const out = into === feedView ? libView : feedView;
+    const same = !into.classList.contains('hidden');
+    viewMoves.forEach((a) => a.cancel());
+    viewMoves = [];
+    into.classList.remove('hidden');
+    into.style.zIndex = out.style.zIndex = '';
+    const tuck = () => out.classList.toggle('hidden', state.activeTab === (into === feedView ? 'feed' : 'library'));
+    if (same || CALM.matches) return tuck();
+    const go = (el, frames, duration, easing) => viewMoves.push(el.animate(frames, { duration, easing, fill: 'backwards' }));
+    if (rect?.width) {
+        const app = into === feedView ? into : out; // màn phim luôn là "app": mở thì nở ra, đóng thì thu về ô
+        app.style.zIndex = 2;
+        const k = rect.width / innerWidth;
+        const small = { transform: `translate(${rect.left}px, ${rect.top}px) scale(${k})`, clipPath: `inset(0 0 ${Math.max(0, innerHeight - rect.height / k)}px round ${18 / k}px)`, opacity: 0.4 };
+        const full = { transform: 'none', clipPath: 'inset(0 0 0px round 0px)', opacity: 1 };
+        app.style.transformOrigin = '0 0';
+        go(app, app === into ? [small, { opacity: 1, offset: 0.25 }, full] : [full, { opacity: 1, offset: 0.7 }, { ...small, opacity: 0 }], app === into ? 460 : 340, EASE_OUT);
+        const back = [{ transform: 'none' }, { transform: 'scale(1.12)' }];
+        go(app === into ? out : into, app === into ? back : back.reverse(), 440, EASE_OUT);
+    } else {
+        const dir = into === libView ? 1 : -1; // bản đồ nằm bên phải: màn trên trượt hết bề ngang, màn dưới chỉ nhích và tối đi
+        libView.style.zIndex = 2;
+        go(libView, dir > 0 ? [{ transform: 'translateX(100%)' }, { transform: 'none' }] : [{ transform: 'none' }, { transform: 'translateX(100%)' }], dir > 0 ? 560 : 420, dir > 0 ? SPRING : EASE_OUT);
+        const rest = [{ transform: 'none', filter: 'brightness(1)' }, { transform: 'translateX(-28%)', filter: 'brightness(0.45)' }];
+        go(feedView, dir > 0 ? rest : rest.reverse(), 420, EASE_OUT);
+    }
+    tabsEl.animate([{ scale: '1' }, { scale: '1.3 0.86' }, { scale: '1' }], { duration: 420, easing: 'ease-out', pseudoElement: '::before' });
+    const mine = viewMoves;
+    Promise.all(mine.map((a) => a.finished)).then(() => { if (viewMoves === mine) tuck(); }, () => {});
+}
+
+function switchTab(tab, rect = null) {
     if (tab !== state.activeTab) toastEl.classList.remove('is-show'); // lời nhắc của tab cũ
     state.activeTab = tab;
     if (tab === 'feed') music(null);
@@ -328,17 +378,24 @@ function switchTab(tab) {
         btn.classList.toggle('is-active', on);
         btn.setAttribute('aria-selected', on ? 'true' : 'false');
     });
-    $('#view-feed').classList.toggle('hidden', tab !== 'feed');
-    $('#view-library').classList.toggle('hidden', tab !== 'library');
+    document.body.classList.toggle('on-map', tab === 'library');
+    moveThumb();
 
     paintMusicBtn();
     if (tab !== 'feed') {
         pauseActiveVideo();
+        libView.classList.remove('hidden'); // hiện trước khi dựng: bản đồ đo bề ngang để đặt trạm
+        const fromFeed = !feedView.classList.contains('hidden');
         renderLibrary();
-        enterMap('vh-enter');
+        if (typeof rect === 'function') rect = rect(); // trạm chỉ có chỗ đứng sau khi dựng xong bản đồ
+        if (fromFeed) libView.classList.add('hidden');
+        moveViews(libView, rect);
+        if (!rect) enterMap('vh-enter');
     } else if (state.feedDirty) {
+        moveViews(feedView, rect);
         renderFeed();
     } else {
+        moveViews(feedView, rect);
         const cur = scroller.children[state.activeSlotIdx];
         if (cur && Math.abs(scroller.scrollTop - cur.offsetTop) > 2) scroller.scrollTo({ top: cur.offsetTop, behavior: 'instant' });
         resumeActiveVideo();
@@ -507,7 +564,8 @@ function createSlideElement(slot, idx) {
         ref.retries = 0;
         if (!IS_APPLE && videoEl.src.startsWith('https:')) dungPages = videoEl.src.includes('.github.io/'); // kho này sống: phim sau lấy luôn ở đây
     });
-    videoEl.addEventListener('error', () => {
+    const fail = () => {
+        clearTimeout(ref.hung);
         if (!videoEl.hasAttribute('src')) return;
         if (ref.retries < 3) {
             ref.retries += 1;
@@ -516,7 +574,22 @@ function createSlideElement(slot, idx) {
             slide.classList.add('is-paused');
             showToast('Mạng yếu, chạm vào phim để tải lại', 4000);
         }
-    });
+    };
+    videoEl.addEventListener('error', fail);
+    // Kho treo: không báo lỗi mà cũng không gửi gì. Chờ 7 giây (đang xem dở thì 10 giây) rồi đổi kho
+    const watchHung = (ms, stuck) => {
+        clearTimeout(ref.hung);
+        const src = videoEl.src;
+        const t = videoEl.currentTime;
+        ref.hung = setTimeout(() => {
+            if (videoEl.src !== src || !navigator.onLine || !stuck(t)) return;
+            ref.retries = Math.max(ref.retries, 1); // tải lại cùng kho vô ích: sang kho kia luôn
+            fail();
+        }, ms);
+    };
+    videoEl.addEventListener('loadstart', () => watchHung(7000, () => videoEl.readyState === 0));
+    videoEl.addEventListener('waiting', () => watchHung(10000, (t) => videoEl.readyState < 3 && videoEl.currentTime === t));
+    ['loadedmetadata', 'canplay', 'emptied'].forEach((n) => videoEl.addEventListener(n, () => clearTimeout(ref.hung)));
 
     // Hết phim mới mở thẻ chốt bài (không che đoạn cuối); nhóm chứng thì phát lại như cũ
     videoEl.addEventListener('ended', () => {
@@ -935,19 +1008,27 @@ function openEndCard(ref) {
     state.touched = true;
     state.quizRef = ref;
     closeSheet();
+    toastEl.classList.remove('is-show');
+    sinking?.cancel();
     quizEl.classList.add('is-open');
     feedView.classList.add('is-quiz');
     renderQuiz(ref);
     // Mở ra là thấy ngay câu chưa giải
-    const open = quizList.querySelector('.vh-q:not(.is-ok)');
-    quizList.scrollTop = open && open.dataset.q !== '0' ? open.offsetTop - 12 : 0;
+    const first = getQuestionBank(ref.slot.video).findIndex((q) => !markOf(ref.slot.video, q));
+    quizList.scrollTop = first > 0 ? quizList.querySelector(`[data-q="${first}"]`).offsetTop - 10 : 0;
 }
 
+let sinking = null; // bảng đang trượt xuống
 function hideQuiz() {
     state.quizRef = null;
-    quizEl.classList.remove('is-open');
-    setQuizFull(false);
     feedView.classList.remove('is-quiz');
+    if (SIDE.matches || CALM.matches || !quizEl.classList.contains('is-open')) {
+        quizEl.classList.remove('is-open');
+        return setQuizFull(false);
+    }
+    sinking = quizEl.querySelector('.vh-quiz-box').animate([{}, { transform: 'translateY(calc(100% + 90px))' }], { duration: 280, easing: 'cubic-bezier(0.4, 0, 0.9, 0.6)', fill: 'forwards' });
+    sinking.onfinish = () => { quizEl.classList.remove('is-open'); setQuizFull(false); sinking.cancel(); sinking = null; };
+    sinking.oncancel = () => { sinking = null; };
 }
 
 function closeQuiz() {
@@ -960,47 +1041,114 @@ function closeQuiz() {
 
 const isSolved = (v, q) => !!state.progressMap[v.id]?.quizSolved?.includes(q.id);
 
-/** Một câu = một bình luận: bạn thú hỏi, bấm đáp án là có lời giải ngay bên dưới */
+/** Đề dài: ca bệnh để chữ thường, câu đang hỏi in đậm, liếc là biết phải trả lời gì */
+function stemHtml(t) {
+    const m = /^([\s\S]{60,}?[.:;!?])\s+((?:[^.!?]|\.(?=\d)){8,}[?:]?)\s*$/.exec(t || '');
+    return m ? `<p>${rich(m[1])}</p><b>${rich(m[2])}</b>` : `<b>${rich(t)}</b>`;
+}
+const whyHtml = (t) => rich(String(t).replace(/^\s*(?:❌|✅)\s*/u, '')); // ô đáp án đã có màu và dấu riêng
+
+/** Kết quả hiện tại của một câu: 'ok' | 'no' | '' (chưa làm) */
+function markOf(v, q) {
+    const quiz = quizOf(v);
+    if (quiz.picked[q.id] !== undefined) return quiz.picked[q.id] === q.correctIndex ? 'ok' : 'no';
+    return isSolved(v, q) && !quiz.redo.has(q.id) ? 'ok' : '';
+}
+
+/** Một câu = một bình luận: con vật hỏi trong bong bóng, bạn bấm đáp án, chính nó trả lời kèm lời giải */
 function questionHtml(v, i) {
     const q = getQuestionBank(v)[i];
     const quiz = quizOf(v);
     const chosen = quiz.picked[q.id] ?? null;
     const done = chosen !== null;
     const ok = chosen === q.correctIndex;
-    const folded = !done && isSolved(v, q) && !quiz.redo.has(q.id); // đúng từ lần trước: gập lại cho gọn
+    const folded = !done && markOf(v, q) === 'ok'; // đúng từ lần trước: gập lại cho gọn
     const [pet, name] = STICKERS[(stickerIndex(v, STICKERS.length) + i) % STICKERS.length];
     const gift = quiz.gift === q.id ? stickerOf(v) : null;
-    const rest = done ? q.options.map((_, k) => k).filter((k) => k !== chosen && k !== q.correctIndex && q.why?.[k]) : [];
-    return `<article class="vh-q ${folded || ok ? 'is-ok' : done ? 'is-no' : ''}" data-q="${i}">
-      <img class="vh-q-ava" src="${STICKER_DIR}${pet}.webp" alt="" loading="lazy">
-      <div class="vh-q-main">
-        <div class="vh-q-by"><b>${esc(name)}</b> · Câu ${i + 1}${q.tag ? ` · ${esc(q.tag)}` : ''}</div>
-        <div class="vh-mq-q">${rich(q.question)}</div>
-        ${folded ? '' : `<div class="vh-mq-opts">
-          ${q.options.map((opt, k) => `<button type="button" class="vh-mq-opt ${done ? (k === q.correctIndex ? 'correct' : k === chosen ? 'wrong' : 'dim') : ''}" data-opt="${k}" ${done ? 'aria-disabled="true"' : ''}>
-            <b>${String.fromCharCode(65 + k)}</b><span>${esc(opt)}${done && q.why?.[k] && (k === chosen || k === q.correctIndex) ? `<small>${rich(q.why[k])}</small>` : ''}</span></button>`).join('')}
-        </div>`}
-        ${done ? `<div class="vh-mq-verdict ${ok ? 'ok' : 'no'}" role="status"><i class="fas ${ok ? 'fa-circle-check' : 'fa-circle-xmark'}" aria-hidden="true"></i> ${ok ? 'Đúng rồi!' : `Chưa đúng, đáp án là ${String.fromCharCode(65 + q.correctIndex)}`}</div>` : ''}
-        ${done && q.note ? `<div class="vh-mq-note">${rich(q.note)}</div>` : ''}
-        ${rest.length ? `<details class="vh-q-more"><summary>Vì sao không phải các câu kia?</summary>${rest.map((k) => `<p><b>${String.fromCharCode(65 + k)}</b> ${rich(q.why[k])}</p>`).join('')}</details>` : ''}
-        ${done && q.source ? `<div class="vh-src">Nguồn: ${esc(q.source)}</div>` : ''}
-        ${gift ? `<div class="vh-gift"><img src="${STICKER_DIR}${gift[0]}.webp" alt=""><div><b>${esc(gift[1])} về đội bạn!</b><span>Giải hết câu của tập này. Xem cả đội ở tab Theo bài.</span></div></div>` : ''}
-        ${done || folded ? `<div class="vh-q-acts">${folded ? '<span><i class="fas fa-circle-check" aria-hidden="true"></i> Đã đúng</span>' : ''}<button type="button" data-end="redo">Làm lại</button>${q.at ? `<button type="button" data-end="scene">Xem đoạn ${fmtTime(q.at)}</button>` : ''}</div>` : ''}
-      </div>
+    const rest = done ? q.options.map((_, k) => k).filter((k) => k !== chosen && k !== q.correctIndex) : [];
+    const why = (k) => (done && q.why?.[k] && (k === q.correctIndex || (k === chosen && whyHtml(q.why[k]) !== whyHtml(q.why[q.correctIndex]))) ? `<small>${whyHtml(q.why[k])}</small>` : '');
+    const face = `<img class="vh-q-ava" src="${STICKER_DIR}${pet}.webp" alt="" loading="lazy">`;
+    const letter = (k) => (!done ? String.fromCharCode(65 + k) : `<i class="fas ${k === q.correctIndex ? 'fa-check' : 'fa-xmark'}" aria-label="${k === q.correctIndex ? 'Đáp án đúng' : 'Bạn chọn, sai'}"></i>`);
+    return `<article class="vh-q ${folded ? 'is-folded' : ''}" data-q="${i}">
+      <header class="vh-q-by">${face}<b>${esc(name)}</b><span>Câu ${i + 1}${q.tag ? ` · ${esc(q.tag)}` : ''}</span></header>
+      <div class="vh-q-ask">${stemHtml(q.question)}</div>
+      ${folded ? '' : `<div class="vh-mq-opts">
+        ${q.options.map((opt, k) => (rest.includes(k) ? '' : `<button type="button" class="vh-mq-opt ${done ? (k === q.correctIndex ? 'correct' : 'wrong') : ''}" data-opt="${k}" ${done ? 'aria-disabled="true"' : ''}>
+          <b>${letter(k)}</b><span>${esc(opt)}${why(k)}</span></button>`)).join('')}
+      </div>`}
+      ${done ? `<div class="vh-q-rep ${ok ? 'ok' : 'no'}" role="status">${face}<div>
+        <b class="vh-mq-verdict">${ok ? 'Đúng rồi!' : `Chưa đúng, là ${String.fromCharCode(65 + q.correctIndex)} nha`}</b>
+        ${q.note ? `<p>${rich(q.note)}</p>` : ''}
+        ${rest.length || q.source ? `<details class="vh-q-more"><summary>${rest.some((k) => q.why?.[k]) ? 'Các câu còn lại sai ở đâu?' : rest.length ? 'Các câu còn lại' : 'Nguồn'}</summary>${rest.map((k) => `<p><b>${String.fromCharCode(65 + k)}. ${esc(q.options[k])}</b>${q.why?.[k] ? `<br>${whyHtml(q.why[k])}` : ''}</p>`).join('')}${q.source ? `<p class="vh-src">Nguồn: ${esc(q.source)}</p>` : ''}</details>` : ''}
+      </div></div>` : ''}
+      ${gift ? `<div class="vh-gift"><img src="${STICKER_DIR}${gift[0]}.webp" alt=""><div><b>${esc(gift[1])} về đội bạn!</b><span>Giải hết câu của tập này. Xem cả đội ở tab Theo bài.</span></div></div>` : ''}
+      ${done || folded ? `<div class="vh-q-acts">${folded ? '<span><i class="fas fa-circle-check" aria-hidden="true"></i> Đã đúng</span>' : ''}<button type="button" data-end="redo"><i class="fas fa-rotate-left" aria-hidden="true"></i> Làm lại</button>${q.at ? `<button type="button" data-end="scene"><i class="fas fa-play" aria-hidden="true"></i> Xem đoạn ${fmtTime(q.at)}</button>` : ''}</div>` : ''}
     </article>`;
 }
 
-function paintQuizHead(ref) {
-    const c = countSolved(ref.slot.video, state.progressMap[ref.slot.video.id]);
-    quizEl.querySelector('.js-quiz-head').textContent = c.total ? `Câu hỏi ${c.solved}/${c.total}` : 'Chốt bài';
-    quizEl.querySelector('.js-quiz-fill').style.transform = `scaleX(${c.total ? c.solved / c.total : 0})`;
+/** Đầu bảng: số câu, chuỗi đúng, mỗi câu một ô (bấm là tới câu đó), linh vật đang được tô màu dần. Chân bảng: việc kế tiếp */
+function paintQuizHead(ref, fresh = -1) {
+    const v = ref.slot.video;
+    const bank = getQuestionBank(v);
+    const c = countSolved(v, state.progressMap[v.id]);
+    const marks = bank.map((q) => markOf(v, q));
+    const left = marks.filter((m) => !m).length;
+    const bad = marks.filter((m) => m === 'no').length;
+    quizEl.querySelector('.js-quiz-head').innerHTML = `${c.total ? `Câu hỏi ${c.solved}/${c.total}` : 'Chốt bài'}${state.run > 1 ? `<span class="vh-combo ${fresh >= 0 ? 'is-fresh' : ''}"><i class="fas fa-fire" aria-hidden="true"></i>${state.run} liền</span>` : ''}`;
+    quizEl.querySelector('.js-quiz-pips').innerHTML = marks.map((m, i) => `<button type="button" class="${m ? `is-${m}` : ''} ${i === fresh ? 'is-fresh' : ''}" data-pip="${i}" aria-label="Câu ${i + 1}${m === 'ok' ? ', đã đúng' : m ? ', chưa đúng' : ''}"></button>`).join('');
+    const pet = quizEl.querySelector('.vh-quiz-pet');
+    const src = `${STICKER_DIR}${stickerOf(v)[0]}.webp`;
+    if (!pet.firstChild || pet.dataset.src !== src) {
+        pet.dataset.src = src;
+        pet.innerHTML = `<img src="${src}" alt=""><img src="${src}" alt="">`;
+    }
+    pet.hidden = !c.total;
+    pet.style.setProperty('--p', c.total ? c.solved / c.total : 0);
+    pet.classList.toggle('is-won', !!c.total && c.solved === c.total);
+    paintPipNow();
+
     const next = state.feed[Number(ref.slide.dataset.idx) + 1];
-    quizEl.querySelector('.js-quiz-foot').innerHTML = `<button type="button" class="vh-btn ${ref.video.ended || c.solved === c.total ? 'vh-btn-primary' : 'vh-btn-soft'}" data-end="next"><span>${next ? `Tập kế: ${esc(next.video.title)}` : 'Hết lượt, xem bản đồ'}</span><i class="fas fa-chevron-down" aria-hidden="true"></i></button>`;
+    const nextName = next ? `Tập kế: ${esc(next.video.title)}` : 'Hết lượt, xem bản đồ';
+    const main = left ? ['cau', quizOf(v).ready ? 'vh-btn-primary' : 'vh-btn-soft', `Câu tiếp theo <small>còn ${left}</small>`, 'fa-arrow-down']
+        : bad ? ['sai', 'vh-btn-primary', `Làm lại ${bad} câu sai`, 'fa-rotate-left'] : ['next', 'vh-btn-primary', nextName, 'fa-chevron-down'];
+    quizEl.querySelector('.js-quiz-foot').innerHTML = `<button type="button" class="vh-btn ${main[1]}" data-end="${main[0]}"><span>${main[2]}</span><i class="fas ${main[3]}" aria-hidden="true"></i></button>${main[0] === 'next' ? '' : `<button type="button" class="vh-btn vh-btn-soft vh-next-ep" data-end="next" aria-label="${nextName}"><i class="fas fa-forward-step" aria-hidden="true"></i></button>`}`;
+}
+
+/** Ô của câu đang đọc thì nhô lên */
+function paintPipNow() {
+    const top = quizList.scrollTop + 60;
+    let now = 0;
+    quizList.querySelectorAll('.vh-q').forEach((el, i) => { if (el.offsetTop <= top) now = i; });
+    quizEl.querySelectorAll('[data-pip]').forEach((el, i) => el.toggleAttribute('aria-current', i === now));
+}
+quizList.addEventListener('scroll', () => requestAnimationFrame(paintPipNow), { passive: true });
+
+function toQuestion(i) {
+    const el = quizList.querySelector(`[data-q="${i}"]`);
+    if (!el) return;
+    quizList.scrollTo({ top: el.offsetTop - 10, behavior: CALM.matches ? 'instant' : 'smooth' });
+    if (!CALM.matches) el.animate([{ scale: '0.95', opacity: 0.4 }, { scale: '1', opacity: 1 }], { duration: 520, easing: SPRING });
+}
+
+/** Mảnh pixel bắn ra từ đáp án vừa đúng; giải hết tập thì bắn nhiều hơn */
+function burst(el, n) {
+    if (CALM.matches || !el) return;
+    const { left, top, width, height } = el.getBoundingClientRect();
+    const colors = ['#ffb800', '#ff7fb0', '#4cc38a', '#6cb8f0', '#b08cf0'];
+    for (let i = 0; i < n; i++) {
+        const bit = document.createElement('i');
+        const size = 6 + (i % 3) * 3;
+        bit.className = 'vh-bit';
+        bit.style.cssText = `left:${left + width * Math.random()}px;top:${top + height / 2}px;width:${size}px;height:${size}px;background:${colors[i % 5]}`;
+        document.body.appendChild(bit);
+        const x = (Math.random() - 0.5) * 190;
+        const up = -50 - Math.random() * 110;
+        bit.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${x * 0.7}px, ${up}px) rotate(120deg)`, opacity: 1, offset: 0.45, easing: 'ease-in' }, { transform: `translate(${x}px, ${up + 190}px) rotate(300deg)`, opacity: 0 }], { duration: 780 + Math.random() * 420, easing: 'ease-out' }).onfinish = () => bit.remove();
+    }
 }
 
 function renderQuiz(ref) {
     const v = ref.slot.video;
-    paintQuizHead(ref);
     // Làm câu hỏi lúc nào cũng được. Phim chưa xem hết thì chỉ nhắc, không khóa.
     const seenAll = ref.tracker.hasCompleted();
     const at = ref.video.ended ? Infinity : ref.video.currentTime - 1;
@@ -1016,6 +1164,7 @@ function renderQuiz(ref) {
             <button type="button" class="vh-rate-btn vh-rate-hard" data-rate="hard">Hơi mờ</button>
             <button type="button" class="vh-rate-btn vh-rate-good" data-rate="good">Nhớ rõ</button>
           </div>${note}`;
+    paintQuizHead(ref);
 }
 
 function quizOf(v) {
@@ -1039,6 +1188,7 @@ async function onQuizClick(e) {
         if (keyboard) now.querySelector('button')?.focus({ preventScroll: true });
         return now;
     };
+    if (b.dataset.pip) return toQuestion(Number(b.dataset.pip));
     if (b.dataset.rate) {
         applyManualRating(v, b.dataset.rate, ref.slot);
         return goNext(ref.slide);
@@ -1050,14 +1200,19 @@ async function onQuizClick(e) {
         const saving = recordQuizAnswer(ref, quiz, q);
         const now = repaint();
         now.classList.add('is-fresh');
-        paintQuizHead(ref);
         state.run = ok ? state.run + 1 : 0;
+        quiz.ready = true;
+        paintQuizHead(ref, i);
+        const pet = quizEl.querySelector('.vh-quiz-pet');
+        if (ok) burst(now.querySelector('.correct'), quiz.gift === q.id ? 46 : 14);
+        if (!CALM.matches) pet.animate(ok ? [{ translate: '0 0', scale: '1.14 0.84' }, { translate: '0 -30px', scale: '0.94 1.08', offset: 0.4 }, { translate: '0 0', scale: '1.1 0.9', offset: 0.8 }, { translate: '0 0', scale: '1' }] : [{ rotate: '0deg' }, { rotate: '-12deg' }, { rotate: '10deg' }, { rotate: '0deg' }], { duration: 520, easing: 'ease-out' });
         if (ok) sfx('dung', { rate: 2 ** (Math.min(state.run - 1, 7) / 12) }); // đúng liên tiếp: tiếng cao dần
         else sfx('sai');
         try { navigator.vibrate?.(ok ? [10, 40, 16] : 30); } catch (_) {}
-        // Lời giải nằm dưới màn thì kéo lên vừa đủ thấy
-        const low = now.querySelector('.vh-mq-verdict').getBoundingClientRect().bottom + 90 - quizList.getBoundingClientRect().bottom;
-        if (low > 0) quizList.scrollBy({ top: low, behavior: 'smooth' });
+        // Lời giải nằm dưới màn thì kéo lên vừa đủ thấy, nhưng không đẩy mất câu hỏi
+        const box = quizList.getBoundingClientRect();
+        const low = Math.min(now.querySelector('.vh-q-rep').getBoundingClientRect().bottom + 14 - box.bottom, now.querySelector('.vh-mq-opts').getBoundingClientRect().top - 10 - box.top);
+        if (low > 0) quizList.scrollBy({ top: low, behavior: CALM.matches ? 'instant' : 'smooth' });
         return saving;
     }
     switch (b.dataset.end) {
@@ -1072,7 +1227,23 @@ async function onQuizClick(e) {
         case 'redo':
             delete quiz.picked[q.id];
             quiz.redo.add(q.id);
-            return void repaint();
+            repaint();
+            return paintQuizHead(ref);
+        case 'cau': { // câu chưa làm gần nhất phía dưới, hết thì vòng lên đầu
+            const bank = getQuestionBank(v);
+            const now = Number(quizEl.querySelector('[data-pip][aria-current]')?.dataset.pip) || 0;
+            const open = bank.map((_, k) => k).filter((k) => !markOf(v, bank[k]));
+            quiz.ready = false;
+            paintQuizHead(ref);
+            return toQuestion(open.find((k) => k > now) ?? open[0]);
+        }
+        case 'sai': {
+            const bad = getQuestionBank(v).map((x, k) => (markOf(v, x) === 'no' ? k : -1)).filter((k) => k >= 0);
+            bad.forEach((k) => { const { id } = getQuestionBank(v)[k]; delete quiz.picked[id]; quiz.redo.add(id); });
+            quiz.ready = false;
+            renderQuiz(ref);
+            return toQuestion(bad[0]);
+        }
         case 'off':
             hideQuiz();
             return setMode('hoc');
@@ -1680,7 +1851,7 @@ async function recordQuizAnswer(ref, quiz, q) {
     const box = quizEl.querySelector('.vh-quiz-box');
     popStars(box, video, had);
     const paid = (quiz.paid ??= new Set()); // làm lại câu vừa đúng thì không cộng điểm lần nữa
-    if (ok && !paid.has(q.id)) awardXp(box, res.justFinished ? 30 : 15, res.justFinished ? 'Giải hết tập này!' : 'Giải đúng');
+    if (ok && !paid.has(q.id)) awardXp(box, res.justFinished ? 30 : 15, '');
     if (ok) paid.add(q.id);
     updateDueBadge();
     renderDesktopSide(ref.slot);
@@ -2255,8 +2426,10 @@ function enterMap(kind, x = innerWidth / 2, y = innerHeight / 2) {
         setTimeout(() => libScroll.classList.remove(kind), 1100);
         return;
     }
+    // Vòng tròn mở ra từ chỗ vừa chạm, như qua màn trong game
     libScroll.style.transformOrigin = `${x}px ${y}px`;
-    libScroll.animate([{ opacity: 0, transform: `scale(${kind === 'vao' ? 0.88 : 1.12})` }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)' });
+    const from = kind === 'vao' ? 1.18 : 0.9;
+    libScroll.animate([{ clipPath: `circle(0px at ${x}px ${y}px)`, transform: `scale(${from})` }, { clipPath: `circle(${Math.hypot(innerWidth, innerHeight)}px at ${x}px ${y}px)`, transform: 'none' }], { duration: 520, easing: 'cubic-bezier(0.45, 0.05, 0.25, 1)' });
 }
 
 function openLesson(id, e = null) {
@@ -2300,8 +2473,15 @@ function togglePicker(open = $('#vh-picker').hidden) {
 // Nút lùi của điện thoại: đang xem phim thì về lại trang bài, đang ở trang bài thì về danh sách
 window.addEventListener('popstate', () => {
     if (!state.libOpen) return;
-    if (state.activeTab === 'feed') switchTab('library');
-    else closeLessonPage();
+    if (state.activeTab === 'feed') {
+        const id = state.feed[state.activeSlotIdx]?.video.id;
+        const stop = () => libView.querySelector(`.vh-stop[data-ep="${CSS.escape(id || '')}"]`);
+        switchTab('library', () => { // thu về đúng trạm vừa xem; trạm nằm ngoài khung nhìn thì thu về giữa màn
+            const at = (stop()?.querySelector('img') || stop())?.getBoundingClientRect();
+            return at && at.top > 0 && at.bottom < innerHeight ? at : { width: 72, height: 72, left: innerWidth / 2 - 36, top: innerHeight * 0.42 };
+        });
+        stop()?.animate([{ scale: '0.7' }, { scale: '1' }], { duration: 560, delay: 220, easing: SPRING, fill: 'backwards' });
+    } else closeLessonPage();
 });
 
 $('#vh-pick-btn').addEventListener('click', () => togglePicker());
@@ -2310,7 +2490,7 @@ $('#view-library').addEventListener('click', (e) => {
     if (!b) return void (e.target.closest('button, a, input, label, .vh-picker') || pokeMap(e));
     const d = b.dataset;
     if (d.ep) {
-        switchTab('feed');
+        switchTab('feed', (b.querySelector('img, .vh-ep-num') || b).getBoundingClientRect());
         return renderFeed({ lessonFilter: d.lesson, startVideoId: d.ep });
     }
     if (d.open) return openLesson(d.open, e);

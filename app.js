@@ -103,7 +103,22 @@ const downloadTemplateBtn = document.getElementById('download-template-btn');
 
 // --- HÀM ĐIỀU PHỐI TAB (SPA) ---
 // fromHistory: gọi từ nút Back/Forward → không đẩy thêm mục lịch sử
+// Chuyển tab kiểu iOS: tab nằm bên phải thì trượt vào từ phải, bên trái thì từ trái; vệt đánh dấu và biểu tượng chạy theo.
+const TAB_SPRING = CSS.supports('transition-timing-function', 'linear(0, 1)') ? 'linear(0, 0.078, 0.249, 0.444, 0.624, 0.77, 0.879, 0.952, 0.997, 1.021, 1.03, 1.031, 1.027, 1.021, 1.015, 1.01, 1.006, 1.003, 1.001, 1, 0.999, 0.999, 0.999, 0.999, 0.999, 1, 1)' : 'cubic-bezier(0.2, 0.9, 0.3, 1)';
+function slideTab(fromId, targetPanel) {
+    if (!fromId || fromId === targetPanel.id || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const bar = [...document.querySelectorAll('#tabbar .nav-link')];
+    const at = (id) => { const i = bar.findIndex((l) => l.dataset.target === id); return i < 0 ? bar.length : i; }; // tab không có trên thanh: coi như ở ngoài cùng bên phải
+    const dir = at(targetPanel.id) >= at(fromId) ? 1 : -1;
+    targetPanel.animate([{ opacity: 0, transform: `translateX(${dir * 56}px) scale(0.98)` }, { opacity: 1, offset: 0.35 }, { opacity: 1, transform: 'none' }], { duration: 520, easing: TAB_SPRING });
+    const from = bar[at(fromId)], to = bar[at(targetPanel.id)];
+    if (!to?.offsetWidth) return; // màn rộng: thanh tab dưới đang ẩn
+    if (from) to.animate([{ transform: `translateX(${from.offsetLeft - to.offsetLeft}px)` }, { transform: 'none' }], { duration: 480, easing: TAB_SPRING, pseudoElement: '::before' });
+    to.querySelector('i')?.animate([{ scale: '0.7' }, { scale: '1' }], { duration: 560, easing: TAB_SPRING });
+}
+
 function showContent(targetId, title = 'Dashboard', { fromHistory = false } = {}) {
+    const fromId = [...contentPanels].find((panel) => !panel.classList.contains('hidden'))?.id;
     contentPanels.forEach(panel => panel.classList.add('hidden'));
     // Tô mọi lối tắt trỏ tới tab này (thanh bên + thanh tab dưới), bỏ tô phần còn lại
     navLinks.forEach(link => {
@@ -116,6 +131,7 @@ function showContent(targetId, title = 'Dashboard', { fromHistory = false } = {}
     const targetPanel = document.getElementById(targetId);
     if (targetPanel) {
         targetPanel.classList.remove('hidden');
+        slideTab(fromId, targetPanel);
     }
 
     // Ghi tab vào URL (#libraryContent…): F5 mở lại đúng tab, Back trên điện thoại về tab trước
