@@ -6,7 +6,8 @@ import { doc, setDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/fire
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
 import { showToast } from '../../core/utils.js';
 import { room, refs, setState, subscribe, uid, canControl, hasSession, SPLIT_PRESENCE, writePresence, overlayPresence, clockFields, noteServerClock } from './room-state.js';
-import { AVATAR_EMOJIS, randomEmoji, avatarHtml } from './room-ui.js';
+import { AVATAR_EMOJIS, randomEmoji, avatarHtml, escapeHtml } from './room-ui.js';
+import { linhVatO, hinhHtml } from '../../core/linh-vat.js';
 import { initMembers, renderMembers, flushReactions, flushJoins } from './room-members.js';
 import { initLobby } from './room-lobby.js';
 import { initMobile, paintDock } from './room-mobile.js';
@@ -372,7 +373,7 @@ function askIdentity({ name = '', emoji = null, title = '' } = {}) {
         pickedEmoji = emoji || randomEmoji();
         el('name-modal-room').textContent = title || room.roomId || '';
         el('emoji-grid').innerHTML = AVATAR_EMOJIS.map(e =>
-            `<button type="button" data-emoji="${e}" class="rm-emoji">${e}</button>`).join('');
+            `<button type="button" data-emoji="${e}" class="rm-emoji">${linhVatO(e)}</button>`).join('');
         input.value = name;
         modal.classList.remove('hidden');
         paintJoinPreview();
@@ -511,7 +512,7 @@ function listenAll() {
         // Mã phòng lùi vào tooltip; bấm chip vẫn chép MÃ chứ không chép tên.
         const chip = el('room-id-text');
         if (chip && data.title) {
-            chip.textContent = `${data.emoji || ''} ${data.title}`.trim();
+            chip.innerHTML = `${hinhHtml(data.emoji)} ${escapeHtml(data.title)}`.trim();
             el('room-id-display')?.setAttribute('title', `Mã phòng: ${room.roomId} — bấm để sao chép`);
         }
     }));

@@ -9,6 +9,7 @@ import { haptic, paintToolStates } from './room-boost.js';
 import { computeScores } from './room-scoreboard.js';
 import { shortName } from './room-ui.js';
 import { showToast } from '../../core/utils.js';
+import { linhVatUrl } from '../../core/linh-vat.js';
 import { stripOptionLabels } from '../quiz/quiz-helpers.js';
 import { speak, stopVoice, isSpeaking, voiceSupported } from '../quiz/page/quiz-voice.js';
 
@@ -275,6 +276,12 @@ async function resultCanvas() {
     const rows = computeScores().filter(r => r.answered > 0);
     if (!rows.length) return null;
     try { await Promise.all(['500', '600', '700'].map(w => document.fonts.load(`${w} 40px Quicksand`))); } catch (e) {}
+    const mat = await Promise.all(rows.slice(0, 3).map(async r => {                   // ảnh linh vật của top 3; tải hụt thì vẽ emoji như cũ
+        const src = linhVatUrl(r.member?.emoji);
+        if (!src) return null;
+        const im = new Image(); im.src = src;
+        try { await im.decode(); return im; } catch (e) { return null; }
+    }));
     const W = 1080, H = 1350, cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     const g = cv.getContext('2d');
@@ -308,7 +315,8 @@ async function resultCanvas() {
         const ay = base - h - 78;
         g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, ay, 66, 0, 7); g.fill();
         g.strokeStyle = color; g.lineWidth = 8; g.stroke();
-        g.font = `64px ${FONT}`; g.textBaseline = 'middle'; g.fillStyle = INK; g.fillText(r.member?.emoji || shortName(r.name, 2), cx, ay + 4); g.textBaseline = 'alphabetic';
+        if (mat[i]) g.drawImage(mat[i], cx - 52, ay - 52, 104, 104);
+        else { g.font = `64px ${FONT}`; g.textBaseline = 'middle'; g.fillStyle = INK; g.fillText(r.member?.emoji || shortName(r.name, 2), cx, ay + 4); g.textBaseline = 'alphabetic'; }
         g.fillStyle = ROSE; g.beginPath(); g.arc(cx + 54, ay - 54, 26, 0, 7); g.fill();
         g.fillStyle = '#fff'; g.font = `700 30px ${FONT}`; g.fillText(String(r.rank), cx + 54, ay - 43);
         g.fillStyle = INK; g.font = `600 32px ${FONT}`; g.fillText(fit(g, shortName(r.name, 14), 220), cx, base + 48);

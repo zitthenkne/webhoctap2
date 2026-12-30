@@ -10,6 +10,7 @@ import { deleteDocQ as deleteDoc, updateDocQ as updateDoc } from '../../core/off
 import { onSessionUser, sessionUser } from '../../core/auth-session.js';
 import { runQueryRest } from '../../core/firestore-rest.js';
 import { showToast, showConfirm } from '../../core/utils.js';
+import '../../core/linh-vat.js';   // CSS cho ký hiệu hình mini (hm-…) của thư mục
 
 const TRASH_RETENTION_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;

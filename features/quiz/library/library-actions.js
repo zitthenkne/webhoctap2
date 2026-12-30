@@ -10,6 +10,7 @@ import { showShareAccess, commitInBatches, untilMsOf } from '../share-access.js'
 import { updateDocQ as updateDoc, setDocQ } from "../../../core/offline-write.js";
 import { sessionUser } from '../../../core/auth-session.js';
 import { showToast, showConfirm } from '../../../core/utils.js';
+import { ganChonHinh } from '../../../core/linh-vat.js';
 import { requireFeature } from '../../../core/features.js';
 import { S } from './library-state.js';
 import {
@@ -257,10 +258,15 @@ export function openFolderModal(mode = 'create', folderId = null, folderName = '
         input.dataset.previewBound = '1';
     }
 
+    const luoiIcon = document.getElementById('folder-icon-picker');
+    if (luoiIcon && !baoHinh) baoHinh = ganChonHinh([luoiIcon, luoiIcon.nextElementSibling], selectFolderIcon);   // kèm khối dán FontAwesome ngay dưới
+    baoHinh?.(S.selectedFolderIcon, true);
     updateFolderModalPickers();
     modal.classList.remove('hidden');
     input.focus();
 }
+
+let baoHinh = null;   // báo cho lưới hình mini biết ký hiệu đang chọn (core/linh-vat.js)
 
 // Vẽ lại thẻ xem trước trong hộp Tạo/Sửa thư mục theo tên / icon / màu đang chọn
 function updateFolderPreview() {
@@ -292,7 +298,8 @@ function updateFolderModalPickers() {
     });
     // Ô nhập tùy chọn: chỉ điền khi đang dùng icon ngoài danh sách mẫu
     const iconInput = document.getElementById('folderIconInput');
-    if (iconInput) iconInput.value = isPresetIcon ? '' : (S.selectedFolderIcon || '');
+    if (iconInput) iconInput.value = isPresetIcon || /^hm-/.test(S.selectedFolderIcon) ? '' : (S.selectedFolderIcon || '');
+    baoHinh?.(S.selectedFolderIcon);
 
     const isCustomColor = typeof S.selectedFolderColor === 'string' && S.selectedFolderColor.startsWith('#');
     document.querySelectorAll('.color-option').forEach(btn => {
@@ -321,6 +328,7 @@ export function setCustomFolderIcon(rawText) {
     const parsed = parseFontAwesomeIcon(rawText);
     if (parsed) {
         S.selectedFolderIcon = parsed;
+        baoHinh?.(parsed);
         // Đang dùng icon tùy chọn nên bỏ chọn các icon mẫu
         document.querySelectorAll('.icon-option').forEach(btn => {
             btn.classList.remove('bg-pink-100', 'text-pink-600', 'ring-2', 'ring-pink-400');
@@ -646,7 +654,7 @@ function renderMoveTree(term) {
             : isBlocked ? '<span class="mv-tag is-muted">Chính nó</span>'
             : `<span class="mv-meta">${f ? folderStats(f.id).quizCount : rootCount} bộ đề</span>`;
         rows.push(`<button type="button" class="mv-row" data-target="${id || ''}" style="--depth:${depth};--fc:${f ? folderHex(f) : '#ec4899'}"${isHere || isBlocked ? ' disabled' : ''}>
-            <span class="mv-ico"><i class="fas ${f ? (f.icon || 'fa-folder') : 'fa-house'}"></i></span>
+            <span class="mv-ico"><i class="fas ${f ? escapeHtml(f.icon || 'fa-folder') : 'fa-house'}"></i></span>
             <span class="mv-name">${f ? escapeHtml(f.name || 'Thư mục') : 'Thư viện gốc'}${note ? `<small>${escapeHtml(note)}</small>` : ''}</span>
             ${right}
         </button>`);

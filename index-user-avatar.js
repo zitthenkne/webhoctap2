@@ -4,6 +4,7 @@
 // kèm chấm trạng thái mạng (xanh = online, cam = offline giữ phiên).
 import { auth, db } from './core/firebase-init.js';
 import { onSessionUser } from './core/auth-session.js';
+import { linhVatHtml } from './core/linh-vat.js';
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -87,7 +88,7 @@ document.addEventListener('DOMContentLoaded', () => {
       avatarDiv.style.color = '#fff';
       avatarDiv.style.border = '2px solid #D8BFD8';
       avatarDiv.style.boxShadow = '0 2px 8px #FFD6E0';
-      avatarDiv.innerText = avatarAnimal;
+      avatarDiv.innerHTML = linhVatHtml(avatarAnimal, '86%');
       avatarDiv.title = user ? 'Thông tin cá nhân' : 'Đăng nhập';
       avatarDiv.className = el.className;
       avatarDiv.id = el.id;

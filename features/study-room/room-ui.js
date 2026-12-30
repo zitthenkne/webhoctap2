@@ -1,12 +1,10 @@
 // room-ui.js — mẩu giao diện dùng chung cho các module của phòng học.
+import { linhVatHtml, LINH_VAT } from '../../core/linh-vat.js';
+
 const PALETTE = ['#FF8FB8', '#C9B6F5', '#93DFC4', '#FFC49B', '#A5D8FF', '#F7A8C4', '#B8E986', '#FFD36E', '#9AD0F5', '#E0A9F5'];
 
 // Bộ mặt cho người vào phòng bằng link (không cần đăng nhập)
-export const AVATAR_EMOJIS = [
-    '🦊', '🐼', '🐨', '🐯', '🦁', '🐮', '🐷', '🐸', '🐵', '🐰',
-    '🐻', '🐧', '🦄', '🐙', '🦖', '🐳', '🦉', '🦋', '🐢', '🦕',
-    '🐝', '🐬', '🐤', '🦔', '🐺', '🦥', '🦦', '🐹', '🦩', '🐲',
-];
+export const AVATAR_EMOJIS = LINH_VAT;
 export const randomEmoji = () => AVATAR_EMOJIS[Math.floor(Math.random() * AVATAR_EMOJIS.length)];
 
 // Chữ ký dữ liệu: bỏ vẽ lại khi phần dữ liệu liên quan không đổi.
@@ -48,7 +46,7 @@ export function avatarHtml(member, extra = '') {
     const name = member?.displayName || 'Khách';
     const title = escapeHtml(name);
     if (member?.emoji) {
-        return `<div class="rm-avatar rm-avatar-emoji ${extra}" style="background:${colorOf(member?.uid)}22;border-color:${colorOf(member?.uid)}" title="${title}">${member.emoji}</div>`;
+        return `<div class="rm-avatar rm-avatar-emoji ${extra}" style="background:${colorOf(member?.uid)}22;border-color:${colorOf(member?.uid)}" title="${title}">${linhVatHtml(member.emoji, '88%')}</div>`;
     }
     if (member?.photoURL) {
         return `<img src="${escapeHtml(member.photoURL)}" alt="" class="rm-avatar ${extra}" style="object-fit:cover" referrerpolicy="no-referrer" title="${title}">`;

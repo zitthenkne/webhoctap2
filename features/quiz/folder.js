@@ -16,6 +16,7 @@ import { runQueryRest } from '../../core/firestore-rest.js';
 import { markSharedSeen } from './shared-inbox.js';
 import { rememberOpened, listShelf, forgetShelf, togglePinShelf, clearShelf, localStatsFor, listLocalResults, forgetLocalResults, shelfEntry } from './local-shelf.js';
 import { showToast, showConfirm } from '../../core/utils.js';
+import '../../core/linh-vat.js';   // CSS cho ký hiệu hình mini (hm-…) của thư mục
 import { requireFeature } from '../../core/features.js';
 import { apiUrl, deviceLabel } from '../../core/device-limit.js';
 import {

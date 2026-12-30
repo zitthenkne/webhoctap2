@@ -11,6 +11,7 @@
 //   bảng 8 cột tham gia (toàn dấu —), dòng kết luận (lặp nhãn đầu câu), cột "Ai chọn", chat từng câu.
 import { getDocs, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { showToast } from '../../core/utils.js';
+import { hinhChu } from '../../core/linh-vat.js';
 import { stripOptionLabels, stripWidgets, fixLines } from '../quiz/quiz-helpers.js';
 import {
     room, refs, optsOf, refIdxOf, chosenOf, noteOf, noteAuthorOf, optNoteOf, issueOf, whyOf, dissentOf,
@@ -155,7 +156,7 @@ function collect(msgs, opt) {
         s, opt, qs, summary, scores: scores.filter(r => r.answered > 0), participation, members,
         info: {
             title: s.quizTitle || 'Phiên đánh đề',
-            room: room.roomDoc?.title ? `${room.roomDoc.emoji || ''} ${room.roomDoc.title}`.trim() : room.roomId,
+            room: room.roomDoc?.title ? `${hinhChu(room.roomDoc.emoji)} ${room.roomDoc.title}`.trim() : room.roomId,
             code: room.roomId, date: dmy(start), from: hm(start), to: hm(end), minutes: summary.minutes,
             mode: isCoop() ? 'Cùng làm — ai cũng tự làm theo nhịp của mình' : 'Chủ trì cầm trịch — cả phòng bám theo câu của chủ trì',
             host: s.hostName || 'ẩn danh', cohosts: cohostNames,

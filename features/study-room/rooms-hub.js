@@ -16,6 +16,7 @@ import { db } from '../../core/firebase-init.js';
 import { onSessionUser } from '../../core/auth-session.js';
 import { requireFeature } from '../../core/features.js';
 import { showToast, showConfirm } from '../../core/utils.js';
+import { linhVatHtml, hinhHtml, ganChonHinh } from '../../core/linh-vat.js';
 
 const STALE_MS = 150000;         // quá 150s không nhịp tim thì coi như đã rời (nhịp tim 60s/lần từ bản 70)
 const MAX_LIVE = 12;             // trần số phòng được nghe trực tiếp (khỏi mở 40 listener)
@@ -567,7 +568,7 @@ function renderSummary() {
 }
 
 function faceHtml(m) {
-    if (m.emoji) return `<span class="rh-face">${esc(m.emoji)}</span>`;
+    if (m.emoji) return `<span class="rh-face">${linhVatHtml(m.emoji, '92%')}</span>`;
     if (m.photoURL) return `<img class="rh-face" src="${esc(m.photoURL)}" alt="">`;
     return `<span class="rh-face">${esc((m.displayName || 'K').trim().charAt(0).toUpperCase())}</span>`;
 }
@@ -576,7 +577,7 @@ function faceHtml(m) {
 function stickerHtml(r, s) {
     const ring = s.running && s.isLive
         ? `<svg class="rh-ring" viewBox="0 0 44 44" aria-hidden="true"><rect class="rh-ring-bg" x="2" y="2" width="40" height="40" rx="14"/><rect class="rh-ring-fg" x="2" y="2" width="40" height="40" rx="14" pathLength="100" stroke-dasharray="${s.pct} 100"/></svg>` : '';
-    return `<div class="rh-sticker">${ring}<span class="rh-sticker-em">${esc(r.data.emoji || '📚')}</span></div>`;
+    return `<div class="rh-sticker">${ring}<span class="rh-sticker-em">${hinhHtml(r.data.emoji || '📚')}</span></div>`;
 }
 
 /** Ai đang ngồi trong phòng: tên + đang ở câu mấy (không có ghế trống — chỉ người thật). */
@@ -719,7 +720,7 @@ function renderWeek() {
         return `<button type="button" class="rh-day ${i === 0 ? 'is-today' : ''} ${rs.length ? 'has' : ''} ${state.day === k ? 'is-on' : ''}" data-day="${k}" ${rs.length ? '' : 'disabled'}
             title="${rs.length ? rs.map(nameOf).join(', ') : 'Chưa có buổi hẹn'}">
             <small>${i === 0 ? 'Nay' : WEEKDAY[d.getDay()]}</small><b>${d.getDate()}</b>
-            <span class="rh-day-em">${rs.slice(0, 2).map(r => esc(r.data.emoji || '📚')).join('')}${rs.length > 2 ? `<em>+${rs.length - 2}</em>` : ''}</span>
+            <span class="rh-day-em">${rs.slice(0, 2).map(r => hinhHtml(r.data.emoji || '📚')).join('')}${rs.length > 2 ? `<em>+${rs.length - 2}</em>` : ''}</span>
         </button>`;
     }).join('')}</div>`;
 }
@@ -925,8 +926,15 @@ function wirePickers(wrap, out) {
             group.querySelectorAll('.rh-pick').forEach(x => x.classList.remove('is-on'));
             b.classList.add('is-on');
             out[group.dataset.picks] = group.dataset.picks === 'theme' ? Number(b.dataset.v) : b.dataset.v;
+            if (group.dataset.picks === 'emoji') bao(out.emoji, true);
         });
     });
+    const cu = wrap.querySelector('[data-picks="emoji"]');
+    const bao = ganChonHinh(cu, (v) => {
+        out.emoji = v;
+        cu.querySelectorAll('.is-on').forEach(x => x.classList.remove('is-on'));
+    });
+    bao(out.emoji, true);
 }
 
 // ---------------- Tạo phòng ----------------
@@ -1093,7 +1101,7 @@ export function pickRoom({ user, name = '', choices = [] }) {
                 wrap.querySelector('#rh-p-list').innerHTML = rows.length ? rows.map(r => {
                     const busy = r.data.live?.qCount && !r.data.live.ended;
                     return `<button type="button" class="rh-proom rh-t${themeOf(r)}" data-room="${esc(r.id)}">
-                        <span class="rh-proom-ic">${esc(r.data.emoji || '📚')}</span>
+                        <span class="rh-proom-ic">${hinhHtml(r.data.emoji || '📚')}</span>
                         <span class="rh-proom-txt"><b>${esc(nameOf(r))}</b><small>${esc(r.id)}${busy ? ` · đang làm "${esc(r.data.live.title || 'đề')}" — sẽ hỏi trước khi thay` : ''}</small></span>
                         <i class="fas fa-arrow-right"></i></button>`;
                 }).join('') : '<p class="rh-hint">Bạn chưa có phòng nào — bấm <b>Tạo phòng mới</b>.</p>';

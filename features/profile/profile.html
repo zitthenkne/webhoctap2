@@ -183,12 +183,20 @@
             transform: translateY(-2px) scale(1.15) !important;
         }
 
-        /* Lưới 21 tem dán */
+        /* Lưới tem dán */
         .mallow-grid-bg {
             background: rgba(255, 255, 255, 0.4);
             border-radius: 32px;
             box-shadow: inset 2px 2px 8px rgba(236,72,153,0.04);
             padding: 16px;
+        }
+
+        #animal-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+        .animal-option[hidden] { display: none; }
+        /* Điện thoại: 6 cột cho hình linh vật đủ to để nhìn */
+        @media (max-width: 480px) {
+            #animal-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: -6px; }
+            .animal-option { border-radius: 14px; }
         }
 
         /* Bảng màu pastel - Nút màu nổi khối */
@@ -416,7 +424,7 @@
                         <h3 class="text-sm font-extrabold text-slate-700 flex items-center gap-2">
                             <span class="w-2 h-2 rounded-full bg-pink-400"></span> Linh vật đại diện
                         </h3>
-                        <span class="text-[11px] font-black text-pink-500 uppercase tracking-widest bg-pink-50 px-2.5 py-1 rounded-lg">21 Option</span>
+                        <span class="text-[11px] font-black text-pink-500 uppercase tracking-widest bg-pink-50 px-2.5 py-1 rounded-lg">72 con</span>
                     </div>
 
                     <!-- Lưới tem dán marshmallow -->
@@ -424,6 +432,7 @@
                         <div id="animal-grid" class="grid grid-cols-7 gap-2.5">
                             <!-- JS Renders Here -->
                         </div>
+                        <button type="button" id="more-animals-btn" class="block mx-auto mt-4 px-5 py-2 rounded-full bg-pink-50 text-pink-600 text-sm font-extrabold hover:bg-pink-100 transition">Xem thêm 48 con</button>
                     </div>
                     <input type="hidden" id="avatar-animal" value="🐱">
                 </div>

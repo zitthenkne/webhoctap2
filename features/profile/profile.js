@@ -5,6 +5,7 @@ import { openGoogle, resumeGoogle, isCancelled } from '../../core/google-signin.
 import { doc, getDoc, collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { updateDocQ as updateDoc } from '../../core/offline-write.js';
 import { showConfirm } from '../../core/utils.js';
+import { linhVatHtml, linhVatO, tenLinhVat, LINH_VAT } from '../../core/linh-vat.js';
 import { deviceMode, setDeviceMode } from '../../core/scope.js';
 import { claimName } from '../../core/usernames.js';
 import { releaseThisDevice, removeDevice, adminRemoveDevices, onDevices, onLogins, placeOf, findAccount, deviceId, MAX_DEVICES, EXEMPT_MAX, deviceLimitFor,
@@ -41,7 +42,8 @@ const statQuizSets = document.getElementById('stat-quiz-sets');
 const statAttempts = document.getElementById('stat-attempts');
 const statAvg = document.getElementById('stat-avg');
 
-const ANIMALS = ['🐱', '🐶', '🐰', '🦊', '🐻', '🐼', '🦁', '🐸', '🐵', '🦉', '🐿️', '🐯', '🐨', '🐧', '🐹', '🐮', '🐷', '🦄', '🐳', '🦋', '🐢'];
+const ANIMALS = LINH_VAT;
+const SO_CON_DAU = 24;   // lưới chỉ bày 24 con quen thuộc, bấm nút mới mở hết
 const COLORS = ['#FF69B4', '#F472B6', '#D8BFD8', '#A78BFA', '#8B5CF6', '#60A5FA', '#38BDF8', '#34D399', '#10B981', '#FBBF24', '#F59E0B', '#FB7185', '#EF4444', '#F97316'];
 
 let currentUser = null;
@@ -80,10 +82,11 @@ function popAvatar() {
 }
 function setAnimal(animal, animate = false) {
     avatarAnimalInput.value = animal;
-    avatarIconEl.textContent = animal;
+    avatarIconEl.innerHTML = linhVatHtml(animal, '6.5rem');
     animalGrid.querySelectorAll('.animal-option').forEach(btn => {
         btn.classList.toggle('is-active', btn.dataset.animal === animal);
     });
+    if (ANIMALS.indexOf(animal) >= SO_CON_DAU) moHetLinhVat();
     if (animate) popAvatar();
     refreshDirty();
 }
@@ -97,13 +100,6 @@ function setColor(color, animate = false) {
     if (animate) popAvatar();
     refreshDirty();
 }
-
-const ANIMAL_NAMES = {
-    '🐱': 'Mèo', '🐶': 'Cún', '🐰': 'Thỏ', '🦊': 'Cáo', '🐻': 'Gấu',
-    '🐼': 'Gấu trúc', '🦁': 'Sư tử', '🐸': 'Ếch', '🐵': 'Khỉ', '🦉': 'Cú mèo',
-    '🐿️': 'Sóc', '🐯': 'Hổ', '🐨': 'Koala', '🐧': 'Cánh cụt', '🐹': 'Hamster',
-    '🐮': 'Bò sữa', '🐷': 'Heo', '🦄': 'Kỳ lân', '🐳': 'Cá voi', '🦋': 'Bướm', '🐢': 'Rùa'
-};
 
 const COLOR_NAMES = {
     '#FF69B4': 'Hồng phấn',
@@ -128,11 +124,18 @@ ANIMALS.forEach(animal => {
     btn.type = 'button';
     btn.dataset.animal = animal;
     btn.className = 'animal-option';
-    btn.textContent = animal;
-    btn.title = ANIMAL_NAMES[animal] || animal;
+    btn.innerHTML = linhVatO(animal, '90%');
+    btn.title = tenLinhVat(animal);
     btn.addEventListener('click', () => setAnimal(animal, true));
     animalGrid.appendChild(btn);
+    if (animalGrid.children.length > SO_CON_DAU) btn.hidden = true;
 });
+const moreAnimalsBtn = document.getElementById('more-animals-btn');
+function moHetLinhVat() {
+    animalGrid.querySelectorAll('[hidden]').forEach(b => { b.hidden = false; });
+    moreAnimalsBtn?.classList.add('hidden');
+}
+moreAnimalsBtn?.addEventListener('click', moHetLinhVat);
 
 // --- Dựng lưới màu sắc ---
 COLORS.forEach(color => {

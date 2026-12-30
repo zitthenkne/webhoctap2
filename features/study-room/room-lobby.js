@@ -12,6 +12,7 @@ import { updateDoc } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-f
 import { showToast } from '../../core/utils.js';
 import { room, refs, uid, canControl, hasSession } from './room-state.js';
 import { avatarHtml, escapeHtml, shortName, changed } from './room-ui.js';
+import { hinhHtml } from '../../core/linh-vat.js';
 import { isOnline, roleOf, sendReaction, openSheet } from './room-members.js';
 import { sendChat, systemMessage, chatMessages } from './room-chat.js';
 import { ensureConfetti, beep, haptic } from './room-boost.js';
@@ -194,7 +195,7 @@ export function renderLobby() {
 
     // --- Tên phòng (đặt ở trang chủ) lên băng-rôn ---
     const title = el('lobby-title');
-    if (title) title.textContent = doc.title ? `${doc.emoji || ''} ${doc.title}`.trim() : 'Cùng nhau đánh đề';
+    if (title) title.innerHTML = doc.title ? `${hinhHtml(doc.emoji)} ${escapeHtml(doc.title)}`.trim() : 'Cùng nhau đánh đề';
     const code = el('lobby-code');
     if (code) code.textContent = room.roomId || '…';
 

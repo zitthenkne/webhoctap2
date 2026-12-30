@@ -11,6 +11,7 @@ import {
     isAccepted, isEssay, doneOf,
 } from './room-state.js';
 import { escapeHtml, shortName, avatarHtml, changed } from './room-ui.js';
+import { linhVatHtml } from '../../core/linh-vat.js';
 import { effectiveIndex } from './room-quiz-stage.js';
 import { beep, haptic, ensureConfetti } from './room-boost.js';
 import { getNote } from './room-study.js';
@@ -139,13 +140,13 @@ async function spinWheel(i) {
     let n = 0;
     const timer = setInterval(() => {
         const m = pool[n++ % pool.length];
-        if (face) face.textContent = m.emoji || '🙂';
+        if (face) face.innerHTML = linhVatHtml(m.emoji || '🙂');
         if (nameEl) nameEl.textContent = m.displayName || 'Khách';
         beep('tap');
     }, 110);
     setTimeout(async () => {
         clearInterval(timer);
-        if (face) face.textContent = winner.emoji || '🎉';
+        if (face) face.innerHTML = linhVatHtml(winner.emoji || '🎉');
         if (nameEl) nameEl.textContent = winner.displayName || 'Khách';
         beep('good');
         ensureConfetti().then(() => window.confetti?.({ particleCount: 60, spread: 55, origin: { y: .4 } }));

@@ -678,6 +678,7 @@
     <script type="module">
         import { db } from '../../core/firebase-init.js';
         import { runQueryRest } from '../../core/firestore-rest.js';
+        import { hinhHtml, hinhChu, ganChonHinh } from '../../core/linh-vat.js';
         import {
             collection, addDoc, deleteDoc, updateDoc, doc, onSnapshot, serverTimestamp, writeBatch
         } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
@@ -1048,7 +1049,7 @@
             return `
             <button type="button" data-folder="${esc(id)}" title="${esc(name)} · ${cnt} hồ sơ${locked ? ' · đang niêm phong' : ''}"
                 class="folder-tab ${t}${on ? ' active' : ''} inline-flex items-center gap-2 pl-3 ${editable ? 'pr-1.5' : 'pr-3'} py-2 max-w-full">
-                <span class="text-sm leading-none">${locked ? '🔒' : icon}</span>
+                <span class="text-sm leading-none">${locked ? '🔒' : hinhHtml(icon)}</span>
                 <span class="font-bold text-xs sm:text-sm uppercase tracking-[.05em] truncate max-w-[10rem]">${esc(name)}</span>
                 <span class="tab-count text-xs font-bold px-2 py-0.5 leading-none">${cnt}</span>
                 ${editable ? `<span data-edit-folder="${esc(id)}" role="button" tabindex="0" title="Hiệu chỉnh ngăn" aria-label="Hiệu chỉnh ngăn ${esc(name)}"
@@ -1087,8 +1088,8 @@
             if (activeFolder === '__all__') { titleEl.classList.add('hidden'); titleEl.classList.remove('flex'); }
             else {
                 const f = folderById(activeFolder);
-                const label = activeFolder === '__none__' ? '🌷 Chưa phân loại' : `${f ? (f.icon || '📁') : ''} ${f ? f.name : ''}`;
-                titleEl.innerHTML = `<i class="fas fa-folder-open c-stamp"></i> HỒ SƠ: <span>${esc(label)}</span> <span class="opacity-60">(${list.length})</span>`;
+                const label = activeFolder === '__none__' ? '🌷 Chưa phân loại' : f ? `${hinhHtml(f.icon || '📁')} ${esc(f.name)}` : '';
+                titleEl.innerHTML = `<i class="fas fa-folder-open c-stamp"></i> HỒ SƠ: <span>${label}</span> <span class="opacity-60">(${list.length})</span>`;
                 titleEl.classList.remove('hidden'); titleEl.classList.add('flex');
             }
             document.getElementById('result-count').textContent = q ? `${list.length} kết quả` : `${list.length} hồ sơ`;
@@ -1148,7 +1149,7 @@
             const f = folderById(l.folderId);
             const t = f ? theme(f.color) : '';
             const initial = (title.trim()[0] || '?').toUpperCase();
-            const folderChip = f ? `<span class="absolute top-2 right-2 z-20 accent-bg ${t} text-xs font-bold uppercase tracking-[.06em] px-2.5 py-1 flex items-center gap-1">${f.icon || '📁'} ${esc(f.name)}</span>` : '';
+            const folderChip = f ? `<span class="absolute top-2 right-2 z-20 accent-bg ${t} text-xs font-bold uppercase tracking-[.06em] px-2.5 py-1 flex items-center gap-1">${hinhHtml(f.icon || '📁')} ${esc(f.name)}</span>` : '';
             const revealed = linkRevealed(l);
 
             const pinCls = l.pinned ? ' pinned' : '';
@@ -1244,7 +1245,7 @@
             const revealed = linkRevealed(l);
             const pinIcon = l.pinned ? '<i class="fas fa-thumbtack c-stamp text-xs shrink-0" title="Đã ghim"></i>' : '';
             const pinCls = l.pinned ? ' pinned' : '';
-            const folderChip = f ? `<span class="accent-bg ${t} text-xs font-bold uppercase tracking-[.06em] px-2.5 py-0.5 hidden md:inline-flex items-center gap-1 shrink-0">${f.icon || '📁'} ${esc(f.name)}</span>` : '';
+            const folderChip = f ? `<span class="accent-bg ${t} text-xs font-bold uppercase tracking-[.06em] px-2.5 py-0.5 hidden md:inline-flex items-center gap-1 shrink-0">${hinhHtml(f.icon || '📁')} ${esc(f.name)}</span>` : '';
 
             if (!revealed) {
                 return `
@@ -1293,7 +1294,7 @@
         // ---------- Folder selects ----------
         function populateFolderSelects() {
             const opts = '<option value="">— Chưa phân loại —</option>' +
-                allFolders.map(f => `<option value="${esc(f.id)}">${f.icon || '📁'} ${esc(f.name)}${f.pw ? ' 🔒' : ''}</option>`).join('');
+                allFolders.map(f => `<option value="${esc(f.id)}">${esc(hinhChu(f.icon || '📁'))} ${esc(f.name)}${f.pw ? ' 🔒' : ''}</option>`).join('');
             const fSel = document.getElementById('f-folder'), eSel = document.getElementById('e-folder');
             const fVal = fSel.value, eVal = eSel.value;
             fSel.innerHTML = opts; eSel.innerHTML = opts; fSel.value = fVal; eSel.value = eVal;
@@ -1716,7 +1717,9 @@
             `<button type="button" data-emoji="${e}" aria-label="Ký hiệu ${e}" class="w-10 h-10 box-mid bg-manila text-xl flex items-center justify-center">${e}</button>`).join('');
         document.getElementById('color-picker').innerHTML = COLOR_KEYS.map(k =>
             `<button type="button" data-color="${k}" aria-label="Tem màu ${k}" class="w-9 h-9 ${THEMES[k]} accent-bg box-mid"></button>`).join('');
+        const baoHinh = ganChonHinh(document.getElementById('emoji-picker'), (v) => { pickedEmoji = v; syncPickerUI(); });
         function syncPickerUI() {
+            baoHinh(pickedEmoji);
             document.querySelectorAll('#emoji-picker [data-emoji]').forEach(b => {
                 const on = b.dataset.emoji === pickedEmoji;
                 b.className = `w-10 h-10 text-xl flex items-center justify-center ${on ? 'bg-ink box-mid' : 'box-mid bg-manila'}`;
@@ -1741,7 +1744,7 @@
             const hint = document.getElementById('folder-pw-hint');
             hint.textContent = 'Thư mục đang có mật khẩu. Để trống = giữ nguyên.';
             hint.classList.toggle('hidden', !(f && f.pw));
-            syncPickerUI(); folderModal.classList.remove('hidden');
+            syncPickerUI(); baoHinh(pickedEmoji, true); folderModal.classList.remove('hidden');
             setTimeout(() => document.getElementById('folder-name').focus(), 50);
         }
         function closeFolderModal() { folderModal.classList.add('hidden'); editingFolderId = null; }
@@ -2003,7 +2006,7 @@
             document.getElementById('move-options').innerHTML = opts.map(o => {
                 const t = theme(o.color);
                 return `<button type="button" data-move="${esc(o.id)}" class="w-full flex items-center gap-3 p-3 btn-paper text-left">
-                    <span class="w-9 h-9 ${t} accent-bg flex items-center justify-center shrink-0">${o.icon}</span>
+                    <span class="w-9 h-9 ${t} accent-bg flex items-center justify-center shrink-0">${hinhHtml(o.icon)}</span>
                     <span class="font-bold text-sm uppercase tracking-[.05em] truncate flex-1">${esc(o.name)}</span>
                     <i class="fas fa-arrow-right opacity-50"></i></button>`;
             }).join('');
@@ -2043,7 +2046,7 @@
             const title = (l.title || '').trim() || hostOf(url);
             const f = folderById(l.folderId);
             const t = f ? theme(f.color) : '';
-            const folderChip = f ? `<span class="${t} accent-bg text-xs font-bold uppercase tracking-[.06em] px-2.5 py-1 inline-flex items-center gap-1">${f.icon || '📁'} ${esc(f.name)}</span>` : '';
+            const folderChip = f ? `<span class="${t} accent-bg text-xs font-bold uppercase tracking-[.06em] px-2.5 py-1 inline-flex items-center gap-1">${hinhHtml(f.icon || '📁')} ${esc(f.name)}</span>` : '';
             if (!revealed) {
                 return `<div class="p-6 sm:p-7 text-center relative">
                     <span class="stamp stamp-abs stamp-tr text-xs font-bold">NIÊM PHONG</span>
