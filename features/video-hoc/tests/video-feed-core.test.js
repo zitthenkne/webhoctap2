@@ -181,6 +181,15 @@ test('RCT arm randomization, anonymization, KPI summary, and SPSS CSV export', (
     assert.ok(csv.includes('control'));
 });
 
+test('phim không được đi qua Vercel (từng làm cả web bị khóa 30/12/2026)', async () => {
+    const { readdir, readFile } = await import('node:fs/promises');
+    const goc = new URL('../../../', import.meta.url);
+    for (const f of (await readdir(new URL('api/', goc), { recursive: true })).filter((x) => x.endsWith('.js'))) {
+        assert.doesNotMatch(await readFile(new URL(`api/${f.replaceAll('\\', '/')}`, goc), 'utf8'), /releases\/download|video\/(mp4|webm)|github\.io\/phim-hoc/, `api/${f} đang chuyển phim`);
+    }
+    assert.doesNotMatch(await readFile(new URL('features/video-hoc/video-hoc.js', goc), 'utf8'), /\/api\/[^'"`\s]*(video|stream|phim|media)/i);
+});
+
 test('phimPages: phim sang đúng kho GitHub Pages, ảnh và link khác giữ nguyên', () => {
     const goc = 'https://github.com/zitthenkne/webhoctap2/releases/download/study-videos-nhe-v2/';
     assert.equal(phimPages(goc + 'a.mp4'), 'https://zitthenkne.github.io/phim-hoc-3/a.mp4');
