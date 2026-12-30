@@ -201,7 +201,7 @@ function resolveMediaUrl(rawUrl, original = false) {
     // Phim có bản khung chính dày (tua ra hình ngay), ảnh bìa có bản nhỏ: dùng bản đó. original = bản đó hỏng, quay về tệp gốc
     const light = s.replace(/\.(png|jpe?g)$/, '.jpg').replace('/download/study-videos-v1/', `/download/${SEEK_TAG}/`);
     if (!original && SEEK_FILES.has(light.split('/').pop())) s = light;
-    const isDeployed = location.protocol === 'https:' && !/^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
+    const isDeployed = /\.vercel\.app$/i.test(location.hostname); // trang dự phòng github.io không có /api
     if (isDeployed) {
         const m = s.match(/^https:\/\/github\.com\/zitthenkne\/webhoctap2\/releases\/download\/([^/?#]+)\/([^/?#]+)$/i);
         if (m && (NEEDS_PROXY || !/\.(mp4|webm)$/i.test(m[2]))) return `../../api/video-stream?tag=${encodeURIComponent(m[1])}&file=${encodeURIComponent(m[2])}&v=2`;
