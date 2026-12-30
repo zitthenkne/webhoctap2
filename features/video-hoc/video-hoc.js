@@ -190,7 +190,11 @@ function fmtTime(sec) {
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/** Trên web deploy Vercel, chuyển link GitHub Releases qua /api/video-stream để iOS Safari nhận chuẩn Content-Type: video/mp4 + Range 206 */
+// iPhone, iPad và Safari không phát tệp GitHub (kiểu application/octet-stream) nên phải qua /api/video-stream.
+// Máy khác tải thẳng từ GitHub: phim đi qua hàm Vercel từng làm cả trang bị khóa vì vượt hạn mức (30/12/2026).
+const NEEDS_PROXY = /iP(hone|ad|od)/.test(navigator.userAgent) || /^((?!chrom|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent);
+
+/** Link phim, ảnh trong GitHub Releases thành link phát được trên máy đang xem */
 function resolveMediaUrl(rawUrl, original = false) {
     let s = String(rawUrl || '').trim();
     if (!s) return '';
@@ -200,7 +204,7 @@ function resolveMediaUrl(rawUrl, original = false) {
     const isDeployed = location.protocol === 'https:' && !/^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
     if (isDeployed) {
         const m = s.match(/^https:\/\/github\.com\/zitthenkne\/webhoctap2\/releases\/download\/([^/?#]+)\/([^/?#]+)$/i);
-        if (m) return `../../api/video-stream?tag=${encodeURIComponent(m[1])}&file=${encodeURIComponent(m[2])}&v=2`;
+        if (m && (NEEDS_PROXY || !/\.(mp4|webm)$/i.test(m[2]))) return `../../api/video-stream?tag=${encodeURIComponent(m[1])}&file=${encodeURIComponent(m[2])}&v=2`;
     }
     return s;
 }
@@ -718,7 +722,7 @@ function warmNext(ref) {
 async function holdWhole(ref) {
     const ctl = ref.whole = new AbortController(); // còn đó = đã thử rồi, khỏi tải lại
     const url = resolveMediaUrl(ref.slot.video.videoUrl);
-    if (!url.startsWith('../')) return; // chạy trên máy: link GitHub không cho fetch
+    if (!url.startsWith('../')) return; // link GitHub không cho fetch: trình duyệt tự tải dần
     try {
         // Range 0- để máy chủ trả mã 206: service worker chỉ lưu mã 200, mà nó dò theo tên đường dẫn nên lưu là trả nhầm phim
         const res = await fetch(url, { headers: { Range: 'bytes=0-' }, signal: ctl.signal });
