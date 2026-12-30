@@ -2,6 +2,7 @@
  * features/video-hoc/video-hoc.js
  * Trình điều khiển màn hình Lướt Video Học kiểu TikTok + bản đồ bài học.
  */
+import { KHO_QUAI, QUAI, theGioiOf, duongDi } from './the-gioi.js';
 import { onSessionUser } from '../../core/auth-session.js';
 import {
     COMPLETION_THRESHOLD,
@@ -2152,7 +2153,7 @@ function showCheer(after) {
     const seen = parts.map((c) => eps.filter((x) => (x.chapter || '') === c).every(isSeen));
     const whole = seen.every(Boolean);
     const at = parts.indexOf(v.chapter || '');
-    showBox('Hoàn thành chặng', `${whole ? `<img class="vh-cheer-home" src="${MAP_DIR}lau-dai.webp" alt="">` : ''}${sprite(heroNow(), 'vh-cheer-nv')}
+    showBox('Hoàn thành chặng', `${whole ? `<img class="vh-cheer-home" src="${MAP_DIR}the-gioi/dich-${theGioiOf(v.lessonId).ma}.webp" alt="">` : ''}${sprite(heroNow(), 'vh-cheer-nv')}
         <b>${whole ? 'Về đích cả bài!' : `Xong chặng ${at + 1}!`}</b>
         <span>${esc(whole ? v.lessonTitle : v.chapter || v.lessonTitle)}</span>
         ${parts.length > 1 ? `<ol class="vh-cheer-road" aria-label="${seen.filter(Boolean).length} trên ${parts.length} chặng">${seen.map((ok, i) => `<li class="${ok ? 'is-ok' : ''} ${i === at ? 'is-now' : ''}"></li>`).join('')}</ol>` : ''}
@@ -2303,13 +2304,14 @@ function renderLessonPage(list, id) {
       <div class="vh-lesson-page">
         <header class="vh-lesson-top">
           ${sprite(artOf(eps[0].trai)[1])}
-          <div><h2 class="vh-page-title">${esc(eps[0].lessonTitle)}</h2>
+          <div><small class="vh-world">${esc(theGioiOf(id).ten)}</small><h2 class="vh-page-title">${esc(eps[0].lessonTitle)}</h2>
           <div class="vh-lesson-acts">${starCount(eps)}${followBtn(lessonPath(eps[0]), 'Theo dõi')}</div>
           <p class="vh-star-rule">Xem hết <b>1 sao</b>, đúng nửa số câu <b>2 sao</b>, đúng hết <b>3 sao</b></p></div>
         </header>
         ${questMap(eps, cur)}
       </div>`;
     walkHero(list, id, cur);
+    watchFoes(list, eps);
 }
 
 /** Vừa học xong tập nào thì bạn đồng hành nhảy từng trạm tới tập kế, ngay lần mở bản đồ đầu tiên sau đó */
@@ -2335,55 +2337,183 @@ function walkHero(list, id, cur) {
     sfx('sao', { after: 0.45 + (at.length - 1) * HOP });
 }
 
-const ROAD_X = [25, 38, 62, 75, 62, 38]; // % bề ngang, chừa nửa kia cho tên tập
-const ROAD_STEP = 118;
+/* ---------- Thế giới của từng bài: quái canh rương, trùm giữ đích (cấu hình ở the-gioi.js) ---------- */
+const TG_DIR = `${MAP_DIR}the-gioi/`;
+/** Dải khung của quái, chỉ tải khi cuộn tới gần */
+const quaiImg = (ma, cls = '') => {
+    const [w, h, n] = KHO_QUAI[ma];
+    return `<span class="vh-quai ${cls}" style="--w:${w};--ch:${h};--n:${n}" aria-hidden="true"><img src="${TG_DIR}quai-${ma}.webp" alt="" loading="lazy" decoding="async"></span>`;
+};
+const LOI_QUAI = ['Rương này của tui, đừng có mơ!', 'Lướt tiếp đi, đừng dừng lại học nha.', 'Hù! Sợ chưa?', 'Tui canh đây từ sáng, mỏi chân ghê.', 'Coi phim xong là quên liền, tui biết mà.', 'Đánh nhẹ thôi, tui mới làm tóc.', 'Bữa nay nghỉ đi, mai hãy học.'];
 
+/** Mọi con quái của một bài. mat = số nhát đã trúng, max = tổng máu. Quái chặng: mỗi tập xem hết là một nhát. Trùm: mỗi câu giải đúng là một nhát */
+function foesOf(eps) {
+    const tg = theGioiOf(eps[0].lessonId);
+    const parts = [...new Set(eps.map((v) => v.chapter))].map((c) => eps.filter((v) => v.chapter === c));
+    const foes = parts.map((c, i) => {
+        const ma = tg.quai[i % tg.quai.length];
+        return { id: chestOf(c[0]), ma, ten: QUAI[ma], loi: LOI_QUAI[(i * 3 + eps.length) % LOI_QUAI.length], mat: c.filter(isSeen).length, max: c.length, eps: c };
+    });
+    const cau = eps.reduce((n, v) => { const c = countSolved(v, state.progressMap[v.id]); return [n[0] + c.solved, n[1] + c.total]; }, [0, 0]);
+    const hoi = quizOn() && cau[1] > 0; // nhánh không có câu hỏi: trùm mất máu theo số tập
+    const [ma, ten, loi] = tg.trum;
+    foes.push({ id: `${eps[0].lessonId}//trum`, ma: `trum-${ma}`, ten, loi, trum: true, hoi, mat: hoi ? cau[0] : eps.filter(isSeen).length, max: hoi ? cau[1] : eps.length, eps });
+    return foes;
+}
+
+/** Quái đứng trên bản đồ với máu của lần nhìn trước; nhát mới đánh ra khi cuộn tới nơi (watchFoes) */
+function foeHtml(f, style) {
+    const cu = Math.min(game().hit?.[f.id] || 0, f.mat);
+    const thua = cu >= f.max;
+    return `<button type="button" class="vh-foe ${f.trum ? 'is-trum' : ''} ${thua ? 'is-thua' : ''}" style="${style}" data-foe="${esc(f.id)}" data-cu="${cu}" data-mat="${f.mat}" data-max="${f.max}">
+        <span class="vh-foe-nv">${thua ? foeDown(f) : quaiImg(f.ma)}</span>
+        <span class="vh-foe-bar" style="--p:${1 - cu / f.max}"><i></i></span><b>${esc(f.ten)}</b><small>${foeNote(f, cu)}</small>
+      </button>`;
+}
+const foeDown = (f) => (KHO_QUAI[`${f.ma}-nhot`] ? quaiImg(`${f.ma}-nhot`) : `${quaiImg(f.ma, 'is-xiu')}<span class="${f.trum ? 'vh-co' : 'vh-long'}" aria-hidden="true"></span>`);
+const foeNote = (f, mat) => (mat >= f.max ? (f.trum ? 'Đã đầu hàng' : 'Đã bị nhốt') : `Còn ${f.max - mat} ${f.trum && f.hoi ? 'câu' : 'tập'}`);
+
+let foeEye = null;
+function watchFoes(list, eps) {
+    foeEye?.disconnect();
+    const foes = foesOf(eps);
+    foeEye = new IntersectionObserver((es) => es.forEach((e) => {
+        if (!e.isIntersecting) return;
+        foeEye.unobserve(e.target);
+        setTimeout(() => e.target.isConnected && strikeFoe(e.target, foes.find((f) => f.id === e.target.dataset.foe)), 450);
+    }), { root: libScroll, threshold: 0.7 });
+    list.querySelectorAll('.vh-foe').forEach((el) => { if (Number(el.dataset.mat) > Number(el.dataset.cu)) foeEye.observe(el); });
+}
+
+/** Trả đòn: sao bay tới, quái giật, máu tụt; hết máu thì bị nhốt */
+async function strikeFoe(el, f) {
+    const cu = Number(el.dataset.cu);
+    if (state.activeTab !== 'library' || !f || f.mat <= cu) return;
+    const g = game();
+    saveGame({ ...g, hit: { ...g.hit, [f.id]: f.mat } });
+    el.dataset.cu = f.mat;
+    const nv = el.querySelector('.vh-foe-nv');
+    const nhat = Math.min(3, f.mat - cu);
+    for (let i = 1; i <= nhat; i++) {
+        const con = Math.round(cu + ((f.mat - cu) * i) / nhat);
+        if (!CALM.matches) {
+            const sao = document.createElement('i');
+            sao.className = 'vh-shot';
+            el.append(sao);
+            sfx('luot', { rate: 1 + i * 0.12, vol: 0.6 });
+            await sao.animate([{ transform: `translate(${i % 2 ? -150 : 150}px, 120px) scale(0.6)` }, { transform: 'translate(0, 0) rotate(540deg) scale(1.5)' }], { duration: 340, easing: 'cubic-bezier(0.5, 0, 0.9, 0.6)' }).finished.catch(() => {});
+            sao.remove();
+            if (!el.isConnected) return;
+            sfx('dung', { rate: 0.8 + i * 0.15, vol: 0.7 });
+            burst(nv, 5);
+            nv.animate([{ translate: '0 0', filter: 'brightness(1)' }, { translate: '10px -6px', rotate: '7deg', filter: 'brightness(1.9)', offset: 0.2 }, { translate: '-7px 0', rotate: '-5deg', offset: 0.55 }, { translate: '0 0', filter: 'brightness(1)' }], { duration: 360 });
+        }
+        el.querySelector('.vh-foe-bar').style.setProperty('--p', 1 - con / f.max);
+        el.querySelector('small').textContent = foeNote(f, con);
+        if (!CALM.matches) await new Promise((r) => setTimeout(r, 330));
+    }
+    if (f.mat < f.max || !el.isConnected) return;
+    nv.innerHTML = foeDown(f);
+    el.classList.add('is-thua');
+    sfx('thuong');
+    burst(nv, f.trum ? 60 : 26);
+    if (!CALM.matches) nv.animate([{ scale: '1.5', translate: '0 -46px' }, { scale: '1', translate: '0 0' }], { duration: 620, easing: SPRING });
+    paintTeam();
+}
+
+/** Chạm quái: thẻ quái hiện ra, còn bao nhiêu máu, đánh bằng cách nào, bấm là vào đúng tập đó */
+function openFoe(id) {
+    const eps = sortVideosCurriculum(state.videos).filter((v) => v.lessonId === state.libOpen);
+    const f = eps.length && foesOf(eps).find((x) => x.id === id);
+    if (!f) return;
+    const thua = f.mat >= f.max;
+    const conCau = (v) => { const c = countSolved(v, state.progressMap[v.id]); return c.solved < c.total; };
+    const toi = thua ? null : f.trum && f.hoi ? f.eps.find((v) => isSeen(v) && conCau(v)) || f.eps.find(conCau) : f.eps.find((v) => !isSeen(v));
+    const vaoCau = f.trum && f.hoi && toi && isSeen(toi);
+    sfx('nay', { rate: f.trum ? 0.6 : 1.1 });
+    showBox(f.ten, `<span class="vh-foe-nv is-the">${thua ? foeDown(f) : quaiImg(f.ma)}</span>
+        <b>${esc(f.ten)}</b>
+        <span class="vh-foe-bar is-the" style="--p:${1 - f.mat / f.max}"><i></i><em>${f.max - f.mat}/${f.max}</em></span>
+        <span class="vh-foe-loi">${esc(thua ? (f.trum ? 'Ta chịu thua. Ngươi nhớ bài thật rồi.' : 'Thả tui ra đi, tui hứa ngoan mà!') : f.loi)}</span>
+        <span>${thua ? 'Lâu lâu ôn lại để nó khỏi sổng ra.' : f.trum && f.hoi ? 'Mỗi câu trả lời đúng là một nhát.' : 'Mỗi tập xem hết là một nhát.'}</span>
+        ${toi ? `<button type="button" data-danh="${esc(toi.id)}">${vaoCau ? 'Trả lời câu hỏi' : `Đánh bằng tập ${toi.episodeOrder}`}</button><button type="button" class="is-phu">Để sau</button>` : '<button type="button">Đóng</button>'}`,
+    (b) => {
+        if (!b.dataset.danh) return false;
+        switchTab('feed', b.getBoundingClientRect());
+        renderFeed({ lessonFilter: toi.lessonId, startVideoId: toi.id });
+        if (vaoCau) setTimeout(() => { const s = state.feed[state.activeSlotIdx]; const ref = s?.video.id === toi.id && state.slideRefs.get(s.slotKey); if (ref && state.activeTab === 'feed') openEndCard(ref); }, 700);
+        return false;
+    });
+    document.querySelector('.vh-loot:last-of-type')?.classList.add('is-foe');
+}
+
+/** Cả bản đồ của một bài. Kiểu đường, nền, cảnh, quái lấy từ thế giới của bài */
 function questMap(eps, cur) {
+    const tg = theGioiOf(eps[0].lessonId);
     const parts = [];
     for (const v of eps) {
         if (!parts.length || parts[parts.length - 1][0].chapter !== v.chapter) parts.push([]);
         parts[parts.length - 1].push(v);
     }
+    const foes = foesOf(eps);
     const stops = [], chests = [], trail = []; // trail: mọi điểm con đường đi qua, kể cả rương
     const opened = game().open;
-    let y = 0;
+    let mon = 0; // món cảnh kế tiếp trong tờ 12 món
+    const canh = (style) => `<span class="vh-do vh-tree" style="--cx:${mon % 4};--cy:${(mon++ % 12) >> 2};--to:url(${TG_DIR}do-${tg.ma}.webp);${style}" aria-hidden="true"></span>`;
+    let y = 0, them = '';
     const lands = parts.map((c, i) => {
         const top = y;
-        y += 180;
-        for (const v of c) { const stop = { v, x: ROAD_X[stops.length % ROAD_X.length], y, c: i % 6 }; stops.push(stop); trail.push(stop); y += ROAD_STEP; }
-        const chest = { x: 50, y: y + 4, id: chestOf(c[0]), left: c.filter((v) => !isSeen(v)).length };
+        y += 196;
+        for (const v of c) { const stop = { v, x: tg.x[stops.length % tg.x.length], y }; stops.push(stop); trail.push(stop); y += tg.buoc; }
+        y += 34;
+        const chest = { x: 50, y, id: chestOf(c[0]), left: c.filter((v) => !isSeen(v)).length };
         chests.push(chest); trail.push(chest);
-        y += 84;
+        const phai = i % 2 === 0; // quái đứng một bên rương, cảnh lớn bên kia
+        them += foeHtml(foes[i], `top:${y - 92}px;${phai ? 'right' : 'left'}:2%`) + canh(`--s:76px;top:${y - 40}px;${phai ? 'left' : 'right'}:4%`);
+        y += 108;
         const n = Math.floor(sumStars(c) / c.length); // đủ ba sao khi mọi tập trong chặng đều ba sao
-        return `<section class="vh-land" style="--c:${i % 6};top:${top}px;height:${y - top + 60}px"></section><div class="vh-sign ${n === 3 ? 'is-full' : ''}" style="top:${top + 34}px"><span><small>Chặng ${i + 1}</small><b>${esc(c[0].chapter || 'Các tập')}</b></span>${stars(n, 'is-big')}${c[0].chapter ? followBtn(c[0].path) : ''}</div>`;
+        return `<section class="vh-land" style="--dat:url(${TG_DIR}nen-${tg.ma}-${i % 2 ? 'b' : 'a'}.webp);top:${top}px;height:${y - top + 60}px"></section><div class="vh-sign ${n === 3 ? 'is-full' : ''}" style="top:${top + 34}px"><span><small>Chặng ${i + 1}</small><b>${esc(c[0].chapter || 'Các tập')}</b></span>${stars(n, 'is-big')}${c[0].chapter ? followBtn(c[0].path) : ''}</div>`;
     }).join('');
-    const end = { x: 50, y: y + 150 };
-    const height = end.y + 132;
-    const road = (pts) => pts.map((p, i) => (i ? `C${pts[i - 1].x} ${(pts[i - 1].y + p.y) / 2} ${p.x} ${(pts[i - 1].y + p.y) / 2} ${p.x} ${p.y}` : `M${p.x} ${p.y}`)).join('');
+    const end = { x: 50, y: y + 250 };
+    const height = end.y + 262;
     const all = [...trail, end];
     const walked = cur < 0 ? all : trail.slice(0, trail.indexOf(stops[cur]) + 1);
+    const net = (lop, d, cls = '') => lop.map(([mau, w, dut, dau]) => `<path class="${cls}" d="${d}" style="stroke:${mau};stroke-width:${w * 0.62}px${dut ? `;stroke-dasharray:${dut.split(' ').map((k) => k * 0.62).join(' ')}` : ''}${dau ? `;stroke-linecap:${dau}` : ''}"/>`).join('');
     const full = sumStars(eps) === eps.length * 3;
-    return `<div class="vh-quest" style="height:${height}px">
+    const trum = foes[foes.length - 1];
+    return `<div class="vh-quest is-${tg.ma} ${tg.chay ? 'is-chay' : ''}" style="height:${height}px">
         ${lands}
-        <section class="vh-land is-goal" style="top:${y}px;height:${height - y}px"></section>
-        <svg viewBox="0 0 100 ${height}" preserveAspectRatio="none" aria-hidden="true"><path class="vh-road-edge" d="${road(all)}"/><path class="vh-road" d="${road(all)}"/>${walked.length > 1 ? `<path class="vh-road-done" d="${road(walked)}"/>` : ''}<path class="vh-road-dash" d="${road(all)}"/></svg>
-        ${stops.map(({ x, y: at, c }, i) => tile('cay', c * 2 + (i % 2), 'vh-tree', `top:${at + 14}px;${x < 50 ? 'left' : 'right'}:${x === 25 || x === 75 ? 2 : 5}%`)).join('')}
+        <section class="vh-land is-goal" style="--dat:url(${TG_DIR}nen-${tg.ma}-${parts.length % 2 ? 'b' : 'a'}.webp);top:${y}px;height:${height - y}px"></section>
+        <svg viewBox="0 0 100 ${height}" preserveAspectRatio="none" aria-hidden="true">${net(tg.duong, duongDi(tg.kieu, all), 'vh-chua')}${walked.length > 1 ? net(tg.di, duongDi(tg.kieu, walked), 'vh-di') : ''}</svg>
+        <div class="vh-khi is-${tg.khi[0]}" aria-hidden="true">${Array.from({ length: 5 }, (_, i) => `<i style="--i:${i * 2};--k:${(i * 7) % 12};--m:${tg.khi[1 + (i % (tg.khi.length - 1))]}"></i>`).join('')}</div>
         ${chests.map((c) => {
             const done = opened.includes(c.id);
             const ready = !done && !c.left;
             return `<button type="button" class="vh-chest ${ready ? 'is-ready' : ''}" style="top:${c.y - 46}px" ${ready ? `data-chest="${esc(c.id)}"` : 'disabled'}>${tile('do', done ? DO.ruongMo : DO.ruong)}<b>${done ? 'Đã mở' : ready ? 'Mở rương!' : `Còn ${c.left} tập`}</b></button>`;
         }).join('')}
+        ${them}
         ${stops.map(({ v, x, y: at }, i) => {
             const left = x < 50;
             const won = countSolved(v, state.progressMap[v.id]);
-            return `<button type="button" class="vh-stop js-play-ep ${i === cur ? 'is-now' : ''} ${isSeen(v) ? 'is-seen' : ''} ${left ? '' : 'is-right'}" style="top:${at - 52}px;--x:${left ? x : 100 - x}%" data-lesson="${esc(v.lessonId)}" data-ep="${esc(v.id)}">
+            return `<button type="button" class="vh-stop js-play-ep ${i === cur ? 'is-now' : ''} ${isSeen(v) ? 'is-seen' : ''} ${left ? '' : 'is-right'}" style="top:${at - 66}px;--x:${left ? x : 100 - x}%" data-lesson="${esc(v.lessonId)}" data-ep="${esc(v.id)}">
               <span class="vh-stop-img">${cover(v)}<i>${v.episodeOrder}</i>${won.total && won.solved === won.total && quizOn() ? `<img class="vh-stop-pet" src="${STICKER_DIR}${stickerOf(v)[0]}.webp" alt="${esc(stickerOf(v)[1])}">` : ''}</span>
               ${i === cur ? sprite(heroNow(), 'vh-me', 'Bạn đang ở đây') : ''}
-              <span class="vh-stop-txt"><b>${esc(v.title)}</b><span>${stars(starsFor(v))}${noteOf(v)}</span></span>
+              <span class="vh-stop-txt"><b><span>${esc(v.title)}</span></b><span>${stars(starsFor(v))}${noteOf(v)}</span></span>
             </button>`;
         }).join('')}
-        <div class="vh-goal" style="top:${end.y - 150}px"><img src="${MAP_DIR}lau-dai.webp" alt="" loading="lazy">${sprite(artOf(eps[0].trai)[1])}<b>${full ? 'Trọn vẹn 3 sao mọi trạm!' : cur < 0 ? 'Đã về đích, còn sao để gom' : 'Đích đến'}</b></div>
+        <div class="vh-goal" style="top:${y + 40}px"><img class="vh-goal-home" src="${TG_DIR}dich-${tg.ma}.webp" alt="" loading="lazy"><b>${full ? 'Trọn vẹn 3 sao mọi trạm!' : cur < 0 ? 'Đã về đích, còn sao để gom' : 'Đích đến'}</b></div>
+        ${foeHtml(trum, `top:${y + 214}px`)}
+        ${canh(`--s:82px;top:${end.y + 84}px;left:2%`)}${canh(`--s:82px;top:${end.y + 100}px;right:2%`)}
       </div>`;
+}
+
+/** Sổ quái: những con đã hạ ở mọi bài */
+function foeBook() {
+    const bai = [...new Set(state.videos.map((v) => v.lessonId))].flatMap((id) => foesOf(sortVideosCurriculum(state.videos).filter((v) => v.lessonId === id)));
+    const thua = bai.filter((f) => f.mat >= f.max);
+    const loai = [...new Map(thua.map((f) => [f.ma, f])).values()].sort((a, b) => !!b.trum - !!a.trum);
+    return `<div class="vh-team vh-so"><b>Sổ quái ${thua.length}/${bai.length}</b><span>${thua.length ? 'Những con bạn đã hạ' : 'Xem hết một chặng là nhốt được con quái canh rương'}</span>
+        <div>${loai.map((f) => `<span class="vh-so-o">${foeDown(f)}<small>${esc(f.ten)}</small></span>`).join('')}</div></div>`;
 }
 
 /** Đội bạn sưu tầm, cuối trang */
@@ -2393,7 +2523,7 @@ function paintTeam() {
     const now = heroNow();
     $('#vh-team').innerHTML = `<div class="vh-team vh-heroes"><b>Bạn đồng hành</b><span>Xem hết một chặng là được mở rương, gom rương để có bạn mới</span>
         <div>${HEROES.map(([f, n, need]) => { const has = g.open.length >= need; return `<button type="button" data-hero="${f}" aria-pressed="${f === now}" class="${f === now ? 'is-on' : ''}" ${has ? '' : 'disabled'}>${sprite(f, has ? '' : 'is-off')}<small>${has ? esc(n) : `${need} rương`}</small></button>`; }).join('')}</div>
-      </div>` + (quizOn() ? `<div class="vh-team">
+      </div>${foeBook()}` + (quizOn() ? `<div class="vh-team">
         <b>Đội của bạn ${team.size}/${STICKERS.length}</b><span>Giải hết câu của một tập là có thêm một bạn</span>
         <div>${STICKERS.map(([f, n]) => `<img src="${STICKER_DIR}${f}.webp" alt="${team.has(f) ? esc(n) : 'Chưa có'}" title="${team.has(f) ? esc(n) : 'Chưa có'}" loading="lazy" class="${team.has(f) ? '' : 'is-off'}">`).join('')}</div>
       </div>` : '');
@@ -2486,7 +2616,7 @@ window.addEventListener('popstate', () => {
 
 $('#vh-pick-btn').addEventListener('click', () => togglePicker());
 $('#view-library').addEventListener('click', (e) => {
-    const b = e.target.closest('.js-play-ep, [data-open], [data-close], [data-year], [data-subject], [data-chest], [data-hero]');
+    const b = e.target.closest('.js-play-ep, [data-open], [data-close], [data-year], [data-subject], [data-chest], [data-hero], [data-foe]');
     if (!b) return void (e.target.closest('button, a, input, label, .vh-picker') || pokeMap(e));
     const d = b.dataset;
     if (d.ep) {
@@ -2495,6 +2625,7 @@ $('#view-library').addEventListener('click', (e) => {
     }
     if (d.open) return openLesson(d.open, e);
     if (d.chest) return openChest(d.chest);
+    if (d.foe) return openFoe(d.foe);
     if (d.hero) { saveGame({ ...game(), hero: d.hero }); return renderLibrary(); }
     if (d.close !== undefined) return history.state?.vhLesson ? history.back() : closeLessonPage();
     if (d.year) state.lib = { nam: d.year };
