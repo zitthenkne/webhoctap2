@@ -12,57 +12,47 @@ export const QUAI = {
     'man-hinh': 'Màn Hình Dụ Dỗ', 'can-gian': 'Cân Gian', 'muong': 'Muỗng Kén Ăn', 'gai': 'Gai Nhọn',
 };
 
-/** duong: các lớp nét của cả con đường; di: lớp phủ đoạn đã đi. Mỗi lớp [màu, bề rộng, nét đứt, đầu nét]. chay = nét chạy dọc đường
+/** Đường đi là các viên lát (lat-<ma>.webp: hai bản thường, một bản sáng cho đoạn đã đi) rải theo đường cong. quay = xoay viên theo hướng đi
  *  kieu: hàm nối hai trạm (NOI). x: vị trí ngang các trạm, buoc: khoảng cách dọc. khi: thứ bay trong không trung [kiểu, màu...] */
 export const THE_GIOI = {
     'tiem-chung': {
         ma: 'phao-dai', ten: 'Pháo đài Miễn Dịch', kieu: 'bac', x: [22, 40, 60, 78, 60, 40], buoc: 138,
-        duong: [['#6f5a94', 38], ['#efe6fb', 29], ['#bba6dc', 29, '3 17', 'butt']], di: [['#ffd45e', 29], ['#e0a21c', 29, '3 17', 'butt']],
         quai: ['soi', 'gan-b', 'ho-ga', 'sieu-vi'], trum: ['rong', 'Rồng Virus', 'Tường thành này sắp là của ta. Trừ khi... ngươi nhớ hết lịch tiêm?'], khi: ['roi', '#f7b6d2', '#d9c7f7', '#ffffff'],
     },
     'phat-trien': {
-        ma: 'vuon-lon', ten: 'Khu vườn Lớn Khôn', kieu: 'xoan', x: [26, 74], buoc: 158,
-        duong: [['#3f7a45', 24], ['#8fd07f', 15], ['#4f9a55', 26, '0 34', 'round'], ['#b6ea9f', 15, '0 34', 'round']], di: [['#ffcf4a', 15], ['#ff8fb4', 24, '0 34', 'round'], ['#fff3b8', 10, '0 34', 'round']],
+        ma: 'vuon-lon', ten: 'Khu vườn Lớn Khôn', kieu: 'luon', x: [26, 74], buoc: 158,
         quai: ['can-gian', 'man-hinh', 'doi'], trum: ['ti-vi', 'Vua Ti Vi', 'Xem ta thêm một tập nữa thôi... khoan, ngươi học thật à?'], khi: ['roi', '#ffd1e3', '#fff1a8', '#c9f2b8'],
     },
     'tiep-can-ho': {
-        ma: 'deo-gio', ten: 'Đèo Gió Hú', kieu: 'gap', x: [23, 77], buoc: 140,
-        duong: [['#5b4636', 36], ['#e2b98a', 29], ['#8c6547', 29, '3 11', 'butt'], ['#5b4636', 3]], di: [['#ffcf4a', 29], ['#c98a1d', 29, '3 11', 'butt'], ['#8a5a12', 3]],
+        ma: 'deo-gio', ten: 'Đèo Gió Hú', kieu: 'gap', quay: true, x: [23, 77], buoc: 140,
         quai: ['ho-ga', 'lien-cau', 'sieu-vi', 'phe-cau', 'rsv'], trum: ['yeti', 'Người Tuyết Đàm', 'Khục khục! Ta kẹt ở đây lâu lắm rồi. Ai khạc nổi ta?'], khi: ['tuyet', '#ffffff', '#e4f3ff'],
     },
     'tiep-can-kho-khe': {
         ma: 'hang-ong', ten: 'Hang Phế Quản', kieu: 'cong', x: [30, 70, 42, 78, 58, 22], buoc: 136,
-        duong: [['#8a3f63', 46], ['#c9688f', 38], ['#5a2744', 24]], di: [['#ffc94a', 18], ['#fff0b0', 5, '0 20', 'round']],
         quai: ['sieu-vi', 'rsv', 'dau-phong', 'mast', 'phe-cau'], trum: ['bach-tuoc', 'Bạch Tuộc Co Thắt', 'Ta bóp ống này lại là nghe khò khè liền. Vui tai không?'], khi: ['bay', '#8ff0dc', '#ffe08a'],
     },
     'tiep-can-tieu-chay': {
-        ma: 'thac-lu', ten: 'Rừng Thác Lũ', kieu: 'song', chay: true, x: [24, 60, 36, 76], buoc: 140,
-        duong: [['#d9b777', 58], ['#3f97c9', 48], ['#78c8ee', 40], ['#d8f3ff', 4, '16 30', 'round']], di: [['#ffd45e', 12], ['#fff6cf', 4, '6 18', 'round']],
+        ma: 'thac-lu', ten: 'Rừng Thác Lũ', kieu: 'song', x: [24, 60, 36, 76], buoc: 140,
         quai: ['rota', 'ecoli', 'ly', 'tao-bon'], trum: ['thuy-quai', 'Thủy Quái Hút Nước', 'Sụt! Ta hút cạn nước của ngươi. Biết bù bao nhiêu mà đòi cứu?'], khi: ['giot', '#8fd4f5', '#d8f3ff'],
     },
     'dinh-duong-tre-em': {
-        ma: 'banh-keo', ten: 'Đảo Bánh Kẹo', kieu: 'cung', x: [30, 70], buoc: 138,
-        duong: [['#c2587e', 34], ['#ffffff', 26], ['#ff9fbd', 26, '11 11', 'butt']], di: [['#fff3c4', 26], ['#ffb800', 26, '11 11', 'butt']],
+        ma: 'banh-keo', ten: 'Đảo Bánh Kẹo', kieu: 'cong', x: [30, 70], buoc: 138,
         quai: ['sua-bo', 'muong', 'can-gian', 'doi', 'keo'], trum: ['vua-banh', 'Vua Bánh Ngọt', 'Ăn ta đi! Một miếng thôi. Rồi quên luôn bảng dinh dưỡng nhé.'], khi: ['roi', '#ff9fbd', '#ffe08a', '#a6e3f5', '#c9b3f5'],
     },
     'tiep-can-thieu-mau': {
-        ma: 'mo-sat', ten: 'Mỏ Sắt Đỏ', kieu: 'ray', x: [24, 44, 76, 56], buoc: 142,
-        duong: [['#7a4a2e', 40, '7 11', 'butt'], ['#4d5566', 26], ['#e9a077', 18]], di: [['#ffcf4a', 18]],
+        ma: 'mo-sat', ten: 'Mỏ Sắt Đỏ', kieu: 'ray', quay: true, x: [24, 44, 76, 56], buoc: 142,
         quai: ['lo-ro', 'hepcidin', 'sat-thua'], trum: ['doi', 'Bá Tước Dơi', 'Hồng cầu của ngươi nhạt quá. Để ta hút nốt cho gọn.'], khi: ['bay', '#ffb36b', '#ffe08a'],
     },
     'tiep-can-xuat-huyet': {
-        ma: 'nui-lua', ten: 'Núi Lửa Vỡ Đập', kieu: 'vo', chay: true, x: [30, 72, 44, 80, 24, 60], buoc: 138,
-        duong: [['#a83a3a', 44], ['#ff8f6b', 36], ['#ffc78a', 6, '14 34', 'round'], ['#4e3a4c', 32, '0 40', 'round'], ['#8d7088', 24, '0 40', 'round']], di: [['#8a5a12', 32, '0 40', 'round'], ['#ffcf4a', 25, '0 40', 'round']],
+        ma: 'nui-lua', ten: 'Núi Lửa Vỡ Đập', kieu: 'luon', x: [30, 72, 44, 80, 24, 60], buoc: 138,
         quai: ['gai', 'dengue', 'tu-khang-the', 'lo-ro', 'iga'], trum: ['golem', 'Khổng Lồ Nứt', 'Nứt chỗ này ta chảy chỗ khác. Ngươi vá kịp không?'], khi: ['bay', '#ff9a5c', '#ffd27a'],
     },
     'nhiem-trung-tieu': {
-        ma: 'ong-nuoc', ten: 'Đường Ống Ngược Dòng', kieu: 'ong', chay: true, x: [22, 22, 76, 76], buoc: 138,
-        duong: [['#2f6b57', 42], ['#79c9a4', 33], ['#c8f0d9', 5], ['#2f6b57', 48, '9 90', 'butt'], ['#9ee0bf', 40, '9 90', 'butt']], di: [['#ffcf4a', 16], ['#fff6cf', 5, '4 20', 'round']],
+        ma: 'ong-nuoc', ten: 'Đường Ống Ngược Dòng', kieu: 'ong', x: [22, 22, 76, 76], buoc: 138,
         quai: ['ecoli', 'tao-bon', 'khuan-que', 'ecoli-chay', 'ecoli-giap', 'ecoli-leo', 'lien-cau'], trum: ['vua-ecoli', 'Vua E. coli', 'Ta leo ngược dòng từ dưới lên. Thận ơi, ta tới đây!'], khi: ['bong', '#ffffff', '#c9f0f7'],
     },
     'phu-viem-cau-than': {
         ma: 'dam-lay', ten: 'Đầm Lầy Nước Dâng', kieu: 'song', x: [70, 30, 78, 44, 22, 58], buoc: 138,
-        duong: [['#4d8a72', 40, '0 44', 'round'], ['#9ed6a4', 32, '0 44', 'round'], ['#6db184', 4, '0 44', 'round']], di: [['#c98a1d', 40, '0 44', 'round'], ['#ffd45e', 32, '0 44', 'round'], ['#ff9fc0', 13, '0 44', 'round']],
         quai: ['giot-phu', 'iga', 'lien-cau', 'lo-ro', 'cuc-mau'], trum: ['ca-noc', 'Cá Nóc Phù', 'Phùng mang lên là nước dâng tới mí mắt. Ai xả nổi ta?'], khi: ['bong', '#e8fbff', '#ffd9ec'],
     },
 };
@@ -73,32 +63,31 @@ export function theGioiOf(id) {
     return THE_GIOI[id] || THE_GIOI[DS[[...String(id)].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7) % DS.length]];
 }
 
-/** Nối trạm p tới trạm q. x tính theo % bề ngang, y theo px */
+/** Nối trạm p tới trạm q, tính bằng px. Kiểu nào cũng rời trạm và tới trạm theo chiều dọc để khỏi chạy ngang qua tên tập */
 const NOI = {
-    cong: (p, q) => `C${p.x} ${(p.y + q.y) / 2} ${q.x} ${(p.y + q.y) / 2} ${q.x} ${q.y}`,
+    cong: (p, q) => { const m = (p.y + q.y) / 2; return `C${p.x} ${m} ${q.x} ${m} ${q.x} ${q.y}`; },
+    // Cầu treo: chéo thẳng từ vách này sang vách kia
     gap: (p, q) => `L${q.x} ${q.y}`,
-    // Bậc thang: ba bậc đều nhau
-    bac: (p, q) => [1, 2, 3].map((k) => `V${p.y + (q.y - p.y) * (k - 0.5) / 3}H${p.x + (q.x - p.x) * k / 3}`).join('') + `V${q.y}`,
-    // Dây leo: vượt quá trạm kế rồi vòng ngược lại, thành một vòng thắt ở giữa
-    xoan: (p, q) => { const d = Math.sign(q.x - p.x) || 1; return `C${q.x + d * 40} ${p.y + 40} ${p.x - d * 40} ${q.y - 40} ${q.x} ${q.y}`; },
-    // Sông: phình ra ngoài trước khi đổi bờ
-    song: (p, q) => { const d = (q.x - p.x) * 0.3; return `C${p.x - d} ${p.y + 52} ${q.x + d} ${q.y - 52} ${q.x} ${q.y}`; },
-    // Cầu vồng: nửa vòng tròn, mỗi lần một phía
-    cung: (p, q, i) => { const d = i % 2 ? -26 : 26; return `C${p.x + d} ${p.y + 6} ${q.x + d} ${q.y - 6} ${q.x} ${q.y}`; },
-    // Đường ray: đoạn thẳng đứng rồi chéo
-    ray: (p, q) => `V${p.y + 34}L${q.x} ${q.y - 34}V${q.y}`,
-    // Khe nứt: gãy khúc không đều
-    vo: (p, q, i) => [0.3, 0.55, 0.78].map((t, k) => `L${p.x + (q.x - p.x) * t + [9, -10, 7][(i + k) % 3]} ${p.y + (q.y - p.y) * t}`).join('') + `L${q.x} ${q.y}`,
-    // Ống nước: hai khúc co vuông góc, bo tròn
+    // Bậc thang hai nấc, góc bo
+    bac: (p, q) => {
+        const d = Math.sign(q.x - p.x), c = d * Math.min(14, Math.abs(q.x - p.x) / 5), m = (p.x + q.x) / 2, h = q.y - p.y;
+        if (!d) return `L${q.x} ${q.y}`;
+        const y1 = p.y + h * 0.42, y2 = p.y + h * 0.62;
+        return `V${y1 - 14}Q${p.x} ${y1} ${p.x + c} ${y1}H${m - c}Q${m} ${y1} ${m} ${(y1 + y2) / 2}Q${m} ${y2} ${m + c} ${y2}H${q.x - c}Q${q.x} ${y2} ${q.x} ${y2 + 14}V${q.y}`;
+    },
+    // Lượn: đi quá đà một chút rồi mới vòng về
+    luon: (p, q) => { const d = (q.x - p.x) * 0.22, h = q.y - p.y; return `C${p.x - d} ${p.y + h * 0.5} ${q.x + d} ${p.y + h * 0.5} ${q.x} ${q.y}`; },
+    song: (p, q) => { const h = q.y - p.y; return `C${p.x} ${p.y + h * 0.75} ${q.x} ${p.y + h * 0.25} ${q.x} ${q.y}`; },
+    ray: (p, q) => { const h = q.y - p.y; return `C${p.x} ${p.y + h * 0.4} ${q.x} ${p.y + h * 0.6} ${q.x} ${q.y}`; },
+    // Ống nước: hai khúc co vuông góc
     ong: (p, q) => {
-        const m = (p.y + q.y) / 2;
-        const d = Math.sign(q.x - p.x);
-        return d ? `V${m - 16}Q${p.x} ${m} ${p.x + d * 4} ${m}H${q.x - d * 4}Q${q.x} ${m} ${q.x} ${m + 16}V${q.y}` : `V${q.y}`;
+        const m = (p.y + q.y) / 2, d = Math.sign(q.x - p.x);
+        return d ? `V${m - 22}Q${p.x} ${m} ${p.x + d * 22} ${m}H${q.x - d * 22}Q${q.x} ${m} ${q.x} ${m + 22}V${q.y}` : `V${q.y}`;
     },
 };
 
 export function duongDi(kieu, pts) {
-    return pts.map((p, i) => (i ? NOI[kieu](pts[i - 1], p, i) : `M${p.x} ${p.y}`)).join('');
+    return pts.map((p, i) => (i ? NOI[kieu](pts[i - 1], p) : `M${p.x} ${p.y}`)).join('');
 }
 
 /** [bề rộng một khung, cao, số khung]: scripts/lam-ban-do.py quai in ra */

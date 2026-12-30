@@ -1,6 +1,8 @@
 """Làm hình cho bản đồ từng bài, ra assets/ban-do/the-gioi/. Cần thư mục tranh gốc và kho pixel của skill /lam-video-code.
 python scripts/lam-ban-do.py quai                  46 quái và 10 trùm: dải khung ngang từ kho, in bảng bề rộng để chép vào the-gioi.js
-python scripts/lam-ban-do.py canh <thư mục tranh>  do-<mã>.png (12 món), dich-N.png (4 nhà đích), nen-N.png (4 nền đất) -> webp"""
+python scripts/lam-ban-do.py canh <thư mục tranh>  do-<mã>.png (12 món), dich-N.png (4 nhà đích), nen-N.png (4 nền đất) -> webp
+python scripts/lam-ban-do.py nen <thư mục tranh>   chỉ làm lại nền đất (chỉnh đậm nhạt)
+python scripts/lam-ban-do.py lat <thư mục tranh>   viên lát đường: lat-N.png, 5 hàng là 5 thế giới, 3 cột"""
 import sys,os,json,glob,numpy as np
 from PIL import Image
 sys.stdout.reconfigure(encoding='utf8'); G=os.path.normpath(os.path.dirname(os.path.abspath(__file__))+'/..'); R=G+'/assets/ban-do/the-gioi'; os.makedirs(R,exist_ok=True)
@@ -47,6 +49,15 @@ def canh(d):
         if not os.path.exists(f): print('thiếu',f); continue
         a=sach(Image.open(f)); L=MA[n*4:n*4+4]; w,h=a.width/2,a.height/2
         for i,k in enumerate(L): gon(a.crop((round(i%2*w),round(i//2*h),round(i%2*w+w),round(i//2*h+h))),440).save(f'{R}/dich-{k}.webp',quality=84,method=6)
+    nen(d)
+def lat(d):  # viên lát đường: hàng = thế giới, cột = hai bản thường và bản sáng
+    for n in range(2):
+        a=sach(Image.open(f'{d}/lat-{n}.png')); w,h=a.width/3,a.height/5
+        for r in range(5):
+            o=Image.new('RGBA',(360,120))
+            for c in range(3): m=gon(a.crop((round(c*w),round(r*h),round(c*w+w),round(r*h+h))),118); o.alpha_composite(m,(c*120+(120-m.width)//2,(120-m.height)//2))
+            o.save(f'{R}/lat-{MA[n*5+r]}.webp',quality=84,method=6)
+def nen(d):
     for n in range(5):
         f=f'{d}/nen-{n}.png'
         if not os.path.exists(f): print('thiếu',f); continue
@@ -55,6 +66,6 @@ def canh(d):
             x,y=i%2*520+8,i//2*520+8; m=np.asarray(a.crop((x,y,x+504,y+504))).astype(float); B=72; v=np.linspace(0,1,B)
             for _ in range(2):  # trộn mép này vào mép kia theo từng chiều để lát không lộ đường nối
                 m=m.transpose(1,0,2); e=m[-B:]; m=m[:-B].copy(); m[:B]=e*(1-v)[:,None,None]+m[:B]*v[:,None,None]
-            tb=m.mean((0,1)); m=tb+(m-tb)*.2; m=255-(255-m)*min(1,34/max(1,255-m.mean()))  # nền gần như trơn và nhạt: hình bìa tập mới là thứ phải thấy trước
+            tb=m.mean((0,1)); m=tb+(m-tb)*(.25 if t=='banh-keo-b' else .5); m=255-(255-m)*min(1,50/max(1,255-m.mean()))  # nền gần như trơn và nhạt: hình bìa tập mới là thứ phải thấy trước
             Image.fromarray(m.clip(0,255).astype('uint8')).save(f'{R}/nen-{t}.webp',quality=72,method=6)
-{'quai':quai,'canh':lambda:canh(sys.argv[2])}.get(sys.argv[1] if len(sys.argv)>1 else '',lambda:print(__doc__))()
+{'quai':quai,'canh':lambda:canh(sys.argv[2]),'nen':lambda:nen(sys.argv[2]),'lat':lambda:lat(sys.argv[2])}.get(sys.argv[1] if len(sys.argv)>1 else '',lambda:print(__doc__))()

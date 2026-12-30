@@ -2307,6 +2307,7 @@ function renderLessonPage(list, id) {
           <div><small class="vh-world">${esc(theGioiOf(id).ten)}</small><h2 class="vh-page-title">${esc(eps[0].lessonTitle)}</h2>
           <div class="vh-lesson-acts">${starCount(eps)}${followBtn(lessonPath(eps[0]), 'Theo dõi')}</div>
           <p class="vh-star-rule">Xem hết <b>1 sao</b>, đúng nửa số câu <b>2 sao</b>, đúng hết <b>3 sao</b></p></div>
+          ${sidePanel(eps, cur)}
         </header>
         ${questMap(eps, cur)}
       </div>`;
@@ -2447,6 +2448,41 @@ function openFoe(id) {
     document.querySelector('.vh-loot:last-of-type')?.classList.add('is-foe');
 }
 
+/** Máy tính: bản đồ trải hết màn hình, bìa và quái to hơn, thêm cảnh ở nửa trống. Đổi cỡ cửa sổ thì vẽ lại */
+const RONG = matchMedia('(min-width: 1180px)');
+RONG.addEventListener('change', () => { if (state.libOpen) renderLibrary(); });
+
+/** Bảng bên trái trên máy tính: trùm của bài và danh sách chặng, bấm là cuộn tới chặng đó */
+function sidePanel(eps, cur) {
+    const foes = foesOf(eps);
+    const trum = foes.pop();
+    const mat = Math.min(trum.mat, trum.max);
+    return `<div class="vh-bang"><button type="button" class="vh-bang-trum" data-foe="${esc(trum.id)}">${trum.mat >= trum.max ? foeDown(trum) : quaiImg(trum.ma)}<span><b>${esc(trum.ten)}</b><span class="vh-foe-bar" style="--p:${1 - mat / trum.max}"><i></i></span><small>${foeNote(trum, mat)}</small></span></button>
+        <ol class="vh-bang-chang">${foes.map((f, i) => `<li><button type="button" data-chang="${i}" class="${f.eps.includes(eps[cur]) ? 'is-on' : ''}">${f.mat >= f.max ? foeDown(f) : quaiImg(f.ma)}<span><b>${esc(f.eps[0].chapter || 'Các tập')}</b><small>${f.mat >= f.max ? 'Đã hạ' : `${f.mat}/${f.max} tập`}</small></span></button></li>`).join('')}</ol></div>`;
+}
+
+/** Rải viên lát cách đều dọc đường cong; bỏ những viên nằm khuất sau hình bìa */
+function raiLat(tg, all, walked, to, stops, W) {
+    const dai = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    let xong = -1;
+    if (walked) { dai.setAttribute('d', duongDi(tg.kieu, walked)); xong = dai.getTotalLength(); }
+    dai.setAttribute('d', duongDi(tg.kieu, all));
+    const co = to ? 56 : 36;
+    const cach = co * (tg.quay ? 0.9 : 1.12);
+    const tong = dai.getTotalLength();
+    const khuat = to ? 58 : 36;
+    let html = '';
+    for (let i = 1; i * cach < tong; i++) {
+        const p = dai.getPointAtLength(i * cach);
+        if (stops.some((s) => Math.abs(s.x - p.x) < khuat && Math.abs(s.y - p.y) < khuat)) continue;
+        const sang = i * cach <= xong;
+        let goc = 0;
+        if (tg.quay) { const q = dai.getPointAtLength(Math.min(tong, i * cach + 3)); goc = Math.atan2(q.y - p.y, q.x - p.x) * 57.3 - 90; }
+        html += `<i style="left:${((p.x / W) * 100).toFixed(2)}%;top:${p.y.toFixed(0)}px;--o:${sang ? 2 : i % 2}${goc ? `;rotate:${goc.toFixed(0)}deg` : ''}"${sang ? ' class="is-sang"' : ''}></i>`;
+    }
+    return html;
+}
+
 /** Cả bản đồ của một bài. Kiểu đường, nền, cảnh, quái lấy từ thế giới của bài */
 function questMap(eps, cur) {
     const tg = theGioiOf(eps[0].lessonId);
@@ -2455,37 +2491,50 @@ function questMap(eps, cur) {
         if (!parts.length || parts[parts.length - 1][0].chapter !== v.chapter) parts.push([]);
         parts[parts.length - 1].push(v);
     }
+    const to = RONG.matches;
+    const D = to ? { dau: 250, buoc: 1.36, ruong: 74, sau: 170, quai: 142, mon: 128, trum: 262, cuoi: 700 } : { dau: 196, buoc: 1, ruong: 34, sau: 108, quai: 92, mon: 88, trum: 214, cuoi: 512 };
     const foes = foesOf(eps);
     const stops = [], chests = [], trail = []; // trail: mọi điểm con đường đi qua, kể cả rương
     const opened = game().open;
     let mon = 0; // món cảnh kế tiếp trong tờ 12 món
     const canh = (style) => `<span class="vh-do vh-tree" style="--cx:${mon % 4};--cy:${(mon++ % 12) >> 2};--to:url(${TG_DIR}do-${tg.ma}.webp);${style}" aria-hidden="true"></span>`;
-    let y = 0, them = '';
+    let y = to ? 60 : 0, them = ''; // máy tính: chừa chỗ cho thanh trên
+    const dinh = []; // mép trên của từng chặng
     const lands = parts.map((c, i) => {
-        const top = y;
-        y += 196;
-        for (const v of c) { const stop = { v, x: tg.x[stops.length % tg.x.length], y }; stops.push(stop); trail.push(stop); y += tg.buoc; }
-        y += 34;
+        const top = i ? y : 0;
+        dinh.push(y);
+        y += D.dau;
+        for (const v of c) { const stop = { v, x: tg.x[stops.length % tg.x.length], y }; stops.push(stop); trail.push(stop); y += tg.buoc * D.buoc; }
+        y += D.ruong;
         const chest = { x: 50, y, id: chestOf(c[0]), left: c.filter((v) => !isSeen(v)).length };
         chests.push(chest); trail.push(chest);
         const phai = i % 2 === 0; // quái đứng một bên rương, cảnh lớn bên kia
-        them += foeHtml(foes[i], `top:${y - 92}px;${phai ? 'right' : 'left'}:2%`) + canh(`--s:76px;top:${y - 40}px;${phai ? 'left' : 'right'}:4%`);
-        y += 108;
+        them += foeHtml(foes[i], `top:${y - D.quai}px;${phai ? 'right' : 'left'}:${to ? 14 : 2}%`) + canh(`--s:${D.mon}px;top:${y - D.mon * 0.55}px;${phai ? 'left' : 'right'}:${to ? 16 : 3}%`);
+        y += D.sau;
+        return `<section class="vh-land" style="--dat:url(${TG_DIR}nen-${tg.ma}-${i % 2 ? 'b' : 'a'}.webp);top:${top}px;height:${y - top + 60}px"></section>`;
+    }).join('');
+    const bien = parts.map((c, i) => {
         const n = Math.floor(sumStars(c) / c.length); // đủ ba sao khi mọi tập trong chặng đều ba sao
-        return `<section class="vh-land" style="--dat:url(${TG_DIR}nen-${tg.ma}-${i % 2 ? 'b' : 'a'}.webp);top:${top}px;height:${y - top + 60}px"></section><div class="vh-sign ${n === 3 ? 'is-full' : ''}" style="top:${top + 34}px"><span><small>Chặng ${i + 1}</small><b>${esc(c[0].chapter || 'Các tập')}</b></span>${stars(n, 'is-big')}${c[0].chapter ? followBtn(c[0].path) : ''}</div>`;
+        return `<div class="vh-sign ${n === 3 ? 'is-full' : ''}" style="top:${dinh[i] + 34}px"><span><small>Chặng ${i + 1}</small><b>${esc(c[0].chapter || 'Các tập')}</b></span>${stars(n, 'is-big')}${c[0].chapter ? followBtn(c[0].path) : ''}</div>`;
     }).join('');
     const end = { x: 50, y: y + 250 };
-    const height = end.y + 262;
+    const height = y + D.cuoi;
     const all = [...trail, end];
     const walked = cur < 0 ? all : trail.slice(0, trail.indexOf(stops[cur]) + 1);
-    const net = (lop, d, cls = '') => lop.map(([mau, w, dut, dau]) => `<path class="${cls}" d="${d}" style="stroke:${mau};stroke-width:${w * 0.62}px${dut ? `;stroke-dasharray:${dut.split(' ').map((k) => k * 0.62).join(' ')}` : ''}${dau ? `;stroke-linecap:${dau}` : ''}"/>`).join('');
+    // Bề ngang bản đồ lúc này, để đường cong đúng tỉ lệ; viên lát đặt theo % nên đổi cỡ cửa sổ vẫn khớp trạm
+    const W = to ? Math.min(1200, libScroll.clientWidth - 356) : Math.min(640, libScroll.clientWidth - 32) + 32;
+    const px = (pts) => pts.map((p) => ({ x: (p.x * W) / 100, y: p.y }));
+    const lat = raiLat(tg, px(all), walked.length > 1 ? px(walked) : null, to, stops.map((p) => ({ x: (p.x * W) / 100, y: p.y })), W);
     const full = sumStars(eps) === eps.length * 3;
     const trum = foes[foes.length - 1];
-    return `<div class="vh-quest is-${tg.ma} ${tg.chay ? 'is-chay' : ''}" style="height:${height}px">
+    return `<div class="vh-quest is-${tg.ma}" style="height:${height}px">
         ${lands}
         <section class="vh-land is-goal" style="--dat:url(${TG_DIR}nen-${tg.ma}-${parts.length % 2 ? 'b' : 'a'}.webp);top:${y}px;height:${height - y}px"></section>
-        <svg viewBox="0 0 100 ${height}" preserveAspectRatio="none" aria-hidden="true">${net(tg.duong, duongDi(tg.kieu, all), 'vh-chua')}${walked.length > 1 ? net(tg.di, duongDi(tg.kieu, walked), 'vh-di') : ''}</svg>
-        <div class="vh-khi is-${tg.khi[0]}" aria-hidden="true">${Array.from({ length: 5 }, (_, i) => `<i style="--i:${i * 2};--k:${(i * 7) % 12};--m:${tg.khi[1 + (i % (tg.khi.length - 1))]}"></i>`).join('')}</div>
+        <div class="vh-khi is-${tg.khi[0]}" aria-hidden="true">${Array.from({ length: to ? 10 : 6 }, (_, i) => `<i style="--i:${i * 2};--k:${(i * 7) % 12};--m:${tg.khi[1 + (i % (tg.khi.length - 1))]}"></i>`).join('')}</div>
+        <div class="vh-quest-in">${bien}
+        <svg viewBox="0 0 ${W} ${height}" preserveAspectRatio="none" aria-hidden="true"><path class="vh-loi" d="${duongDi(tg.kieu, px(all))}"/></svg>
+        <div class="vh-lats" style="--lat:url(${TG_DIR}lat-${tg.ma}.webp)" aria-hidden="true">${lat}</div>
+        ${to ? stops.map(({ x, y: at }, i) => canh(`--s:${[118, 96, 132][i % 3]}px;top:${at - 62}px;${x < 50 ? 'right' : 'left'}:${[3, 11, 6][i % 3]}%`)).join('') : ''}
         ${chests.map((c) => {
             const done = opened.includes(c.id);
             const ready = !done && !c.left;
@@ -2502,9 +2551,9 @@ function questMap(eps, cur) {
             </button>`;
         }).join('')}
         <div class="vh-goal" style="top:${y + 40}px"><img class="vh-goal-home" src="${TG_DIR}dich-${tg.ma}.webp" alt="" loading="lazy"><b>${full ? 'Trọn vẹn 3 sao mọi trạm!' : cur < 0 ? 'Đã về đích, còn sao để gom' : 'Đích đến'}</b></div>
-        ${foeHtml(trum, `top:${y + 214}px`)}
-        ${canh(`--s:82px;top:${end.y + 84}px;left:2%`)}${canh(`--s:82px;top:${end.y + 100}px;right:2%`)}
-      </div>`;
+        ${foeHtml(trum, `top:${y + D.trum}px`)}
+        ${to ? canh(`--s:150px;top:${y + 170}px;left:10%`) + canh(`--s:150px;top:${y + 130}px;right:9%`) + canh(`--s:130px;top:${y + 410}px;left:17%`) + canh(`--s:130px;top:${y + 380}px;right:17%`) : canh(`--s:82px;top:${end.y + 84}px;left:2%`) + canh(`--s:82px;top:${end.y + 100}px;right:2%`)}
+      </div></div>`;
 }
 
 /** Sổ quái: những con đã hạ ở mọi bài */
@@ -2616,7 +2665,7 @@ window.addEventListener('popstate', () => {
 
 $('#vh-pick-btn').addEventListener('click', () => togglePicker());
 $('#view-library').addEventListener('click', (e) => {
-    const b = e.target.closest('.js-play-ep, [data-open], [data-close], [data-year], [data-subject], [data-chest], [data-hero], [data-foe]');
+    const b = e.target.closest('.js-play-ep, [data-open], [data-close], [data-year], [data-subject], [data-chest], [data-hero], [data-foe], [data-chang]');
     if (!b) return void (e.target.closest('button, a, input, label, .vh-picker') || pokeMap(e));
     const d = b.dataset;
     if (d.ep) {
@@ -2626,6 +2675,7 @@ $('#view-library').addEventListener('click', (e) => {
     if (d.open) return openLesson(d.open, e);
     if (d.chest) return openChest(d.chest);
     if (d.foe) return openFoe(d.foe);
+    if (d.chang) return libScroll.scrollTo({ top: libScroll.querySelectorAll('.vh-sign')[d.chang].getBoundingClientRect().top + libScroll.scrollTop - 90, behavior: CALM.matches ? 'instant' : 'smooth' });
     if (d.hero) { saveGame({ ...game(), hero: d.hero }); return renderLibrary(); }
     if (d.close !== undefined) return history.state?.vhLesson ? history.back() : closeLessonPage();
     if (d.year) state.lib = { nam: d.year };

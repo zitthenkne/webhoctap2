@@ -1299,10 +1299,12 @@ body.on-map :is(.vh-streak-pill, .vh-pill-status) { padding: 0 14px; color: #fff
 .vh-quest { position: relative; margin: 0 -16px; overflow: clip; }
 .vh-land { position: absolute; left: 0; right: 0; background: var(--dat) 0 0 / 300px; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='20' shape-rendering='crispEdges'%3E%3Cpath d='M0 16h8v-4h8v-4h12v-4h24v4h12v4h8v4h24v4h-96z'/%3E%3C/svg%3E") 0 0 / 96px 20px repeat-x, linear-gradient(#000 0 0) 0 20px / 100% calc(100% - 20px) no-repeat; }
 .vh-quest svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.vh-quest .vh-chua { opacity: 0.5; }
-.vh-quest path { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.vh-quest.is-chay path.vh-di:last-child { animation: vhChay 0.9s linear infinite; } /* nét chạy dọc đoạn đã đi */
-@keyframes vhChay { to { stroke-dashoffset: -48px; } }
+.vh-bang { display: none; } /* chỉ máy tính mới đủ chỗ */
+.vh-quest-in { height: 100%; }
+/* Đường: một lối đất mờ, trên đó là các viên lát */
+.vh-loi { fill: none; stroke: rgba(255, 255, 255, 0.5); stroke-width: 44px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.vh-lats { --s: 36px; position: absolute; inset: 0; }
+.vh-lats i { position: absolute; width: var(--s); height: var(--s); margin: calc(var(--s) / -2); background: var(--lat) calc(var(--o) * 50%) 0 / 300% 100% no-repeat; }
 .vh-tree { --s: 58px; position: absolute; z-index: 3; pointer-events: auto; cursor: pointer; }
 
 .vh-sign { position: absolute; z-index: 3; left: 16px; right: 16px; max-width: 440px; min-height: 60px; margin: 0 auto; display: flex; align-items: center; gap: 10px; padding: 10px 12px 14px 18px; clip-path: var(--px); background: #fff; box-shadow: inset 0 -5px 0 #dfb97c; }
@@ -1374,7 +1376,7 @@ body.on-map :is(.vh-streak-pill, .vh-pill-status) { padding: 0 14px; color: #fff
 .vh-shot { position: absolute; z-index: 5; left: calc(50% - 13px); top: 34px; width: 26px; height: 26px; background: var(--star); clip-path: polygon(50% 0, 63% 34%, 100% 36%, 71% 59%, 81% 96%, 50% 74%, 19% 96%, 29% 59%, 0 36%, 37% 34%); pointer-events: none; }
 
 /* Thứ bay trong không trung, mỗi thế giới một kiểu. Dính theo khung nhìn nên chỉ có 12 hạt dù bản đồ dài */
-.vh-khi { position: sticky; z-index: 1; top: 0; height: 100vh; margin-bottom: -100vh; overflow: clip; pointer-events: none; }
+.vh-khi { position: sticky; z-index: 0; top: 0; height: 100vh; margin-bottom: -100vh; overflow: clip; pointer-events: none; }
 .vh-khi i { position: absolute; left: calc(4% + var(--k) * 8.2%); top: 0; width: 9px; height: 9px; background: var(--m); opacity: 0.9; animation: vhRoi calc(9s + var(--k) * 0.9s) calc(var(--i) * -1.7s) linear infinite; }
 .vh-khi i:nth-child(3n) { width: 6px; height: 6px; }
 .vh-khi.is-giot i { width: 4px; height: 18px; animation-duration: calc(1.9s + var(--k) * 0.16s); }
@@ -1468,15 +1470,70 @@ body.on-map :is(.vh-streak-pill, .vh-pill-status) { padding: 0 14px; color: #fff
   .vh-lesson-top > .vh-nv { --h: 78px; }
 }
 @media (min-width: 900px) {
-  #view-library .vh-container { max-width: 1040px; }
+  #view-library .vh-container { max-width: 1280px; }
+  .vh-pin-img { width: 132px; height: 132px; }
+  .vh-pin-name { font-size: 16px; }
+  .vh-isle-pet { --h: 136px; top: -44px; }
+  .vh-isle-head h3 { font-size: 36px; }
   .vh-search, .vh-search:focus-within, .vh-search:has(input:not(:placeholder-shown)) { width: 260px; }
   .vh-picker { max-width: 460px; }
   .vh-sea { grid-template-columns: 1fr 1fr; align-items: start; gap: 90px 56px; padding: 66px 10px 50px; }
   .vh-isle { padding: 0 48px; }
-  .vh-lesson-page { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 48px; align-items: start; }
-  .vh-lesson-top { position: sticky; top: 0; flex-direction: column; align-items: flex-start; }
-  .vh-lesson-top > .vh-nv { --h: 150px; }
-  .vh-quest { margin: 0; clip-path: var(--px); }
+}
+.vh-lesson-page { max-width: 640px; margin: 0 auto; }
+@media (min-width: 1180px) { /* trùng với RONG trong video-hoc.js */
+  /* Trang bài: bảng thế giới bên trái, bản đồ trải hết phần còn lại */
+  #view-library .vh-container:has(.vh-lesson-page) { max-width: none; padding: 0; }
+  #view-library .vh-page-scroll:has(.vh-lesson-page) { padding: 0; }
+  .vh-lesson-page { max-width: none; display: grid; grid-template-columns: 356px minmax(0, 1fr); align-items: start; }
+  .vh-back:has(+ .vh-lesson-page) { position: fixed; z-index: 6; left: 24px; top: 16px; }
+  .vh-bang { flex: 1; min-height: 0; display: flex; flex-direction: column; width: 100%; }
+  .vh-bang button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: 0; clip-path: var(--px); background: none; color: var(--vh-ink); text-align: left; cursor: pointer; }
+  .vh-bang button > span:last-child { flex: 1; min-width: 0; }
+  .vh-bang button:hover { background: #eef5f8; }
+  .vh-bang b { display: block; font: 700 20px/1.05 var(--game); }
+  .vh-bang small { font-size: 13px; }
+  .vh-bang .vh-quai { --h: 46px; }
+  .vh-bang :is(.vh-co, .vh-long) { display: none; }
+  .vh-bang .vh-bang-trum { padding: 12px; background: #fff3c9; }
+  .vh-bang .vh-bang-trum:hover { background: #ffe9a8; }
+  .vh-bang-trum .vh-quai { --h: 104px; flex: none; }
+  .vh-bang-trum b { font-size: 25px; }
+  .vh-bang-trum .vh-foe-bar { width: 100%; height: 18px; margin: 7px 0 5px; }
+  .vh-bang-chang { display: grid; gap: 4px; align-content: start; flex: 1; min-height: 0; margin: 12px 0 0; padding: 0; list-style: none; overflow-y: auto; scrollbar-width: thin; }
+  .vh-bang-chang button > .vh-quai { flex: none; margin: 0 calc((62px - 46px * var(--w) / var(--ch)) / 2); }
+  .vh-bang-chang .is-on { background: #e3f1f7; }
+  .vh-lesson-top { position: sticky; z-index: 5; top: 0; height: 100vh; margin: 0; flex-direction: column; align-items: stretch; gap: 16px; padding: 70px 20px 104px; background: #fff; box-shadow: 6px 0 0 rgba(38, 50, 75, 0.16); }
+  .vh-lesson-top > .vh-nv { display: none; }
+  #view-library .vh-lesson-top .vh-follow { background: #eef3f7; }
+  #view-library:has(.vh-lesson-page) .vh-go { left: 20px; right: auto; bottom: 20px; width: 316px; margin: 0; }
+  body.on-map:has(.vh-lesson-page) .vh-topbar { left: 356px; background: none; }
+  .vh-quest { margin: 0; }
+  .vh-quest-in { position: relative; max-width: 1200px; height: 100%; margin: 0 auto; }
+  .vh-land { background-size: 420px; }
+  .vh-lats { --s: 56px; }
+  .vh-loi { stroke-width: 70px; }
+  .vh-sign { max-width: 520px; }
+  .vh-stop { height: 190px; margin-top: -26px; }
+  .vh-stop-img { width: 164px; height: 164px; left: calc(var(--x) - 82px); }
+  .vh-stop.is-right .vh-stop-img { right: calc(var(--x) - 82px); }
+  .vh-stop:hover .vh-stop-img { transform: translateY(-6px) scale(1.04); }
+  .vh-stop-img i { min-width: 40px; height: 36px; font-size: 25px; }
+  .vh-stop-pet { width: 64px; height: 64px; }
+  .vh-stop > .vh-me { --h: 92px; top: -34px; }
+  .vh-stop-txt, .vh-stop.is-right .vh-stop-txt { max-width: 270px; }
+  .vh-stop-txt { left: calc(var(--x) + 94px); }
+  .vh-stop.is-right .vh-stop-txt { left: auto; right: calc(var(--x) + 94px); }
+  .vh-stop-txt > b { font-size: 18px; }
+  .vh-stop-txt > span { font-size: 14px; }
+  .vh-stop-txt .vh-stars i { font-size: 20px; }
+  .vh-foe { --h: 142px; width: 170px; }
+  .vh-foe > b { font-size: 21px; } .vh-foe > small { font-size: 14px; } .vh-foe .vh-foe-bar { width: 124px; height: 17px; }
+  .vh-foe.is-trum { --h: 260px; width: 380px; }
+  .vh-foe.is-trum .vh-foe-bar { width: 300px; height: 24px; }
+  .vh-foe.is-trum > b { font-size: 34px; }
+  .vh-chest { width: 160px; margin-left: -80px; } .vh-chest .vh-do { --s: 108px; } .vh-chest b { font-size: 22px; }
+  .vh-goal-home { width: 330px; height: 282px; }
 }
 
 /* Trang chủ nằm trong nút ⋯ và bảng chọn môn, thanh trên chỉ còn hai tab */

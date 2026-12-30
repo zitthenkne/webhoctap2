@@ -18,7 +18,7 @@ test('mỗi bài trong lộ trình có thế giới riêng, đủ quái cho mọ
 
 test('mọi hình của thế giới đều có tệp', () => {
     for (const t of Object.values(THE_GIOI)) {
-        for (const f of [`do-${t.ma}`, `dich-${t.ma}`, `nen-${t.ma}-a`, `nen-${t.ma}-b`]) assert.ok(co(`${f}.webp`), f);
+        for (const f of [`do-${t.ma}`, `dich-${t.ma}`, `lat-${t.ma}`, `nen-${t.ma}-a`, `nen-${t.ma}-b`]) assert.ok(co(`${f}.webp`), f);
         for (const q of t.quai) assert.ok(QUAI[q] && KHO_QUAI[q], q);
         assert.ok(KHO_QUAI[`trum-${t.trum[0]}`], t.trum[0]);
     }
