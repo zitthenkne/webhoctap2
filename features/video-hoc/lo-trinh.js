@@ -11,6 +11,19 @@ export const KHUNG = { Y1: [], Y2: [], Y3: [], Y4: ['Nội', 'Nhi', 'Sản', 'L�
 
 // Đổi tên năm, khoa, chương thì ai đang theo dõi mục đó phải bấm theo dõi lại (theo dõi lưu bằng tên)
 export const LO_TRINH = [
+    { nam: 'Y4', khoa: 'Nhi · Cơ bản', bai: [
+        bai('tiem-chung', 'Tiêm chủng', 'tiemchung', [
+            ['Miễn dịch, trí nhớ, vắc xin', [1, 2, 3]],
+            ['Lịch tiêm', [4, 5, 6]],
+            ['Trước và sau mũi tiêm', [7, 8, 9]],
+            ['Bé đặc biệt', [10]],
+        ]),
+        bai('phat-trien', 'Phát triển, tăng trưởng', 'phattrien', [
+            ['Lớn lên bao nhiêu', [1, 2, 3]],
+            ['Biết làm gì, lúc nào', [4, 5]],
+            ['Sàng lọc và giải ca', [6]],
+        ]),
+    ] },
     { nam: 'Y4', khoa: 'Nhi · Hô hấp', bai: [
         bai('tiep-can-ho', 'Ho, viêm hô hấp trên, viêm phổi', 'ho', [
             ['Nghe tiếng ho', [1]],
