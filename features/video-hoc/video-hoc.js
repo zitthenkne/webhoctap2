@@ -204,7 +204,7 @@ function resolveMediaUrl(rawUrl, original = false) {
     const isDeployed = /\.vercel\.app$/i.test(location.hostname); // trang dự phòng github.io không có /api
     if (isDeployed) {
         const m = s.match(/^https:\/\/github\.com\/zitthenkne\/webhoctap2\/releases\/download\/([^/?#]+)\/([^/?#]+)$/i);
-        if (m && (NEEDS_PROXY || !/\.(mp4|webm)$/i.test(m[2]))) return `../../api/video-stream?tag=${encodeURIComponent(m[1])}&file=${encodeURIComponent(m[2])}&v=2`;
+        if (m && NEEDS_PROXY && /\.(mp4|webm)$/i.test(m[2])) return `../../api/video-stream?tag=${encodeURIComponent(m[1])}&file=${encodeURIComponent(m[2])}&v=2`;
     }
     return s;
 }
