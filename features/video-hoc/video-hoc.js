@@ -194,14 +194,16 @@ function fmtTime(sec) {
 // iPhone, iPad và Safari không phát tệp GitHub Releases (kiểu application/octet-stream) nên lấy phim ở GitHub Pages. Không cho phim đi qua Vercel: từng làm cả web bị khóa.
 const IS_APPLE = /iP(hone|ad|od)/.test(navigator.userAgent) || /^((?!chrom|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent);
 
-/** Link phim, ảnh trong GitHub Releases thành link phát được trên máy đang xem */
-function resolveMediaUrl(rawUrl, original = false) {
+let dungPages = IS_APPLE; // kho đang phát được: false = GitHub Releases, true = GitHub Pages
+
+/** Link phim, ảnh trong GitHub Releases thành link phát được trên máy đang xem. lan = lần thử lại: 2 lấy ở kho kia, 3 lấy tệp gốc */
+function resolveMediaUrl(rawUrl, lan = 0) {
     let s = String(rawUrl || '').trim();
     if (!s) return '';
-    // Phim có bản khung chính dày (tua ra hình ngay), ảnh bìa có bản nhỏ: dùng bản đó. original = bản đó hỏng, quay về tệp gốc
+    // Phim có bản khung chính dày (tua ra hình ngay), ảnh bìa có bản nhỏ: dùng bản đó
     const light = s.replace(/\.(png|jpe?g)$/, '.jpg').replace('/download/study-videos-v1/', `/download/${SEEK_TAG}/`);
-    if (!original && SEEK_FILES.has(light.split('/').pop())) s = light;
-    return IS_APPLE ? phimPages(s) : s;
+    if (lan < 3 && SEEK_FILES.has(light.split('/').pop())) s = light;
+    return IS_APPLE || (lan < 3 && dungPages !== (lan === 2)) ? phimPages(s) : s;
 }
 
 /** Ảnh bìa có tên bài; tập mới chưa vẽ bìa thì lùi về ảnh gốc của phim */
@@ -501,10 +503,13 @@ function createSlideElement(slot, idx) {
     ['waiting', 'seeking'].forEach((n) => videoEl.addEventListener(n, () => busy(true)));
     ['canplay', 'playing', 'emptied', 'error'].forEach((n) => videoEl.addEventListener(n, () => busy(false)));
     videoEl.addEventListener('seeked', () => { if (videoEl.readyState >= 3) busy(false); });
-    videoEl.addEventListener('playing', () => { ref.retries = 0; });
+    videoEl.addEventListener('playing', () => {
+        ref.retries = 0;
+        if (!IS_APPLE && videoEl.src.startsWith('https:')) dungPages = videoEl.src.includes('.github.io/'); // kho này sống: phim sau lấy luôn ở đây
+    });
     videoEl.addEventListener('error', () => {
         if (!videoEl.hasAttribute('src')) return;
-        if (ref.retries < 2) {
+        if (ref.retries < 3) {
             ref.retries += 1;
             setTimeout(() => reloadVideo(ref), 900 * ref.retries);
         } else if (isActive(ref)) {
@@ -746,7 +751,7 @@ function reloadVideo(ref) {
     ref.reloadAt = ref.shownSec;
     if (ref.retries > 1) {
         dropWhole(ref);
-        ref.video.src = resolveMediaUrl(ref.slot.video.videoUrl, true);
+        ref.video.src = resolveMediaUrl(ref.slot.video.videoUrl, ref.retries);
     }
     ref.video.load();
     if (canPlay(ref) && !ref.slide.classList.contains('is-paused')) ref.video.play().catch(() => {});
