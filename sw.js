@@ -651,11 +651,11 @@ async function zimgResponse(url, id) {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
-  if (request.destination === 'video') return; // Lướt Video: phim 6-18MB tải theo Range, và /api/video-stream chỉ khác nhau ở query nên cache sẽ trả nhầm tập
+  if (request.destination === 'video') return; // Lướt Video: phim ~14MB tải theo Range, không lưu
 
   const url = new URL(request.url);
+  if (url.pathname.endsWith('.mp4')) return; // tải trọn phim bằng fetch (video-hoc.js holdWhole)
   if (url.origin === self.location.origin) {
-    if (url.pathname === '/api/video-stream' && request.destination !== 'image') return; // tải trọn phim bằng fetch (video-hoc.js holdWhole)
     if (url.pathname.startsWith('/__/')) return;                   // trang đăng nhập Google (vercel.json chuyển sang firebaseapp.com) — không cache
     const z = ZIMG_RE.exec(url.pathname);
     if (z) return void event.respondWith(zimgResponse(url, z[1].toLowerCase()));

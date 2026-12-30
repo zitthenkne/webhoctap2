@@ -747,3 +747,11 @@ export function summarizeRctMetrics(progressRows) {
         control: finalize(arms.control),
     };
 }
+
+/** Phim trong GitHub Releases -> bản ở GitHub Pages, chia đều 3 kho phim-hoc-1..3. Công thức phải giống dang.yml trong 3 kho đó */
+export function phimPages(url) {
+    const ten = /^https:\/\/github\.com\/zitthenkne\/webhoctap2\/releases\/download\/[^/?#]+\/([^/?#]+\.mp4)$/.exec(url)?.[1];
+    if (!ten) return url;
+    const kho = [...ten].reduce((a, k) => a + k.charCodeAt(0), 0) % 3 + 1;
+    return `https://zitthenkne.github.io/phim-hoc-${kho}/${ten}`;
+}

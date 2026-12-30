@@ -85,3 +85,5 @@ export const SEEK_TAG = '${SEEK_TAG}';
 export const SEEK_FILES = new Set(${JSON.stringify(names, null, 4)});
 `);
 console.log(`${names.length}/${urls.length} tệp có bản nhẹ`);
+// iPhone, iPad, Safari lấy phim ở 3 kho GitHub Pages: gọi từng kho lấy phim mới về (khoảng 3 phút)
+for (const n of [1, 2, 3]) await run('gh', ['workflow', 'run', 'dang.yml', '--repo', `zitthenkne/phim-hoc-${n}`]);

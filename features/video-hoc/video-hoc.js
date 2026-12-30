@@ -17,6 +17,7 @@ import {
     getQuestionBank,
     insertRequeueCard,
     isReviewDue,
+    phimPages,
     sortVideosCurriculum,
     starsOf,
     stickerIndex,
@@ -190,9 +191,8 @@ function fmtTime(sec) {
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-// iPhone, iPad và Safari không phát tệp GitHub (kiểu application/octet-stream) nên phải qua /api/video-stream.
-// Máy khác tải thẳng từ GitHub: phim đi qua hàm Vercel từng làm cả trang bị khóa vì vượt hạn mức (30/12/2026).
-const NEEDS_PROXY = /iP(hone|ad|od)/.test(navigator.userAgent) || /^((?!chrom|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent);
+// iPhone, iPad và Safari không phát tệp GitHub Releases (kiểu application/octet-stream) nên lấy phim ở GitHub Pages. Không cho phim đi qua Vercel: từng làm cả web bị khóa.
+const IS_APPLE = /iP(hone|ad|od)/.test(navigator.userAgent) || /^((?!chrom|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent);
 
 /** Link phim, ảnh trong GitHub Releases thành link phát được trên máy đang xem */
 function resolveMediaUrl(rawUrl, original = false) {
@@ -201,12 +201,7 @@ function resolveMediaUrl(rawUrl, original = false) {
     // Phim có bản khung chính dày (tua ra hình ngay), ảnh bìa có bản nhỏ: dùng bản đó. original = bản đó hỏng, quay về tệp gốc
     const light = s.replace(/\.(png|jpe?g)$/, '.jpg').replace('/download/study-videos-v1/', `/download/${SEEK_TAG}/`);
     if (!original && SEEK_FILES.has(light.split('/').pop())) s = light;
-    const isDeployed = /\.vercel\.app$/i.test(location.hostname); // trang dự phòng github.io không có /api
-    if (isDeployed) {
-        const m = s.match(/^https:\/\/github\.com\/zitthenkne\/webhoctap2\/releases\/download\/([^/?#]+)\/([^/?#]+)$/i);
-        if (m && NEEDS_PROXY && /\.(mp4|webm)$/i.test(m[2])) return `../../api/video-stream?tag=${encodeURIComponent(m[1])}&file=${encodeURIComponent(m[2])}&v=2`;
-    }
-    return s;
+    return IS_APPLE ? phimPages(s) : s;
 }
 
 /** Ảnh bìa có tên bài; tập mới chưa vẽ bìa thì lùi về ảnh gốc của phim */
@@ -722,12 +717,11 @@ function warmNext(ref) {
 async function holdWhole(ref) {
     const ctl = ref.whole = new AbortController(); // còn đó = đã thử rồi, khỏi tải lại
     const url = resolveMediaUrl(ref.slot.video.videoUrl);
-    if (!url.startsWith('../')) return; // link GitHub không cho fetch: trình duyệt tự tải dần
+    if (!url.includes('.github.io/')) return; // GitHub Releases không cho fetch: trình duyệt tự tải dần
     try {
-        // Range 0- để máy chủ trả mã 206: service worker chỉ lưu mã 200, mà nó dò theo tên đường dẫn nên lưu là trả nhầm phim
-        const res = await fetch(url, { headers: { Range: 'bytes=0-' }, signal: ctl.signal });
+        const res = await fetch(url, { signal: ctl.signal });
         const blob = await res.blob();
-        if (!res.ok || blob.size !== Number(res.headers.get('content-range')?.split('/')[1])) return;
+        if (!res.ok || blob.size !== Number(res.headers.get('content-length'))) return;
         // Đang vuốt dở thì phim kế lộ một phần trên màn hình: đợi đứng yên rồi mới đổi nguồn, không chớp hình
         while (!ctl.signal.aborted && scroller.scrollTop % scroller.clientHeight > 2) await new Promise((r) => setTimeout(r, 300));
         if (ctl.signal.aborted || isActive(ref) || !ref.video.hasAttribute('src')) return;

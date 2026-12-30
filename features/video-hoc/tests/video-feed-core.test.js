@@ -15,6 +15,7 @@ import {
     extendFeed,
     groupVideosByLesson,
     insertRequeueCard,
+    phimPages,
     pickQuestion,
     sortVideosCurriculum,
     stickerIndex,
@@ -180,18 +181,12 @@ test('RCT arm randomization, anonymization, KPI summary, and SPSS CSV export', (
     assert.ok(csv.includes('control'));
 });
 
-test('api/video-stream: phim không được CDN lưu, ảnh bìa thì được', async () => {
-    const { default: handler } = await import('../../../api/video-stream.js');
-    const goc = globalThis.fetch;
-    globalThis.fetch = async () => new Response('x', { status: 206, headers: { 'content-range': 'bytes 0-0/9' } });
-    try {
-        const goi = (f) => handler(new Request(`https://x.vn/api/video-stream?file=${f}`, { headers: { range: 'bytes=0-0' } }));
-        const phim = await goi('a.mp4');
-        assert.equal(phim.status, 206);
-        assert.equal(phim.headers.get('Vercel-CDN-Cache-Control'), 'no-store');
-        assert.match(phim.headers.get('Cache-Control'), /^private/);
-        assert.match((await goi('a.jpg')).headers.get('Cache-Control'), /^public/);
-    } finally { globalThis.fetch = goc; }
+test('phimPages: phim sang đúng kho GitHub Pages, ảnh và link khác giữ nguyên', () => {
+    const goc = 'https://github.com/zitthenkne/webhoctap2/releases/download/study-videos-nhe-v2/';
+    assert.equal(phimPages(goc + 'a.mp4'), 'https://zitthenkne.github.io/phim-hoc-3/a.mp4');
+    assert.equal(phimPages(goc + 'b.mp4'), 'https://zitthenkne.github.io/phim-hoc-1/b.mp4');
+    assert.equal(phimPages(goc + 'a.jpg'), goc + 'a.jpg');
+    assert.equal(phimPages('blob:x'), 'blob:x');
 });
 
 const phat = (tr, tu, den, toc = 1) => { tr.resetCursor(); for (let t = tu; t <= den + 1e-9; t += 0.25 * toc) tr.onTimeUpdate(t, toc); };
