@@ -7,6 +7,7 @@
 //  · Bấm dữ kiện ở thẻ -> cuộn tới chỗ đó trong đề + nháy; bấm B1/B2 -> nháy bước đó. Công tắc "Tô trong đề" dùng chung khóa
 //    localStorage quiz_reason_marks với trang làm bài (tắt ở đâu thì tắt cả hai nơi).
 import { readReasoning, reasoningBodyHtml, reasoningLines, locateCue } from '../quiz/quiz-reasoning-core.js';
+import { isMono } from './room-ui.js';
 
 const LS_MARKS = 'quiz_reason_marks';
 const marksOn = () => { try { return localStorage.getItem(LS_MARKS) !== '0'; } catch (e) { return true; } };
@@ -75,7 +76,7 @@ function toRange({ nodes, start, end }) {
 /** Tô / gỡ tô dữ kiện trong đề câu đang xem — gọi sau mỗi lần vẽ lại màn câu (DOM đề có thể vừa thay). */
 export function paintThinking(q, revealed) {
     last = { q, revealed };
-    const rs = revealed ? readReasoning(q) : null;
+    const rs = revealed && !isMono() ? readReasoning(q) : null;        // Cực hạn: không tô màu lên đề
     const found = new Set();
     if (HL) {
         const byKind = { key: [], neg: [], trap: [] };

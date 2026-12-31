@@ -4,7 +4,7 @@
 //    có mạng là máy tự lấy bản mới. Chỉ tăng khi thêm / bớt / đổi tên file trong urlsToCache (để nạp sẵn đúng bộ cho offline).
 //  - CDN_CACHE: thư viện + phông từ CDN (URL có phiên bản, gần như bất biến) → GIỮ qua các phiên bản.
 //  - IMG_CACHE: ảnh tải lúc chạy (nền, avatar, ảnh bệnh án) → giữ qua các phiên bản, tối đa IMG_MAX mục.
-const CACHE_NAME = 'zitthenkne-v414';
+const CACHE_NAME = 'zitthenkne-v415';
 const CDN_CACHE = 'zitthenkne-cdn';
 const IMG_CACHE = 'zitthenkne-img';
 const IMG_MAX = 600;
@@ -157,6 +157,10 @@ const urlsToCache = [
   'features/video-hoc/lo-trinh.js',
   'features/video-hoc/video-store.js',
   'features/video-hoc/am-thanh.js',
+  'features/video-hoc/phim-kho.js',
+  'features/video-hoc/the-gioi.js',
+  'features/video-hoc/fa-video/fa-video.css',
+  'features/video-hoc/fa-video/solid.woff2',
   'features/editor/editor.html',
   'features/editor/editor.js',
   'features/editor/editor.css',
@@ -491,7 +495,7 @@ async function purgeOldFirebase() {
 self.addEventListener('activate', (event) => {
   event.waitUntil(Promise.all([
     caches.keys().then((names) => Promise.all(names.map((name) => {
-      if (name !== CACHE_NAME && name !== CDN_CACHE && name !== IMG_CACHE && name !== QUIZ_IMG_CACHE && name !== ZIMG_CACHE && name !== PIPER_CACHE) {
+      if (name !== CACHE_NAME && name !== CDN_CACHE && name !== IMG_CACHE && name !== QUIZ_IMG_CACHE && name !== ZIMG_CACHE && name !== PIPER_CACHE && name !== 'zitthenkne-phim') { // kho phim: features/video-hoc/phim-kho.js
         console.log('SW: xoá cache cũ:', name);
         return caches.delete(name);
       }
@@ -652,10 +656,10 @@ async function zimgResponse(url, id) {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
-  if (request.destination === 'video') return; // Lướt Video: phim ~14MB tải theo Range, không lưu
+  if (request.destination === 'video') return; // Lướt Video: phim tải theo Range
 
   const url = new URL(request.url);
-  if (url.pathname.endsWith('.mp4')) return; // tải trọn phim bằng fetch (video-hoc.js holdWhole)
+  if (url.pathname.endsWith('.mp4')) return; // tải trọn phim bằng fetch, trang tự cất (phim-kho.js)
   if (url.origin === self.location.origin) {
     if (url.pathname.startsWith('/__/')) return;                   // trang đăng nhập Google (vercel.json chuyển sang firebaseapp.com) — không cache
     const z = ZIMG_RE.exec(url.pathname);

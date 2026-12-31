@@ -61,6 +61,7 @@ function paintUnread() {
     const badge = document.getElementById('tab-chat-badge');
     if (badge) { badge.textContent = unread > 99 ? '99+' : String(unread); badge.classList.toggle('on', unread > 0); }
     document.getElementById('nav-chat-dot')?.classList.toggle('hidden', !unread);
+    document.body.classList.toggle('has-unread', !!unread);        // Cực hạn: chấm trên nút ⋯
 }
 export function clearUnread() {
     markChatSeen();

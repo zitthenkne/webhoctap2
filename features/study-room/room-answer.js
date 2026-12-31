@@ -21,7 +21,7 @@ import {
     noteOf, noteAuthorOf, optNoteOf, editorOf, extraOf, extraByOf, talkOpen, caseKeyAt, isMultiSlot, partsOf,
 } from './room-state.js';
 import { reasonToolsHtml, reasonSig, initReason, elimListHtml, elimsOf, myElimSet, badgesHtml, fileLost } from './room-reason.js';
-import { escapeHtml, shortName, avatarHtml, avatarStack, changed, agoText } from './room-ui.js';
+import { escapeHtml, shortName, avatarHtml, avatarStack, changed, agoText, isBare, setMonoTalk } from './room-ui.js';
 import { sessionWrite, memberWrite } from './room-texts.js';
 import { effectiveIndex, repaintOptions, answerCurrent, canAnswer, qStateOf } from './room-quiz-stage.js';
 import { renderRich, currentEditKey, isBlank, insertImagesInto, sanitizeHtml } from './room-editor.js';
@@ -208,6 +208,7 @@ export function renderAnswerHub(i, force = false) {
     const box = el('answer-block');
     const q = questionAt(i);
     if (!box || !q) return;
+    if (isBare() && !isEssay(q)) return void box.replaceChildren();      // Cực hạn: bàn luận đang cất -> khỏi dựng
     markSeen(i);
     const ek = currentEditKey() || '';
     const typingHere = box.contains(document.activeElement)
@@ -319,6 +320,7 @@ export function renderNotebook(i, force = false) {
     const nb = el('notebook');
     const q = questionAt(i);
     if (!nb || !q) return;
+    if (isBare() && !isShown(i)) return void nb.replaceChildren();
     initBarem(effectiveIndex);
     renderAllNotes();                       // số trên thẻ "Cả đề" (+ danh sách nếu đang mở) — câu khác đổi cũng cập nhật
     const ek = currentEditKey() || '';
@@ -508,6 +510,7 @@ export function gotoNotebook(sec = 'exp', focus = true) {
     const q = questionAt(i);
     const nb = el('notebook');
     if (!nb || !q) return;
+    if (isBare()) setMonoTalk(true);
     if (document.body.classList.contains('nb-rail')) toggleNotebookRail(false);
     if (sec === 'exp' && isEssay(q)) {
         const n = document.querySelector('#answer-block [data-live-edit="explain"], #answer-block [data-live-edit^="part:"]');
@@ -876,7 +879,7 @@ export function renderOptionTalk(i, force = false) {
     const revealed = isAnnounced(i) || isShown(i);
     const args = argsOf(i);
     const t = tallyOf(i);
-    const sig = [i, open, revealed, document.documentElement.classList.contains('ui-min-core'), s.chosen?.[key], s.alsoOk?.[key], s.split?.[key], s.optNotes?.[key], q.optionExplanations,
+    const sig = [i, open, revealed, document.documentElement.classList.contains('ui-min-core'), isBare(), s.chosen?.[key], s.alsoOk?.[key], s.split?.[key], s.optNotes?.[key], q.optionExplanations,
         base[key], canAnswer(i), canControl(), Math.floor(Date.now() / 60000),
         args.map(a => [a.id, a.t, a.o, a.s, a.qt, a.re, a.ok, a.im, a.at, t.agree[a.id], a.member.displayName, a.member.emoji]),
         room.members.map(m => [m.uid, m.displayName, m.emoji, answerOf(m, i), m.dissent?.[key]]),
@@ -936,6 +939,7 @@ function talkHtml(i, q, k, people, args, open, revealed, mineA, t) {
     </div>`;
     const from = mine && typeof mineA.from === 'number' && mineA.from !== mineA.i ? mineA.from : null;
     const differ = mine && isAnnounced(i) && !ok;
+    if (isBare()) return revealed && hasRich(exp) ? expBox(true) : '';       // Cực hạn: chỉ lời giải thích đã viết
     // Độ chắc: gộp "Chắc chắn / Chỉ đoán" (thanh cá nhân cũ) + "cược ×1 ×2 ×3" (thanh trò chơi cũ)
     // thành MỘT dãy ngay trên ô mình chọn — hai nút cũ cùng nói một chuyện: mình tự tin tới đâu.
     const bet = mine ? betOf(myMember(), i) : 1;
@@ -1146,6 +1150,7 @@ export function openOptionTalk(k, focusInput = true) {
 
 /** Tới khối đáp án & bàn luận (dock "Bàn luận", phím D). k = số phương án thì mở khay dưới ô đó. */
 export function focusHub(k) {
+    if (isBare()) setMonoTalk(true);
     if (typeof k === 'number') { openOptionTalk(k); return true; }
     const box = el('answer-block');
     if (!box || box.offsetParent === null) return false;
@@ -1195,7 +1200,10 @@ export function initAnswerHub() {
     const ro = new ResizeObserver(() => requestAnimationFrame(placeNotebook));
     [el('quiz-live'), document.querySelector('.rm-col-side')].forEach(n => n && ro.observe(n));
     window.addEventListener('resize', () => requestAnimationFrame(placeNotebook));   // cao cửa sổ đổi -> cột cao theo
-    window.addEventListener('room:minimal', () => renderOptionTalk(effectiveIndex()));
+    window.addEventListener('room:minimal', () => {
+        const i = effectiveIndex();
+        renderOptionTalk(i, true); renderAnswerHub(i, true); renderNotebook(i, true);
+    });
     // Khung cột bên (ngoài #notebook): thanh ray · thẻ Câu này / Cả đề · ⤢ nới rộng · ⇥ thu gọn · mục lục cả đề
     const side = document.querySelector('.rm-col-side');
     try { side?.querySelector('[data-nb-wide]')?.classList.toggle('on', localStorage.getItem('roomLiveCols') === WIDE_COLS); } catch (e) {}

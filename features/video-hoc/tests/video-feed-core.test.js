@@ -1,3 +1,4 @@
+import { gopHoc, gopTienDo } from '../video-feed-core.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -349,4 +350,38 @@ test('phim dựng lại: đổi link phim, chỉ giữ câu hỏi phim mới có
     assert.deepEqual(v.questionBank.map((x) => x.id), ['ho1-2', 'ho1-1']);
     assert.ok(v.questionBank.every((x) => x.at < v.durationSec));
     assert.equal(khac.videoUrl, 'cu3.mp4');
+});
+
+test('tài khoản: gộp hai máy không mất rương, tim, chuỗi ngày; gộp thứ tự nào, mấy lần cũng như nhau', () => {
+    const a = {
+        ret: { lastDate: '2026-12-30', lastStudy: '2026-12-30', streakDays: 5, todayDoneIds: ['x'], xp: 100, likedIds: ['v1', 'v2'], likeAt: { v2: 10 } },
+        game: { open: ['b1:0'], hero: 'tho', heroAt: 5, at: { b1: 2 } },
+        taste: { taste: { b1: [1, 10] }, known: ['v1'], mode: ['on', 1] },
+    };
+    const b = {
+        ret: { lastDate: '2026-12-31', lastStudy: '2026-12-31', streakDays: 1, todayDoneIds: ['y'], xp: 40, likedIds: ['v3'], likeAt: { v2: -20 } },
+        game: { open: ['b2:0'], hero: 'soc', heroAt: 9, at: { b1: 1, b2: 3 }, hit: { q: 2 } },
+        taste: { taste: { b1: [-1, 20], b2: [2, 5] }, known: ['v2'], mode: ['hoc', 7] },
+    };
+    const g = gopHoc(a, b);
+    assert.deepEqual(gopHoc(b, a), g);
+    assert.deepEqual(gopHoc(g, a), g);
+    assert.equal(g.ret.streakDays, 6); // hôm qua học máy kia, hôm nay học máy này
+    assert.equal(g.ret.xp, 100);
+    assert.deepEqual(g.ret.todayDoneIds, ['y']);
+    assert.deepEqual(g.ret.likedIds, ['v1', 'v3']); // v2 đã bỏ tim sau
+    assert.deepEqual(g.game, { open: ['b1:0', 'b2:0'], hero: 'soc', heroAt: 9, at: { b1: 2, b2: 3 }, hit: { q: 2 } });
+    assert.deepEqual(g.taste, { taste: { b1: [-1, 20], b2: [2, 5] }, known: ['v1', 'v2'], mode: ['hoc', 7] });
+    assert.deepEqual(gopHoc(gopHoc({}, a), {}), gopHoc(a, {})); // tài khoản mới tinh
+    // nghỉ dài rồi học lại: không nối hai chuỗi cách nhau
+    assert.equal(gopHoc(a, { ret: { lastStudy: '2027-01-10', streakDays: 2 } }).ret.streakDays, 2);
+});
+
+test('khách đăng nhập: tập đã học xong trong tài khoản không bị lần xem dở lúc là khách kéo lùi', () => {
+    const cu = { completed: true, maxWatchedRatio: 1, completedCount: 2, srsStage: 3, dueAt: 999, quizSolved: ['q1'], lastWatchedAt: 10 };
+    const khach = { completed: false, maxWatchedRatio: 0.2, needsReturn: true, srsStage: 0, dueAt: 5, quizSolved: ['q2'], lastWatchedAt: 20 };
+    const g = gopTienDo(cu, khach);
+    assert.deepEqual([g.completed, g.needsReturn, g.maxWatchedRatio, g.dueAt, g.lastWatchedAt], [true, false, 1, 999, 20]);
+    assert.deepEqual(g.quizSolved, ['q1', 'q2']);
+    assert.equal(gopTienDo(undefined, khach), khach);
 });

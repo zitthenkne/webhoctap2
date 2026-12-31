@@ -5,6 +5,7 @@ import { showToast } from '../../core/utils.js';
 import { room, isAnnounced, isAccepted, optsOf, refIdxOf } from './room-state.js';
 import { canAnswer, effectiveIndex } from './room-quiz-stage.js';
 import { loadPersonalCss } from './room-personal.js';
+import { isMono } from './room-ui.js';
 
 let current = null;
 let listening = false;
@@ -33,7 +34,7 @@ export function onRender(ctx) {
     current = ctx;
     const key = `${strikeStore()}:${ctx.index}`;       // theo phiên: làm lại đề thì meme hiện lại
     if (!isAnnounced(ctx.index)) seenUnrevealed.add(key);
-    else if (getCatMemeEnabled() && seenUnrevealed.has(key) && !memeShown.has(key)) {
+    else if (!isMono() && getCatMemeEnabled() && seenUnrevealed.has(key) && !memeShown.has(key)) {
         const mine = ctx.optionsEl?.querySelector('.rm-ocard.is-mine[data-card]');
         if (mine) {
             memeShown.add(key);

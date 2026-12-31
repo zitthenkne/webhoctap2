@@ -304,6 +304,67 @@ export function tickStreak(ret, today) {
     return { ...ret, streakDays: kept + 1, lastStudy: today, freezeAt: saved ? today : ret.freezeAt || null };
 }
 
+const gopMang = (a, b) => [...new Set([...(a || []), ...(b || [])])].sort();
+/** Gộp hai bảng { khóa: giá trị }, trùng khóa thì chon(x, y) quyết */
+const gopBang = (a = {}, b = {}, chon) => {
+    const ra = { ...a };
+    for (const k in b) ra[k] = k in ra ? chon(ra[k], b[k]) : b[k];
+    return ra;
+};
+const lonHon = (x, y) => (Math.abs(y) > Math.abs(x) ? y : x);
+const moiHon = (x, y) => (!x || (y?.[1] || 0) > (x[1] || 0) ? y ?? x : x); // cặp [giá trị, lúc ghi]
+
+function gopChuoi(a = {}, b = {}) {
+    const [cu, moi] = (a.lastStudy || '') > (b.lastStudy || '') ? [b, a] : [a, b];
+    const cach = cu.lastStudy ? dayNo(moi.lastStudy) - dayNo(cu.lastStudy) : Infinity;
+    const likeAt = gopBang(a.likeAt, b.likeAt, lonHon);
+    const lastDate = (a.lastDate || '') > (b.lastDate || '') ? a.lastDate : b.lastDate || null;
+    return {
+        lastDate,
+        lastStudy: moi.lastStudy || null,
+        freezeAt: moi.freezeAt || null,
+        // Học máy này rồi học tiếp máy kia: hai chuỗi liền ngày nhau thì nối lại
+        streakDays: cach <= (moi.streakDays || 0) ? Math.max(moi.streakDays || 0, (cu.streakDays || 0) + cach) : moi.streakDays || 0,
+        todayDoneIds: gopMang(...[a, b].map((r) => (r.lastDate === lastDate ? r.todayDoneIds : []))),
+        xp: Math.max(a.xp || 0, b.xp || 0),
+        likedIds: gopMang(a.likedIds, b.likedIds).filter((id) => !(likeAt[id] < 0)),
+        likeAt, // lúc bấm tim, số âm = lúc bỏ tim
+    };
+}
+
+/** Gộp phần học của một người giữa hai máy: { ret, game, taste }. Gộp mấy lần, theo thứ tự nào cũng ra một kết quả */
+export function gopHoc(a = {}, b = {}) {
+    const [ga, gb, ta, tb] = [a.game || {}, b.game || {}, a.taste || {}, b.taste || {}];
+    const known = ta.known || tb.known ? gopMang(ta.known, tb.known) : null;
+    return {
+        ret: gopChuoi(a.ret, b.ret),
+        game: {
+            open: gopMang(ga.open, gb.open),
+            hero: ((gb.heroAt || 0) > (ga.heroAt || 0) ? gb.hero : ga.hero || gb.hero) || null,
+            heroAt: Math.max(ga.heroAt || 0, gb.heroAt || 0),
+            at: gopBang(ga.at, gb.at, lonHon),
+            hit: gopBang(ga.hit, gb.hit, lonHon),
+        },
+        taste: { taste: gopBang(ta.taste, tb.taste, moiHon), known, mode: moiHon(ta.mode, tb.mode) || null },
+    };
+}
+
+/** Một tập xem cả lúc là khách lẫn trong tài khoản: lấy lần sau cùng, nhưng không để mất phần đã học */
+export function gopTienDo(a, b) {
+    if (!a || !b) return a || b;
+    const [cu, moi] = (a.lastWatchedAt || 0) > (b.lastWatchedAt || 0) ? [b, a] : [a, b];
+    const max = (k) => Math.max(cu[k] || 0, moi[k] || 0);
+    const { srsStage, intervalDays, dueAt, lastRating } = (cu.srsStage || 0) > (moi.srsStage || 0) ? cu : moi;
+    const { microQuizAttempts = 0, microQuizCorrect = 0 } = (cu.microQuizAttempts || 0) > (moi.microQuizAttempts || 0) ? cu : moi;
+    return {
+        ...moi, srsStage, intervalDays, dueAt, lastRating, microQuizAttempts, microQuizCorrect,
+        completed: !!(cu.completed || moi.completed),
+        needsReturn: !!moi.needsReturn && !cu.completed,
+        maxWatchedRatio: max('maxWatchedRatio'), completedCount: max('completedCount'), totalWatchSec: max('totalWatchSec'),
+        quizSolved: [...new Set([...(cu.quizSolved || []), ...(moi.quizSolved || [])])],
+    };
+}
+
 /** Bạn sưu tầm của một tập (tính theo số tập gốc, đổi lộ trình không đổi bạn): cố định theo bài và số tập nên máy nào cũng ra giống nhau, trong một bài không trùng (n không chia hết cho 7) */
 export function stickerIndex(video, n) {
     const { lessonId, episodeOrder } = video.origin || video;

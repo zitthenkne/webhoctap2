@@ -97,6 +97,14 @@ export function setVar(node, name, value) {
 // Gán innerHTML chỉ khi chuỗi KHÁC lần gán trước (trả true nếu có gán). Mỗi lần snapshot về, renderLive dựng lại hàng chục khối HTML
 // giống hệt lần trước (dải 60 viên câu, đường đua, chip…) -> trình duyệt phân tích + dàn trang lại vô ích (đo: ~40% thời gian vẽ).
 // Ô contenteditable: lúc được focus coi như đã bị người dùng sửa tay -> lần vẽ kế buộc gán lại (huỷ sửa dở vẫn trả về đúng dữ liệu).
+/** Nấc "Cực hạn": isMono = đang ở nấc này; isBare = đang ở nấc này và CHƯA bật "Hiện bàn luận" -> phần cất đi thì khỏi dựng HTML. */
+export const isMono = () => document.documentElement.classList.contains('ui-min-mono');
+export const isBare = () => isMono() && !document.body.classList.contains('mono-talk');
+export function setMonoTalk(on) {
+    document.body.classList.toggle('mono-talk', on);
+    window.dispatchEvent(new Event('room:minimal'));
+}
+
 export function setHtml(node, html) {
     if (!node || node.__h === html) return false;
     node.__h = html;

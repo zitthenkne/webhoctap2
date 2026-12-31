@@ -10,7 +10,7 @@
 //   members/{uid}.cursor = câu đang xem (có sẵn từ trước).
 import { setDoc } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { room, refs, uid, hasSession, subscribe, memberOf, answerOf, readyOf, isEssay, questionAt } from './room-state.js';
-import { avatarHtml, avatarStack, escapeHtml, shortName, colorOf, setHtml } from './room-ui.js';
+import { avatarHtml, avatarStack, escapeHtml, shortName, colorOf, setHtml, isBare } from './room-ui.js';
 import { isOnline } from './room-members.js';
 import { effectiveIndex, setViewIndex } from './room-quiz-stage.js';
 import { toggleNotebookRail } from './room-answer.js';
@@ -94,7 +94,7 @@ function pointAt(ed, off) {
 function paintCarets() {
     document.querySelectorAll('.rm-rc-layer').forEach(n => n.remove());
     document.querySelectorAll('[data-live-edit].has-remote').forEach(n => { n.classList.remove('has-remote'); n.style.removeProperty('--rc'); });
-    if (!hasSession()) return;
+    if (!hasSession() || isBare()) return;
     const i = effectiveIndex();
     room.members.forEach(m => {
         const c = liveCaret(m);

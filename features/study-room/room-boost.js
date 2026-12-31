@@ -8,7 +8,7 @@ import { isSpeaking } from '../quiz/page/quiz-voice.js';
 import { showToast } from '../../core/utils.js';
 import { effectiveIndex, setViewIndex, toggleRace, raceHidden } from './room-quiz-stage.js';
 import { focusHub, gotoNotebook, toggleNotebookRail } from './room-answer.js';
-import { escapeHtml } from './room-ui.js';
+import { escapeHtml, isMono, isBare, setMonoTalk } from './room-ui.js';
 import { runPersonalTool } from './room-personal.js';
 
 const el = (id) => document.getElementById(id);
@@ -149,6 +149,7 @@ const TOOL_STATE = {
     zen: () => document.body.classList.contains('zen'),
     present: () => document.body.classList.contains('present'),
     race: () => !raceHidden(),
+    monotalk: () => !isBare(),
     theme: () => document.documentElement.classList.contains('theme-dark'),
 };
 export function paintToolStates() {
@@ -216,17 +217,35 @@ function zenIntro() {
     clearTimeout(zenTimer);
     zenTimer = setTimeout(() => { t.textContent = 'Đang tập trung'; }, 4200);
 }
-// Bốn nấc, nhớ theo máy; các mức cao kế thừa style của mức trước.
-const MIN_LV = ['tắt', 'vừa', 'tối đa', 'cốt lõi'];
-const MIN_DESC = ['Sổ dán pastel đầy đủ.', 'Gọn mắt, vẫn đủ công cụ bên cạnh.', 'Ít trang trí, ưu tiên làm bài và bàn luận.', 'Một luồng đọc: đề, đáp án, giải thích. Công cụ phụ mở khi cần.'];
-const minLevel = () => (document.documentElement.classList.contains('ui-min-core') ? 3 : document.documentElement.classList.contains('ui-min-max') ? 2 : document.documentElement.classList.contains('ui-min') ? 1 : 0);
+// Năm nấc, nhớ theo máy; các mức cao kế thừa style của mức trước.
+const MIN_LV = ['tắt', 'vừa', 'tối đa', 'cốt lõi', 'cực hạn'];
+const MIN_DESC = ['Sổ dán pastel đầy đủ.', 'Gọn mắt, vẫn đủ công cụ bên cạnh.', 'Ít trang trí, ưu tiên làm bài và bàn luận.', 'Một luồng đọc: đề, đáp án, giải thích. Công cụ phụ mở khi cần.', 'Chỉ còn đề và đáp án. Chốt xong mới hiện giải thích.'];
+const minLevel = () => (document.documentElement.classList.contains('ui-min-mono') ? 4 : document.documentElement.classList.contains('ui-min-core') ? 3 : document.documentElement.classList.contains('ui-min-max') ? 2 : document.documentElement.classList.contains('ui-min') ? 1 : 0);
+// Cực hạn: thanh chủ trì chỉ còn 3 nút chính, các nút phụ dời vào popover Công cụ; về nấc khác thì trả đúng chỗ cũ.
+const HOST_EXTRA = ['host-mode-btn', 'host-talk', 'host-lock', 'host-timer', 'host-hands'];
+const hostHome = new Map();
+function placeHostExtras() {
+    const pop = el('host-more');
+    if (!pop) return;
+    if (isMono() && !hostHome.size) {
+        HOST_EXTRA.forEach(id => { const n = el(id); if (n) { const c = document.createComment(id); n.before(c); hostHome.set(n, c); } });
+        pop.append(...hostHome.keys());
+    } else if (!isMono() && hostHome.size) {
+        hostHome.forEach((c, n) => c.replaceWith(n));
+        hostHome.clear();
+    }
+}
 function setMinLevel(lv, toast = true) {
     lv = Math.max(0, Math.min(MIN_LV.length - 1, Math.trunc(Number(lv) || 0)));
     if (lv === minLevel()) return;
     document.documentElement.classList.toggle('ui-min', lv > 0);
     document.documentElement.classList.toggle('ui-min-max', lv >= 2);
-    document.documentElement.classList.toggle('ui-min-core', lv === 3);
+    document.documentElement.classList.toggle('ui-min-core', lv >= 3);
+    document.documentElement.classList.toggle('ui-min-mono', lv === 4);
     try { localStorage.setItem('roomMinimal', String(lv)); } catch (e) {}
+    placeHostExtras();
+    // Vào Cực hạn: thu bảng bên lại, mở lúc cần từ menu ⋯
+    if (lv === 4 && !document.body.classList.contains('side-rail')) el('side-toggle')?.click();
     window.dispatchEvent(new Event('room:minimal'));
     requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
     paintToolStates();
@@ -473,6 +492,7 @@ function gotoFound(i) {
 
 // ---------------- Khởi tạo ----------------
 export function initBoost() {
+    placeHostExtras();
     paintSoundLabel();
     paintAutoLabel();
     paintNotes();
@@ -628,6 +648,11 @@ export function runTool(name) {
     if (name === 'notes') return toggleNotes();
     if (name === 'race') return toggleRace();
     if (name === 'speak') return void window.dispatchEvent(new Event('room:speak'));      // room-polish.js
+    if (name === 'monotalk') { setMonoTalk(isBare()); return paintToolStates(); }
+    if (name === 'discuss' || name === 'members' || name === 'rank') return void window.dispatchEvent(new CustomEvent('room:panel', { detail: name }));
+    if (name === 'board') return void document.querySelector('#stage-tabs [data-stage="board"]')?.click();
+    if (name === 'invite') return void el('share-room-btn')?.click();
+    if (name === 'leave') return void document.querySelector('.rm-brand')?.click();
     if (name === 'minutes') return void window.dispatchEvent(new Event('room:minutes'));
 }
 

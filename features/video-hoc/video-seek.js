@@ -288,3 +288,6 @@ export const SEEK_FILES = new Set([
     "xuathuyet-tap15-7fb76327.mp4",
     "xuathuyet-tap15-poster-901a25b9.jpg"
 ]);
+/** Phim đã có bản gọn <tên>-av1.mp4 ở GON_TAG, xem phim-kho.js. Rỗng = mọi máy dùng bản H.264 */
+export const GON_TAG = 'study-videos-gon-v3';
+export const GON_FILES = new Set([]);

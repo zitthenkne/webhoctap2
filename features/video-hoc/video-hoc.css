@@ -263,6 +263,9 @@ html, body {
   background: var(--vh-bg);
   border-radius: 10px;
 }
+.is-pixel .vh-video { image-rendering: pixelated; }
+/* Hình cuối của bản nét, đậy lên trong lúc đổi sang bản gọn */
+.vh-hinh { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 
 /* Nhãn nổi Tua 2× Neon Cyan */
 .vh-speed-pill {

@@ -1,0 +1,39 @@
+/* Font Awesome Free 6.4.0 (CC BY 4.0 / OFL / MIT), chỉ giữ 33 icon trang Lướt Video dùng: 5KB thay vì 250KB.
+   Thêm icon mới: thêm dòng content bên dưới, cắt lại phông: pyftsubset fa-solid-900.woff2 --unicodes=<mọi mã bên dưới> --flavor=woff2 */
+@font-face{font-family:"FA Video";font-style:normal;font-weight:900;font-display:block;src:url(solid.woff2) format("woff2")}
+.fas{font-family:"FA Video";font-weight:900;font-style:normal;font-variant:normal;line-height:1;display:inline-block;text-rendering:auto;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+.fa-spin{animation:fa-spin 2s linear infinite}
+@keyframes fa-spin{to{transform:rotate(1turn)}}
+.fa-arrow-down:before{content:"\f063"}
+.fa-arrow-rotate-left:before{content:"\f0e2"}
+.fa-bell:before{content:"\f0f3"}
+.fa-brain:before{content:"\f5dc"}
+.fa-check:before{content:"\f00c"}
+.fa-chevron-down:before{content:"\f078"}
+.fa-chevron-left:before{content:"\f053"}
+.fa-chevron-right:before{content:"\f054"}
+.fa-chevron-up:before{content:"\f077"}
+.fa-circle-check:before{content:"\f058"}
+.fa-circle-notch:before{content:"\f1ce"}
+.fa-clapperboard:before{content:"\e131"}
+.fa-cloud:before{content:"\f0c2"}
+.fa-cloud-arrow-up:before{content:"\f0ee"}
+.fa-comment-dots:before{content:"\f4ad"}
+.fa-ellipsis:before{content:"\f141"}
+.fa-fire:before{content:"\f06d"}
+.fa-forward:before{content:"\f04e"}
+.fa-forward-step:before{content:"\f051"}
+.fa-heart:before{content:"\f004"}
+.fa-house:before{content:"\f015"}
+.fa-magnifying-glass:before{content:"\f002"}
+.fa-music:before{content:"\f001"}
+.fa-play:before{content:"\f04b"}
+.fa-plus:before{content:"\2b"}
+.fa-rotate-left:before{content:"\f2ea"}
+.fa-rotate-right:before{content:"\f2f9"}
+.fa-shuffle:before{content:"\f074"}
+.fa-star:before{content:"\f005"}
+.fa-times:before{content:"\f00d"}
+.fa-volume-high:before{content:"\f028"}
+.fa-volume-xmark:before{content:"\f6a9"}
+.fa-xmark:before{content:"\f00d"}

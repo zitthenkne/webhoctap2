@@ -17,7 +17,7 @@ import {
 } from './room-state.js';
 import { memberWrite } from './room-texts.js';
 import { isOnline } from './room-members.js';
-import { escapeHtml, showUndo } from './room-ui.js';
+import { escapeHtml, showUndo, isMono } from './room-ui.js';
 import { answerCurrent, effectiveIndex, setViewIndex, followHost, slowOf, focusChangedAt } from './room-quiz-stage.js';
 import { questionStats, computeScores } from './room-scoreboard.js';
 import { systemMessage } from './room-chat.js';
@@ -1483,7 +1483,7 @@ function initHostMore() {
 }
 
 // Bản 46: máy tính ≥1024px thanh chủ trì là CỘT DỌC ở hông trái (CSS) -> bong bóng / menu mở sang PHẢI nút
-export const hostSide = () => window.matchMedia('(min-width: 1024px)').matches;
+export const hostSide = () => window.matchMedia('(min-width: 1024px)').matches && !isMono();     // Cực hạn: thanh nằm đáy -> menu mở lên trên
 
 let coachKey = '';
 let coachTimer = 0;

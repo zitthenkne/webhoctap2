@@ -9,7 +9,7 @@
     <!-- Chế độ tối dùng chung khoá với trang làm bài (đặt sớm để không nháy sáng) -->
     <script>
         try { var qt = localStorage.getItem('quiz_theme'); if (qt === 'dark' || (!qt && matchMedia('(prefers-color-scheme: dark)').matches)) { document.documentElement.classList.add('theme-dark'); document.querySelector('meta[name=theme-color]').content = '#221d1f'; } } catch (e) {}
-        try { var mv = localStorage.getItem('roomMinimal'); if (mv === '1' || mv === '2' || mv === '3') document.documentElement.classList.add('ui-min'); if (mv === '2' || mv === '3') document.documentElement.classList.add('ui-min-max'); if (mv === '3') document.documentElement.classList.add('ui-min-core'); } catch (e) {}
+        try { var mv = localStorage.getItem('roomMinimal'); if (/^[1-4]$/.test(mv)) document.documentElement.classList.add('ui-min'); if (mv >= '2' && mv <= '4') document.documentElement.classList.add('ui-min-max'); if (mv === '3' || mv === '4') document.documentElement.classList.add('ui-min-core'); if (mv === '4') document.documentElement.classList.add('ui-min-mono'); } catch (e) {}
     </script>
     <!-- Nền pixel-art mờ, chọn ngẫu nhiên như trang làm bài — gắn SAU khi trang tải xong:
          ảnh ~80KB chỉ là lớp trang trí 14% độ đục, không được giành băng thông với CSS/JS -->
@@ -150,6 +150,16 @@
         <!-- Bản 60: nhóm theo việc, công tắc có trạng thái BẬT / TẮT nhìn thấy ngay (trước chỉ có chữ "bật/tắt" trong nhãn, nhiều mục không có gì),
              công tắc không đóng menu để bật nhiều mục liền, mục cần phiên đang chạy thì mờ đi khi ở sảnh, điều hướng bằng phím mũi tên. -->
         <div id="room-menu" class="rm-dropdown hidden" role="menu" aria-label="Công cụ">
+            <!-- Chỉ hiện ở nấc Cực hạn: những thứ đã cất khỏi màn làm bài -->
+            <div class="rm-mono-only">
+                <p class="rm-menu-cap">Phòng</p>
+                <button class="rm-menu-item" role="menuitemcheckbox" aria-checked="false" data-tool="monotalk" data-sw="monotalk" data-need="session"><i class="fas fa-comments"></i><span class="rm-menu-lb">Hiện bàn luận</span><kbd class="rm-kbd">D</kbd><em class="rm-sw" aria-hidden="true"></em></button>
+                <button class="rm-menu-item" role="menuitem" data-tool="discuss"><i class="fas fa-comment-dots"></i><span class="rm-menu-lb">Chat</span></button>
+                <button class="rm-menu-item" role="menuitem" data-tool="members"><i class="fas fa-users"></i><span class="rm-menu-lb">Nhóm</span></button>
+                <button class="rm-menu-item" role="menuitem" data-tool="rank"><i class="fas fa-trophy"></i><span class="rm-menu-lb">Bảng xếp hạng</span></button>
+                <button class="rm-menu-item" role="menuitem" data-tool="board"><i class="fas fa-chalkboard"></i><span class="rm-menu-lb">Bảng trắng</span></button>
+                <button class="rm-menu-item" role="menuitem" data-tool="invite"><i class="fas fa-user-plus"></i><span class="rm-menu-lb">Mời bạn</span></button>
+            </div>
             <p class="rm-menu-cap">Xem</p>
             <button class="rm-menu-item" role="menuitem" data-tool="find" data-need="session"><i class="fas fa-magnifying-glass"></i><span class="rm-menu-lb">Tìm câu</span><kbd class="rm-kbd">Ctrl K</kbd></button>
             <button class="rm-menu-item" role="menuitemcheckbox" aria-checked="false" data-tool="zen" data-sw="zen" title="Ẩn bớt mọi thứ, chỉ còn câu hỏi và phương án"><i class="fas fa-feather"></i><span class="rm-menu-lb">Chế độ tập trung</span><kbd class="rm-kbd">Z</kbd><em class="rm-sw" aria-hidden="true"></em></button>
@@ -171,10 +181,10 @@
             <p class="rm-menu-cap">Hiển thị</p>
             <button id="text-size-btn" class="rm-menu-item" role="menuitem" data-keep title="Đổi cỡ chữ (hoặc chụm hai ngón trên màn cảm ứng)"><i class="fas fa-text-height"></i><span class="rm-menu-lb">Cỡ chữ</span><span id="text-size-label" class="rm-kbd">vừa</span></button>
             <button class="rm-menu-item" role="menuitemcheckbox" aria-checked="false" id="theme-btn" data-sw="theme" data-keep><i class="fas fa-moon"></i><span class="rm-menu-lb">Chế độ tối</span><em class="rm-sw" aria-hidden="true"></em></button>
-            <div class="rm-minslide" role="group" aria-label="Giao diện tinh gọn" title="Vừa · Tối đa · Cốt lõi: một luồng đọc, giữ nội dung và cất công cụ phụ">
+            <div class="rm-minslide" role="group" aria-label="Giao diện tinh gọn" title="Vừa · Tối đa · Cốt lõi · Cực hạn: chỉ còn đề và đáp án">
                 <span class="rm-minslide-hd"><i class="fas fa-square"></i><span>Giao diện tinh gọn</span></span>
-                <input type="range" class="rm-minrange" min="0" max="3" step="1" value="0" aria-label="Mức tinh gọn" aria-valuetext="tắt">
-                <span class="rm-minticks"><button type="button" data-min-set="0">Tắt</button><button type="button" data-min-set="1">Vừa</button><button type="button" data-min-set="2">Tối đa</button><button type="button" data-min-set="3">Cốt lõi</button></span>
+                <input type="range" class="rm-minrange" min="0" max="4" step="1" value="0" aria-label="Mức tinh gọn" aria-valuetext="tắt">
+                <span class="rm-minticks"><button type="button" data-min-set="0">Tắt</button><button type="button" data-min-set="1">Vừa</button><button type="button" data-min-set="2">Tối đa</button><button type="button" data-min-set="3">Cốt lõi</button><button type="button" data-min-set="4">Cực hạn</button></span>
                 <span class="rm-minhelp">Sổ dán pastel đầy đủ.</span>
             </div>
             <p class="rm-menu-cap">Khác</p>
@@ -683,6 +693,8 @@
     </div>
     <p class="rm-more-cap">Cả phòng</p>
     <div class="rm-more-grid">
+        <button class="rm-mono-only" data-more="monotalk" data-sw="monotalk" data-need="session" data-keep><i class="fas fa-comments"></i><b>Hiện bàn luận</b><small>ngay dưới đề</small><em class="rm-sw" aria-hidden="true"></em></button>
+        <button class="rm-mono-only" data-more="leave"><i class="fas fa-arrow-left"></i><b>Rời phòng</b><small>về trang chủ</small></button>
         <button data-more="chat"><i class="fas fa-comments"></i><b>Chat</b><small>cả phòng · tài liệu</small></button>
         <button data-more="members"><i class="fas fa-users"></i><b>Nhóm</b><small>ai đang ở đâu</small></button>
         <button data-more="rank"><i class="fas fa-trophy"></i><b>BXH</b><small>điểm hiện tại</small></button>
@@ -716,8 +728,8 @@
     </div>
     <div class="rm-minslide is-sheet" role="group" aria-label="Giao diện tinh gọn">
         <span class="rm-minslide-hd"><i class="fas fa-square"></i><span>Giao diện tinh gọn</span></span>
-        <input type="range" class="rm-minrange" min="0" max="3" step="1" value="0" aria-label="Mức tinh gọn" aria-valuetext="tắt">
-        <span class="rm-minticks"><button type="button" data-min-set="0">Tắt</button><button type="button" data-min-set="1">Vừa</button><button type="button" data-min-set="2">Tối đa</button><button type="button" data-min-set="3">Cốt lõi</button></span>
+        <input type="range" class="rm-minrange" min="0" max="4" step="1" value="0" aria-label="Mức tinh gọn" aria-valuetext="tắt">
+        <span class="rm-minticks"><button type="button" data-min-set="0">Tắt</button><button type="button" data-min-set="1">Vừa</button><button type="button" data-min-set="2">Tối đa</button><button type="button" data-min-set="3">Cốt lõi</button><button type="button" data-min-set="4">Cực hạn</button></span>
         <span class="rm-minhelp">Sổ dán pastel đầy đủ.</span>
     </div>
 </div>

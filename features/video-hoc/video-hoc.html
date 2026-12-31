@@ -8,11 +8,21 @@
   <meta name="theme-color" content="#07070A">
   <link rel="icon" type="image/png" href="../../assets/icon-192.png">
   <link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://zitthenkne.github.io">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="video-hoc.css?v=28">
+  <link rel="stylesheet" href="fa-video/fa-video.css">
+  <link rel="stylesheet" href="video-hoc.css?v=30">
+  <!-- Phông chữ tới sau, không chặn màn hình đầu -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" media="print" onload="this.media='all'">
+  <!-- Tải mọi mô-đun cùng lúc thay vì dò từng tầng -->
+  <link rel="modulepreload" href="video-feed-core.js">
+  <link rel="modulepreload" href="feed-rank.js">
+  <link rel="modulepreload" href="video-store.js">
+  <link rel="modulepreload" href="am-thanh.js">
+  <link rel="modulepreload" href="phim-kho.js">
+  <link rel="modulepreload" href="video-seek.js">
+  <link rel="modulepreload" href="lo-trinh.js">
+  <link rel="modulepreload" href="the-gioi.js">
 </head>
 <body>
   <!-- Thanh điều hướng tối tối giản kiểu TikTok -->
@@ -179,6 +189,6 @@
     </div>
   </div>
 
-  <script type="module" src="video-hoc.js?v=29"></script>
+  <script type="module" src="video-hoc.js?v=30"></script>
 </body>
 </html>

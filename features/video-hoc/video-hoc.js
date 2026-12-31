@@ -3,7 +3,6 @@
  * Trình điều khiển màn hình Lướt Video Học kiểu TikTok + bản đồ bài học.
  */
 import { KHO_QUAI, QUAI, theGioiOf, duongDi } from './the-gioi.js';
-import { onSessionUser } from '../../core/auth-session.js';
 import {
     COMPLETION_THRESHOLD,
     applyQuizAnswer,
@@ -16,9 +15,9 @@ import {
     evaluateVideoExit,
     extendFeed,
     getQuestionBank,
+    gopHoc,
     insertRequeueCard,
     isReviewDue,
-    phimPages,
     sortVideosCurriculum,
     starsOf,
     stickerIndex,
@@ -26,21 +25,23 @@ import {
 } from './video-feed-core.js';
 import { BORED_AT, COOL_MS, bumpTaste, followedVideos, isFollowed, planFeed, readExit, toggleFollow } from './feed-rank.js';
 import {
+    docHoc,
+    dongBoHoc,
     isVideoAdmin,
     loadFollows,
     loadStudyVideos,
+    luuHoc,
+    nhanCuaKhach,
     readCachedVideos,
     readFollows,
-    readTaste,
     loadUserProgress,
     logResearchEvent,
     saveFollows,
     saveStudyVideo,
-    saveTaste,
     saveVideoProgress,
 } from './video-store.js';
 import { initSound, music, setSound, sfx, soundOn, syncMusic } from './am-thanh.js';
-import { SEEK_FILES, SEEK_TAG } from './video-seek.js';
+import { baoKhung, coGon, khoSong, layPhim, mangKhoe, phimTrongMay, resolveMediaUrl } from './phim-kho.js';
 import { BAI_GOP, KHUNG, applyRoute } from './lo-trinh.js';
 
 const SPEED_STEPS = [1, 1.25, 1.5, 2];
@@ -52,7 +53,6 @@ const LOCK_2X_PX = 56;
 const EDGE_PX = 24; // sát mép là cử chỉ lùi trang của điện thoại, không phải kéo để tua
 const SEEK_WAIT_MS = 250; // cú tua trước còn chờ mạng quá chừng này thì bỏ nó, tua theo cú mới nhất
 const DAILY_GOAL = 5;
-const RETENTION_STORAGE_KEY = 'vh_retention_v1';
 const MODE_KEY = 'vh_mode_v1'; // 'hoc' = chỉ học bài: phim nối phim, không hỏi
 const LIB_KEY = 'vh_lib_v1'; // năm và môn đang mở ở tab Theo bài
 const COVER_DIR = '../../assets/bia-video/'; // sinh bởi scripts/lam-bia-video.mjs
@@ -83,10 +83,8 @@ function todayKey(d = new Date()) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-function loadRetentionState() {
+function loadRetentionState(raw) {
     const today = todayKey();
-    let raw = null;
-    try { raw = JSON.parse(localStorage.getItem(RETENTION_STORAGE_KEY) || 'null'); } catch (_) {}
     const list = (x) => (Array.isArray(x) ? x : []);
     return {
         lastDate: today,
@@ -96,14 +94,32 @@ function loadRetentionState() {
         todayDoneIds: raw?.lastDate === today ? list(raw.todayDoneIds) : [],
         xp: Number(raw?.xp) || 0,
         likedIds: list(raw?.likedIds),
+        likeAt: raw?.likeAt || {},
     };
 }
 
-function saveRetentionState(ret) {
-    try {
-        localStorage.setItem(RETENTION_STORAGE_KEY, JSON.stringify(ret));
-    } catch (_) {}
+/** Cất trong máy ngay, vài giây sau gộp lên tài khoản: học ở máy nào cũng còn chuỗi ngày, XP, tim, rương */
+function cat(phan, val) {
+    luuHoc(phan, state.user?.uid, val);
+    clearTimeout(state.dongBoTimer);
+    if (state.user) state.dongBoTimer = setTimeout(dongBo, 5000);
 }
+async function dongBo() {
+    const uid = state.user?.uid;
+    clearTimeout(state.dongBoTimer);
+    state.dongBoTimer = null;
+    if (!uid) return;
+    const may = () => ({ ret: state.retention, game: game(), taste: state.taste });
+    const xa = await dongBoHoc(uid, may());
+    if (!xa || state.user?.uid !== uid) return;
+    const gop = gopHoc(may(), xa); // trong lúc chờ mạng có thể vừa học thêm
+    state.retention = loadRetentionState(gop.ret);
+    state.taste = gop.taste;
+    for (const phan in gop) luuHoc(phan, uid, gop[phan]);
+    state.slideRefs.forEach(paintLike);
+    syncRetentionUI();
+}
+const saveRetentionState = (ret) => cat('ret', ret);
 
 const state = {
     user: null,
@@ -129,7 +145,7 @@ const state = {
     cooled: {}, // mã bài -> { until, chapter }: đang chán, tạm cất
     bored: {}, // mã bài -> số lần bỏ ngang kể từ lần cuối xem hết/thả tim/làm câu hỏi của bài đó
     feedDirty: false, // đổi mục theo dõi ở tab Theo bài: về Lướt học thì xếp lại luồng
-    retention: loadRetentionState(),
+    retention: loadRetentionState(null),
     sessionCombo: 0,
     run: 0, // số câu đúng liên tiếp
     quizzes: new Map(), // videoId -> { picked: { mã câu: đáp án đã chọn }, redo, gift }: lướt đi đâu quay lại vẫn còn
@@ -176,7 +192,7 @@ const plan = (feed, count) => planFeed({
 });
 function likeLesson(v, delta) {
     state.taste.taste[v.lessonId] = bumpTaste(state.taste.taste[v.lessonId], delta, Date.now());
-    saveTaste(state.user?.uid, state.taste);
+    cat('taste', state.taste);
 }
 
 function esc(s) {
@@ -190,21 +206,6 @@ function esc(s) {
 function fmtTime(sec) {
     const s = Math.max(0, Math.floor(Number(sec) || 0));
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-}
-
-// iPhone, iPad và Safari không phát tệp GitHub Releases (kiểu application/octet-stream) nên lấy phim ở GitHub Pages. Không cho phim đi qua Vercel: từng làm cả web bị khóa.
-const IS_APPLE = /iP(hone|ad|od)/.test(navigator.userAgent) || /^((?!chrom|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent);
-
-let dungPages = IS_APPLE; // kho đang phát được: false = GitHub Releases, true = GitHub Pages
-
-/** Link phim, ảnh trong GitHub Releases thành link phát được trên máy đang xem. lan = lần thử lại: 2 lấy ở kho kia, 3 lấy tệp gốc */
-function resolveMediaUrl(rawUrl, lan = 0) {
-    let s = String(rawUrl || '').trim();
-    if (!s) return '';
-    // Phim có bản khung chính dày (tua ra hình ngay), ảnh bìa có bản nhỏ: dùng bản đó
-    const light = s.replace(/\.(png|jpe?g)$/, '.jpg').replace('/download/study-videos-v1/', `/download/${SEEK_TAG}/`);
-    if (lan < 3 && SEEK_FILES.has(light.split('/').pop())) s = light;
-    return IS_APPLE || (lan < 3 && dungPages !== (lan === 2)) ? phimPages(s) : s;
 }
 
 /** Ảnh bìa có tên bài; tập mới chưa vẽ bìa thì lùi về ảnh gốc của phim */
@@ -224,10 +225,8 @@ function showToast(msg, ms = 3000) {
     state.toastTimer = setTimeout(() => toastEl.classList.remove('is-show'), ms);
 }
 
-function updateSyncBadge(text, ok = true) {
+function updateSyncBadge(text) {
     syncLabel.textContent = text;
-    const ico = $('#vh-sync-pill i');
-    if (ico) ico.className = ok ? 'fas fa-cloud-check' : 'fas fa-cloud';
 }
 
 function updateDueBadge() {
@@ -285,18 +284,28 @@ function spawnHeartPop(stageEl, clientX, clientY) {
     setTimeout(() => el.remove(), 780);
 }
 
+function paintLike({ slide, slot }) {
+    const btn = slide.querySelector('.js-like');
+    if (!btn) return;
+    const on = state.retention.likedIds.includes(slot.video.id);
+    btn.classList.toggle('is-liked', on);
+    btn.querySelector('.js-like-lbl').textContent = on ? 'Đã thấm' : 'Thấm';
+}
+
 function toggleLikeVideo(video, slideEl, forceOn = false, tapPos = null) {
     const stageEl = slideEl.querySelector('.vh-stage');
     const isLiked = state.retention.likedIds.includes(video.id);
     const nextLiked = forceOn ? true : !isLiked;
     if (nextLiked && !isLiked) {
         state.retention.likedIds.push(video.id);
+        state.retention.likeAt[video.id] = Date.now();
         likeLesson(video, 1);
         state.retention.xp += 2;
         saveRetentionState(state.retention);
         syncRetentionUI();
     } else if (!nextLiked && isLiked) {
         state.retention.likedIds = state.retention.likedIds.filter((id) => id !== video.id);
+        state.retention.likeAt[video.id] = -Date.now();
         saveRetentionState(state.retention);
     }
     if (nextLiked) sfx('tim');
@@ -308,13 +317,7 @@ function toggleLikeVideo(video, slideEl, forceOn = false, tapPos = null) {
     state.slideRefs.forEach((r) => {
         if (r.slot.video.id === video.id) {
             r.engaged = r.engaged || nextLiked;
-            const btn = r.slide.querySelector('.js-like');
-            if (btn) {
-                btn.classList.toggle('is-liked', nextLiked);
-                btn.querySelector('i').className = `${nextLiked ? 'fas' : 'far'} fa-heart`;
-                const lbl = btn.querySelector('.js-like-lbl');
-                if (lbl) lbl.textContent = nextLiked ? 'Đã thấm' : 'Thấm';
-            }
+            paintLike(r);
         }
     });
 }
@@ -428,7 +431,7 @@ function createSlideElement(slot, idx) {
     const isLiked = state.retention.likedIds.includes(v.id);
     const canQuiz = state.arm === 'intervention';
 
-    // Video và ảnh bìa CHƯA gắn src ở đây: loadAround() chỉ nạp tập đang xem và hai tập kề
+    // Video và ảnh bìa CHƯA gắn src ở đây: loadAround() và taiTruoc() lo
     slide.innerHTML = `
       <div class="vh-stage">
         <video class="vh-video" playsinline webkit-playsinline preload="none" controlslist="nodownload noremoteplayback" disablepictureinpicture disableremoteplayback></video>
@@ -544,7 +547,7 @@ function createSlideElement(slot, idx) {
         settleSeek(ref); // trình duyệt nào lỡ không báo 'seeked' thì thanh thời gian cũng không kẹt
         if (ref.want === null) paintTime(ref, cur, !videoEl.paused);
         paintSeen(ref);
-        warmNext(ref);
+        taiTruoc();
 
         if (tracker.hasCompleted() && !ref.completedFired) {
             ref.completedFired = true;
@@ -552,6 +555,8 @@ function createSlideElement(slot, idx) {
         }
         if (ref.fillTo !== null && !videoEl.paused && !videoEl.seeking && cur >= ref.fillTo) fillNextGap(ref);
     });
+    // Bản gọn thu đúng lưới điểm ảnh 540p của hình pixel: phóng to thì giữ ô vuông cho sắc cạnh, đừng làm mịn. Khung nhỏ hơn phim thì để máy tự thu
+    videoEl.addEventListener('loadedmetadata', () => slide.classList.toggle('is-pixel', videoEl.videoWidth === 540 && videoEl.clientWidth * devicePixelRatio > 760));
     // Mọi cú tua (kéo thanh, phím, nút của trình duyệt) đều đi qua đây: cắt mốc để không cộng đoạn bị nhảy qua
     videoEl.addEventListener('seeking', () => tracker.resetCursor());
     // Tua xong mới gửi lệnh tua kế: kéo nhanh cỡ nào cũng chỉ có một lệnh đang chạy, hình theo kịp ngón tay
@@ -563,11 +568,12 @@ function createSlideElement(slot, idx) {
     videoEl.addEventListener('seeked', () => { if (videoEl.readyState >= 3) busy(false); });
     videoEl.addEventListener('playing', () => {
         ref.retries = 0;
-        if (!IS_APPLE && videoEl.src.startsWith('https:')) dungPages = videoEl.src.includes('.github.io/'); // kho này sống: phim sau lấy luôn ở đây
+        khoSong(videoEl.src);
     });
     const fail = () => {
         clearTimeout(ref.hung);
         if (!videoEl.hasAttribute('src')) return;
+        if (ref.net) return doiGon(ref);
         if (ref.retries < 3) {
             ref.retries += 1;
             setTimeout(() => reloadVideo(ref), 900 * ref.retries);
@@ -588,6 +594,13 @@ function createSlideElement(slot, idx) {
             fail();
         }, ms);
     };
+    // Mạng khỏe thì xem bản nét. Mở chậm quá 1,5 giây hoặc đang xem mà khựng quá nửa giây thì sang bản gọn, đúng giây đó
+    ref.canhNet = (ms) => {
+        clearTimeout(ref.canh);
+        if (ref.net) ref.canh = setTimeout(() => { if (ref.net && isActive(ref) && videoEl.readyState < 3) doiGon(ref); }, ms);
+    };
+    videoEl.addEventListener('waiting', () => ref.canhNet(500));
+    videoEl.addEventListener('loadstart', () => ref.canhNet(1500));
     videoEl.addEventListener('loadstart', () => watchHung(7000, () => videoEl.readyState === 0));
     videoEl.addEventListener('waiting', () => watchHung(10000, (t) => videoEl.readyState < 3 && videoEl.currentTime === t));
     ['loadedmetadata', 'canplay', 'emptied'].forEach((n) => videoEl.addEventListener(n, () => clearTimeout(ref.hung)));
@@ -759,60 +772,113 @@ function createSlideElement(slot, idx) {
     return slide;
 }
 
-/** Chỉ giữ phim của tập đang xem và hai tập kề: mở trang nhẹ, điện thoại không cạn bộ giải mã */
+const refAt = (i) => state.slideRefs.get(state.feed[i]?.slotKey);
+
+/** net = đang gắn bản nét của phim có cả hai bản */
+function ganPhim(ref, src, preload = 'auto', net = false) {
+    ref.net = net;
+    ref.video.preload = preload;
+    ref.video.src = src;
+}
+const link = (ref, net) => resolveMediaUrl(ref.slot.video.videoUrl, 0, net);
+const haiBan = (ref) => coGon(ref.slot.video.videoUrl);
+
+function goPhim(ref) {
+    ref.net = false;
+    ref.video.removeAttribute('src');
+    ref.video.load();
+}
+
+/** Bản nét không kịp mạng: sang bản gọn ngay chỗ đang xem, giữ hình cũ trên màn hình cho tới khi bản gọn ra hình */
+function doiGon(ref) {
+    const { video, slide } = ref;
+    if (!video.seeking) baoKhung();
+    for (const r of state.slideRefs.values()) if (r !== ref && r.net && !isActive(r)) (r.blobUrl ? ganPhim(r, r.blobUrl) : goPhim(r)); // thôi tải bản nét của tập kề, nhường mạng
+    if (video.readyState >= 2 && video.currentTime > 0) {
+        const hinh = Object.assign(document.createElement('canvas'), { className: 'vh-hinh', width: video.videoWidth, height: video.videoHeight });
+        hinh.getContext('2d').drawImage(video, 0, 0);
+        video.after(hinh);
+        const bo = () => hinh.remove();
+        video.addEventListener('playing', bo, { once: true });
+        setTimeout(bo, 5000);
+    }
+    ref.reloadAt = ref.want ?? video.currentTime;
+    ganPhim(ref, ref.blobUrl || link(ref));
+    if (canPlay(ref) && !slide.classList.contains('is-paused')) video.play().catch(() => {});
+}
+
+/** Chỉ tập đang xem và hai tập kề giữ bộ giải mã: mở trang nhẹ, điện thoại không cạn bộ nhớ */
 function loadAround(idx) {
+    if (dangTai && !SAP_TOI.some((n) => n && refAt(idx + n) === dangTai.ref)) dangTai.ctl.abort(); // đã lướt tới, lướt qua hoặc luồng xếp lại: nhường mạng
     state.feed.forEach((slot, i) => {
         const ref = state.slideRefs.get(slot.slotKey);
         if (!ref) return;
         const gap = Math.abs(i - idx);
         const has = ref.video.hasAttribute('src');
-        if (gap <= 1) {
-            if (i >= idx) ref.video.preload = 'auto'; // lùi lại tập trước: đang là 'metadata' thì cho tải tiếp
-            if (has) return;
+        if (gap <= 2 && !ref.video.poster) {
             ref.slide.style.setProperty('--bia', `url(${coverUrl(slot.video)})`);
             ref.video.poster = coverUrl(slot.video); // đang vuốt là thấy bìa có tên bài (~25KB), tới nơi thì phim chạy
-            if (i < idx) ref.video.preload = 'metadata';
-            ref.video.src = resolveMediaUrl(slot.video.videoUrl);
-        } else if (has && gap > 2) {
-            ref.video.removeAttribute('src');
-            ref.video.load();
-            dropWhole(ref);
         }
+        if (gap === 1 && !has && !haiBan(ref)) ganPhim(ref, link(ref), i > idx ? 'auto' : 'metadata'); // có hai bản thì taiTruoc() lo
+        else if (gap > 2 && has) goPhim(ref);
+        if (gap > 3) dropWhole(ref);
     });
 }
 
-/** Tập đang xem đã tải dư thì tải trọn tập kế vào bộ nhớ: tới lượt nó, tua đi tua lại không cần mạng nữa */
-function warmNext(ref) {
-    const net = navigator.connection;
-    if (!isActive(ref) || net?.saveData || /2g|3g/.test(net?.effectiveType || '')) return;
-    const next = state.slideRefs.get(state.feed[state.activeSlotIdx + 1]?.slotKey);
-    if (!next || next.whole || !next.video.hasAttribute('src')) return;
-    const { buffered, currentTime: cur, duration } = ref.video;
-    for (let i = 0; i < buffered.length; i++) {
-        if (buffered.start(i) <= cur + 0.1 && buffered.end(i) >= Math.min(cur + 10, duration - 0.5)) return void holdWhole(next);
+/**
+ * Gắn phim cho tập vừa lướt tới, hoặc chuẩn bị tập kế (sapToi). Mạng khỏe thì tập kế lấy bản nét.
+ * Lướt tới mà bản nét chưa kịp thì phát bản gọn trong máy, chưa có thì tải dần bản gọn: ra hình nhanh nhất
+ */
+async function ganNgay(ref, sapToi = false) {
+    if (ref.net && !sapToi && ref.video.readyState < 3) return ref.blobUrl ? ganPhim(ref, ref.blobUrl) : ref.canhNet(400);
+    if (ref.video.hasAttribute('src')) return;
+    const net = haiBan(ref) && mangKhoe() && (sapToi || !state.touched); // chưa lướt lần nào = phim đầu tiên
+    if (!ref.blobUrl && !net && haiBan(ref)) {
+        const blob = await phimTrongMay(link(ref));
+        if (blob && !ref.blobUrl) ref.blobUrl = URL.createObjectURL(blob);
     }
+    if (ref.video.hasAttribute('src')) return;
+    ganPhim(ref, (!net && ref.blobUrl) || link(ref, net), 'auto', net);
 }
 
-async function holdWhole(ref) {
-    const ctl = ref.whole = new AbortController(); // còn đó = đã thử rồi, khỏi tải lại
-    const url = resolveMediaUrl(ref.slot.video.videoUrl);
-    if (!url.includes('.github.io/')) return; // GitHub Releases không cho fetch: trình duyệt tự tải dần
+const SAP_TOI = [1, 0, 2, 3, -1]; // thứ tự tải bản gọn, tính từ tập đang xem; 0 = đang xem bản nét thì để dành bản gọn phòng khi khựng
+let dangTai = null; // { ref, ctl }: mỗi lúc chỉ tải một phim, không giành mạng của nhau
+
+/** Tập đang xem đã dư dữ liệu thì chuẩn bị tập kế; tập kế cũng dư thì tải trọn bản gọn các tập quanh đó để dành */
+async function taiTruoc() {
+    const net = navigator.connection;
+    const cur = refAt(state.activeSlotIdx);
+    if (!cur || !duDung(cur) || net?.saveData || /2g/.test(net?.effectiveType || '')) return;
+    const ke = refAt(state.activeSlotIdx + 1);
+    if (ke && haiBan(ke) && !ke.video.hasAttribute('src') && dangTai?.ref !== ke) return ganNgay(ke, true);
+    if (dangTai || (ke && haiBan(ke) && !duDung(ke))) return;
+    const ref = SAP_TOI.map((n) => refAt(state.activeSlotIdx + n))
+        .find((x) => x && !x.blobUrl && !x.hut && (x.net || !x.video.hasAttribute('src')) && haiBan(x));
+    if (!ref) return;
+    const ctl = new AbortController();
+    dangTai = { ref, ctl };
     try {
-        const res = await fetch(url, { signal: ctl.signal });
-        const blob = await res.blob();
-        if (!res.ok || blob.size !== Number(res.headers.get('content-length'))) return;
-        // Đang vuốt dở thì phim kế lộ một phần trên màn hình: đợi đứng yên rồi mới đổi nguồn, không chớp hình
-        while (!ctl.signal.aborted && scroller.scrollTop % scroller.clientHeight > 2) await new Promise((r) => setTimeout(r, 300));
-        if (ctl.signal.aborted || isActive(ref) || !ref.video.hasAttribute('src')) return;
-        ref.blobUrl = URL.createObjectURL(blob);
-        ref.video.src = ref.blobUrl;
-    } catch (_) { /* mất mạng hoặc đã lướt tới: xem theo kiểu tải dần như thường */ }
+        const blob = await layPhim(link(ref), ctl.signal);
+        if (!ref.blobUrl && ref.slide.isConnected && !ctl.signal.aborted) ref.blobUrl = URL.createObjectURL(blob);
+    } catch (_) {
+        ref.hut = !ctl.signal.aborted; // kho lỗi: đừng thử hoài, lướt tới thì xem kiểu tải dần
+    }
+    dangTai = null;
+    taiTruoc();
+}
+
+/** Tập này đang chạy từ trong máy, hoặc đã tải dư 4 giây, hoặc tải tới hết phim */
+function duDung({ blobUrl, video: { src, buffered, currentTime: cur, duration } }) {
+    if (blobUrl && src === blobUrl) return true;
+    for (let i = 0; i < buffered.length; i++) {
+        if (buffered.start(i) <= cur + 0.1 && buffered.end(i) >= Math.min(cur + 4, duration - 0.5)) return true;
+    }
+    return false;
 }
 
 function dropWhole(ref) {
-    ref.whole?.abort();
     if (ref.blobUrl) URL.revokeObjectURL(ref.blobUrl);
-    ref.whole = ref.blobUrl = null;
+    ref.blobUrl = null;
 }
 
 const isActive = (ref) => state.feed[state.activeSlotIdx] === ref.slot;
@@ -905,6 +971,8 @@ function setMode(mode) {
     if (state.mode === mode || !canSwitchMode()) return;
     state.mode = mode;
     try { localStorage.setItem(MODE_KEY, mode); } catch (_) {}
+    state.taste.mode = [mode, Date.now()];
+    cat('taste', state.taste);
     const cur = state.feed[state.activeSlotIdx]?.video.id || null;
     renderFeed({ lessonFilter: state.lessonFilter, startVideoId: cur });
     if (state.activeTab === 'feed') showToast(mode === 'hoc' ? 'Chỉ học bài: hết tập này tự sang tập kế' : 'Đã bật câu hỏi cuối mỗi tập', 2600);
@@ -1496,6 +1564,7 @@ document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
         saveUnfinished();
         pauseActiveVideo();
+        if (state.dongBoTimer) dongBo(); // sắp rời trang: gộp lên tài khoản luôn, đừng đợi hẹn giờ
     } else {
         resumeActiveVideo();
     }
@@ -1535,7 +1604,7 @@ async function onVideoReached90(ref) {
     renderDesktopSide(ref.slot);
 
     const saved = await saveVideoProgress(state.user?.uid, res.nextProgress);
-    updateSyncBadge(saved.synced ? 'Đã đồng bộ' : 'Lưu máy', saved.synced);
+    updateSyncBadge(saved.synced ? 'Đã đồng bộ' : 'Lưu máy');
     if (res.eventType) {
         logResearchEvent(state.user?.uid, {
             arm: state.arm,
@@ -1621,7 +1690,7 @@ async function onSlideLeave(prevIdx) {
     }
 
     const saved = await saveVideoProgress(state.user?.uid, res.nextProgress);
-    updateSyncBadge(saved.synced ? 'Đã đồng bộ' : 'Lưu máy', saved.synced);
+    updateSyncBadge(saved.synced ? 'Đã đồng bộ' : 'Lưu máy');
 
     if (res.eventType) {
         logResearchEvent(state.user?.uid, {
@@ -1650,14 +1719,17 @@ async function onSlideEnter(idx) {
     ref.engaged = false;
     if (state.taste.known && !state.taste.known.includes(slot.video.id)) {
         state.taste.known.push(slot.video.id);
-        saveTaste(state.user?.uid, state.taste);
+        cat('taste', state.taste);
     }
     applySpeed(ref);
     ref.video.muted = state.muted;
     ref.slide.classList.remove('is-paused');
     closeSheet();
-    if (!ref.blobUrl) dropWhole(ref); // chưa tải trọn kịp: nhường mạng cho bản đang phát
     loadAround(idx);
+    ref.video.preload = 'auto'; // lùi lại tập trước: đang là 'metadata' thì cho tải tiếp
+    await ganNgay(ref);
+    if (state.feed[state.activeSlotIdx] !== slot) return; // lướt tiếp mất rồi
+    taiTruoc();
     ref.slide.classList.toggle('is-buffering', ref.video.readyState < 3);
     if (idx >= state.feed.length - 1) growFeed(idx);
     // Phim phát trước, việc phụ (dựng thẻ mới, cột bên) để lúc máy rảnh: lướt không khựng
@@ -2069,13 +2141,9 @@ const tile = (sheet, n, cls = '', style = '') => `<span class="vh-do is-${sheet}
 
 /** Bạn đồng hành: [nhân vật, tên, số rương cần mở] */
 const HEROES = [['tho-nhay-mung', 'Thỏ', 0], ['vit-zit-nhay-mung', 'Vịt', 1], ['soc-co-vu', 'Sóc', 3], ['gau-bac-si-vay', 'Gấu bác sĩ', 6], ['virus-lo-lung', 'Virus', 10]];
-const GAME_KEY = 'vh_game_v1'; // rương đã mở và bạn đồng hành đang chọn, theo máy
-const gameKey = () => `${GAME_KEY}::${state.user?.uid || 'guest'}`;
-function game() {
-    try { const g = JSON.parse(localStorage.getItem(gameKey())); if (Array.isArray(g?.open)) return g; } catch (_) {}
-    return { open: [], hero: HEROES[0][0] };
-}
-const saveGame = (g) => { try { localStorage.setItem(gameKey(), JSON.stringify(g)); } catch (_) {} };
+/** Rương đã mở, bạn đồng hành đang chọn, chỗ đang đứng trên bản đồ, máu quái */
+const game = () => ({ hero: HEROES[0][0], open: [], ...docHoc('game', state.user?.uid) });
+const saveGame = (g) => cat('game', g);
 const heroNow = () => { const g = game(); return (HEROES.find(([f, , need]) => f === g.hero && g.open.length >= need) || HEROES[0])[0]; };
 
 /** Bảng thưởng phủ cả màn hình. onButton(nút) trả về true thì bảng còn ở lại */
@@ -2109,7 +2177,7 @@ function lootHtml(id) {
     const had = g.open.includes(id);
     if (!had) g.open.push(id);
     const won = had ? null : HEROES.find(([, , need]) => need === g.open.length);
-    if (won) g.hero = won[0];
+    if (won) Object.assign(g, { hero: won[0], heroAt: Date.now() });
     saveGame(g);
     const next = HEROES.find(([, , need]) => need > g.open.length);
     sfx('ruong');
@@ -2682,7 +2750,7 @@ $('#view-library').addEventListener('click', (e) => {
     if (d.chest) return openChest(d.chest);
     if (d.foe) return openFoe(d.foe);
     if (d.chang) return libScroll.scrollTo({ top: libScroll.querySelectorAll('.vh-sign')[d.chang].getBoundingClientRect().top + libScroll.scrollTop - 90, behavior: CALM.matches ? 'instant' : 'smooth' });
-    if (d.hero) { saveGame({ ...game(), hero: d.hero }); return renderLibrary(); }
+    if (d.hero) { saveGame({ ...game(), hero: d.hero, heroAt: Date.now() }); return renderLibrary(); }
     if (d.close !== undefined) return history.state?.vhLesson ? history.back() : closeLessonPage();
     if (d.year) state.lib = { nam: d.year };
     if (d.subject) { state.lib = { nam: state.lib.nam, mon: d.subject }; togglePicker(false); }
@@ -2790,51 +2858,64 @@ window.addEventListener('blur', () => endKeyHold(false)); // đổi cửa sổ k
 /** Tập chưa từng có mặt ở lần ghé trước là "mới đăng". Lần đầu mở thì coi như đã biết hết */
 function markFresh() {
     state.taste.known ||= state.videos.map((v) => v.id);
-    saveTaste(state.user?.uid, state.taste);
+    luuHoc('taste', state.user?.uid, state.taste);
     const known = new Set(state.taste.known);
     for (const v of state.videos) if (!known.has(v.id) && !state.progressMap[v.id]?.completed) state.fresh.add(v.id);
 }
 
-async function bootstrapData() {
+function showVideos(videos, prog) {
     const params = new URLSearchParams(location.search);
-    const armParam = params.get('arm');
-    state.arm = assignRctArm(state.user?.uid, armParam);
+    const lesson = params.get('lesson');
+    state.videos = videos;
+    state.videosById = Object.fromEntries(videos.map((v) => [v.id, v]));
+    state.progressMap = prog;
+    markFresh();
+    renderFeed({ lessonFilter: BAI_GOP[lesson] || lesson || null, startVideoId: params.get('v') || null });
+}
 
+/** Danh sách + tiến độ ảnh hưởng thứ tự luồng: giống bản trong máy thì khỏi dựng lại, phim đang phát không bị giật */
+const shape = (videos, prog) =>
+    videos.map((v) => [v.id, v.videoUrl, v.title, !!prog[v.id]?.completed, !!prog[v.id]?.needsReturn].join()).sort().join('|');
+
+/** Chế độ học chọn ở máy khác cũng theo tài khoản sang đây. Trả về true nếu vừa đổi */
+function theoCheDo() {
+    const cu = state.mode;
+    if (!ARM_LOCKED && state.taste.mode) state.mode = state.taste.mode[0];
+    return state.mode !== cu;
+}
+
+/** Chiếu ngay từ dữ liệu trong máy. Trả về hình dạng luồng vừa dựng, null = máy chưa có gì */
+function showCached() {
+    state.arm = assignRctArm(state.user?.uid, new URLSearchParams(location.search).get('arm'));
     state.isAdmin = isVideoAdmin(state.user);
     addVideoBtn.style.display = state.isAdmin ? 'inline-flex' : 'none';
-
-    updateSyncBadge(state.user ? 'Đang đồng bộ…' : 'Chế độ khách', !!state.user);
-    const show = (videos, prog) => {
-        state.videos = videos;
-        state.videosById = Object.fromEntries(videos.map((v) => [v.id, v]));
-        state.progressMap = prog;
-        markFresh();
-        renderFeed({ lessonFilter: BAI_GOP[lesson] || lesson || null, startVideoId: params.get('v') || null });
-    };
-    // Danh sách + tiến độ ảnh hưởng thứ tự luồng: giống bản trong máy thì khỏi dựng lại, phim đang phát không bị giật
-    const shape = (videos, prog) =>
-        videos.map((v) => [v.id, v.videoUrl, v.title, !!prog[v.id]?.completed, !!prog[v.id]?.needsReturn].join()).sort().join('|');
+    updateSyncBadge(state.user ? 'Đang đồng bộ…' : 'Chế độ khách');
     state.follows = readFollows(state.user?.uid).paths;
-    state.taste = readTaste(state.user?.uid);
+    nhanCuaKhach(state.user?.uid);
+    state.retention = loadRetentionState(docHoc('ret', state.user?.uid));
+    state.taste = { taste: {}, known: null, ...docHoc('taste', state.user?.uid) };
+    theoCheDo();
     state.fresh = new Set();
     const cached = readCachedVideos(state.user);
     cached.videos = applyRoute(cached.videos);
-    const lesson = params.get('lesson');
-    let shown = null;
-    if (cached.videos.length) {
-        show(cached.videos, cached.progress);
-        shown = shape(cached.videos, cached.progress);
-    }
+    if (!cached.videos.length) return null;
+    showVideos(cached.videos, cached.progress);
+    return shape(cached.videos, cached.progress);
+}
+
+async function bootstrapData(shown = showCached()) {
     const [videos, prog, follow] = await Promise.all([
         loadStudyVideos(state.user).then(applyRoute),
         loadUserProgress(state.user?.uid),
         loadFollows(state.user?.uid),
+        dongBo(),
     ]);
     const refollow = follow.paths.join() !== state.follows.join();
     state.follows = follow.paths;
     const active = state.slideRefs.get(state.feed[state.activeSlotIdx]?.slotKey);
-    if ((shape(videos, prog) !== shown || refollow) && !(state.touched || active?.video.currentTime > 4)) {
-        show(videos, prog);
+    const dangXem = state.touched || active?.video.currentTime > 4;
+    if (!dangXem && (theoCheDo() || refollow || shape(videos, prog) !== shown)) {
+        showVideos(videos, prog);
     } else {
         // Đang xem dở hoặc đang làm câu hỏi: chỉ thay dữ liệu, tập mới sẽ vào luồng ở lần nối thêm kế tiếp
         state.videos = videos;
@@ -2851,17 +2932,30 @@ async function bootstrapData() {
     if (state.activeTab === 'library') renderLibrary();
     updateDueBadge();
     syncRetentionUI();
-    updateSyncBadge(state.user ? 'Firebase OK' : 'Lưu cục bộ', !!state.user);
+    updateSyncBadge(state.user ? 'Đã lưu vào tài khoản' : 'Lưu cục bộ');
 }
 
 idle(() => document.fonts?.load('700 20px Handjet')); // có sẵn phông trước khi mở bản đồ
+/** Người đăng nhập lần trước trên máy này (cùng khóa với core/auth-session.js), để chiếu phim trước khi Firebase nạp xong */
+function lastUser() {
+    try {
+        const u = JSON.parse(localStorage.getItem('lastAuthUser') || 'null');
+        return u?.uid && u.email ? u : null;
+    } catch (_) { return null; }
+}
 let bootStarted = false;
-onSessionUser((u) => {
+let shownEarly; // undefined = chưa chiếu sớm
+if (localStorage.getItem('deviceMode') !== 'shared') { // máy dùng chung: đợi biết chắc là ai
+    state.user = lastUser();
+    shownEarly = showCached();
+}
+import('../../core/auth-session.js').then(({ onSessionUser }) => onSessionUser((u) => {
     const changed = state.user?.uid !== u?.uid;
     if (changed) state.quizzes.clear(), state.touched = false, state.activeSlotIdx = -1; // đổi người: đừng lưu phần xem dở của người trước vào tài khoản mới
     state.user = u;
     if (!bootStarted || changed) {
         bootStarted = true;
-        bootstrapData();
+        bootstrapData(changed ? undefined : shownEarly);
+        shownEarly = undefined;
     }
-});
+}), (err) => console.warn('[video-hoc] Chưa nạp được Firebase, dùng dữ liệu trong máy:', err));

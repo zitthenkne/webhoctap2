@@ -10,7 +10,7 @@ import {
     questionAt, optsOf, chosenOf, noteOf, markOf, flagOf, qKey,
     isAccepted, isEssay, doneOf,
 } from './room-state.js';
-import { escapeHtml, shortName, avatarHtml, changed } from './room-ui.js';
+import { escapeHtml, shortName, avatarHtml, changed, isMono } from './room-ui.js';
 import { linhVatHtml } from '../../core/linh-vat.js';
 import { effectiveIndex } from './room-quiz-stage.js';
 import { beep, haptic, ensureConfetti } from './room-boost.js';
@@ -190,7 +190,7 @@ function openGameMenu() {
     menu.innerHTML = gameMenuHtml(effectiveIndex());
     menu.classList.remove('hidden');
     const r = btn.getBoundingClientRect();
-    if (window.matchMedia('(min-width: 1024px)').matches) {     // thanh chủ trì dọc hông trái -> menu mở sang phải
+    if (window.matchMedia('(min-width: 1024px)').matches && !isMono()) {     // thanh chủ trì dọc hông trái -> menu mở sang phải
         menu.style.left = (r.right + 12) + 'px';
         menu.style.top = Math.max(8, Math.min(window.innerHeight - menu.offsetHeight - 8, r.bottom - menu.offsetHeight)) + 'px';
     } else {

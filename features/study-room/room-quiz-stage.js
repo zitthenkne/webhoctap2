@@ -15,7 +15,7 @@ import {
     writePresence, studyQuizId,
 } from './room-state.js';
 import { showToast, showConfirm } from '../../core/utils.js';
-import { escapeHtml, shortName, toggle, avatarStack, avatarHtml, forget, setText, setHtml, setVar } from './room-ui.js';
+import { escapeHtml, shortName, toggle, avatarStack, avatarHtml, forget, setText, setHtml, setVar, isMono, isBare } from './room-ui.js';
 import { renderRankPanel, renderResults, questionStats, toggleAllStats } from './room-scoreboard.js';
 import { MARK_REASONS, getNote, setNote, getMark, setMark } from './room-study.js';
 import { renderRich, currentEditKey, renderRichMath, sanitizeHtml, isBlank } from './room-editor.js';
@@ -338,7 +338,7 @@ function renderLive() {
     const mapOpen = !el('question-map')?.classList.contains('hidden');
     const allOpen = !el('nb-all')?.classList.contains('hidden');
     const meId = uid();
-    if (!allOpen) renderAllNotes();          // thẻ "Cả đề" đang ẩn: số ghi chép đổi khi nhóm viết ở CÂU KHÁC (đường nhẹ, tối đa 1,5s/lần) — chữ ký bên dưới không còn thấy ghi chú câu khác
+    if (!allOpen && !isBare()) renderAllNotes();          // thẻ "Cả đề" đang ẩn: số ghi chép đổi khi nhóm viết ở CÂU KHÁC (đường nhẹ, tối đa 1,5s/lần) — chữ ký bên dưới không còn thấy ghi chú câu khác
     if (!changed('live', [
         i, editingOpt, raceOff, currentEditKey(), chatCountFor(i), [...talkNew],
         s.currentQuestionIndex, s.chosen, s.shown, s.edits,
@@ -439,9 +439,8 @@ function renderLive() {
         });
     }
 
-    setHtml(el('q-track'), questionTrackHtml(i));
-    paintRail(i);
-    renderRace();
+    if (isMono()) { setHtml(el('q-track'), ''); setHtml(el('race'), ''); }        // Cực hạn: không có dải câu / đường đua
+    else { setHtml(el('q-track'), questionTrackHtml(i)); paintRail(i); renderRace(); }
     renderExplainer(i);
 
     const map = el('question-map');
@@ -513,10 +512,10 @@ function renderLive() {
         renderConsensus(i, stats, mine, chosen, announced);
     }
     renderGameBar(i);
-    renderSelfBar(i, mine, q);
+    if (isBare()) setHtml(el('self-bar'), ''); else renderSelfBar(i, mine, q);
     renderAnswerHub(i);
     renderNotebook(i);                       // sổ tay: giải thích · mở rộng · ghi nhớ (cột phải khi màn rộng)
-    renderMyBlock(i, q, opts);
+    if (!isBare()) renderMyBlock(i, q, opts);
     paintThinking(q, shown);                 // Hướng tư duy: tô dữ kiện trong ca / đề / phương án khi đáp án đã lộ (DOM đề vừa vẽ lại)
     tickTalk();
 
@@ -660,6 +659,8 @@ function renderOptions(i, q, opts, mine, chosen, announced, shown, refIdx, stats
     if (ek.startsWith('opttext:') || ek.startsWith('optexp:') || ek === 'why') return;
     if (area.contains(document.activeElement) && document.activeElement.matches?.('input, textarea')) return;
     const voters = (k) => room.members.filter(m => answerOf(m, i)?.i === k);
+    const cap = isMono() ? (matchMedia('(max-width: 767px)').matches ? 3 : 5) : 0;     // Cực hạn: chỗ cho mặt người chọn đã chừa sẵn, dư thì gộp +n
+    area.classList.toggle('has-votes', showStats);
     const topN = Math.max(0, ...stats.counts);      // ý đang dẫn đầu, để đánh dấu ngay trên ô
     const soloLead = topN > 0 && stats.counts.filter(n => n === topN).length === 1;
     // Vẽ lại phương án là phần tốn nhất (innerHTML + KaTeX) -> chỉ vẽ khi thật sự đổi.
@@ -699,7 +700,7 @@ function renderOptions(i, q, opts, mine, chosen, announced, shown, refIdx, stats
             ? `<span class="rm-oside">
                 <span class="rm-pct ${soloLead && stats.counts[idx] === topN && !announced ? 'is-lead' : ''} ${bump ? 'is-bump' : ''}"
                       title="${stats.counts[idx]}/${stats.total} người trong phòng chọn ý này">${stats.counts[idx]} · ${pct}%</span>
-                ${names.length ? `<span class="rm-voters">${avatarStack(names, 3)}</span>` : ''}
+                ${names.length ? `<span class="rm-voters">${avatarStack(names, !cap ? 3 : names.length > cap ? cap - 1 : cap)}</span>` : ''}
                </span>`
             : '';
         // Nhãn trạng thái (bản 59→61): mỗi ô mang tối đa 2 NHÃN DÁN (sticker bo tròn, nền pastel, có bong bóng biểu tượng) ở góc trên phải.
@@ -801,6 +802,7 @@ function renderCase(i, q) {
     const text = q.caseText || q.case || '';
     const ck = caseKeyAt(i);
     box.classList.toggle('hidden', !text);
+    el('quiz-live')?.classList.toggle('has-case', !!text && !caseFold.get(ck));      // Cực hạn, màn rộng: ca nằm cột trái
     if (!text) { box.dataset.ck = ''; return; }
     if (box.dataset.ck !== ck) {
         box.dataset.ck = ck;
@@ -1191,21 +1193,57 @@ function renderConsensus(i, stats, mine, chosen, announced) {
             ${voted && diffCount('hard') >= Math.ceil(voted / 2) ? '<span class="rm-chip warn">nhóm thấy khó — nên ôn lại</span>' : ''}
         </div>` : '';
 
+    // Chỉ nói điều Ô ĐÁP ÁN chưa nói: "đang nghiêng về B 75%" thì ô B đã tô sẵn "3 · 75%",
+    // "nhóm chốt B" thì chip trạng thái + ô xanh + kết luận đã nói -> bỏ, tránh lặp.
+    const note = isBlind(i) ? '🙈 Đang giấu phiếu — chờ chủ trì lật bài'
+        : !answered ? ''
+        : announced ? `<b>${Math.round(100 * stats.correctCount / answered)}%</b> chọn trúng${fileNote()}`
+        : isSplit(i) ? `🤝 Nhóm <b>chưa thống nhất</b> — không tính điểm, mọi quan điểm được ghi nhận${fileNote()}`
+        : unanimous && showWho ? `Cả nhóm cùng chọn <b>${L(top)}</b>`
+        : tied.length > 1 && showWho ? `Đang hoà <b>${tied.map(L).join(' / ')}</b>` : '';
+
+    // Cực hạn: một hàng mặt cả nhóm — ai chọn gì (hoặc ✓ khi phiếu đang giấu), ai còn đang nghĩ
+    if (isMono()) {
+        const canSee = showWho && !isBlind(i);
+        const seen = room.members.filter(m => isOnline(m) || typeof answerOf(m, i)?.i === 'number');
+        const line = [`<b>${answered}</b>/${totalMembers} đã chọn`, note,
+            !announced && slow.length ? `⏳ ${names(slow.slice(0, 2))} xin đợi` : '',
+            missing.length && missing.length < online.length && canControl() ? `<button type="button" class="rm-mates-nudge" data-nudge title="Gửi lời nhắc tới: ${names(missing)}">Nhắc ${missing.length} bạn</button>` : ''];
+        const mates = seen.slice(0, 24);
+        const nameOf = (m) => (m.uid === uid() ? 'Bạn' : shortName(m.displayName || 'Khách', 12));
+        // Khung (ảnh + tên) chỉ dựng khi người trong phòng đổi; đổi câu / có phiếu mới thì vá chữ cái -> không nháy, không tải lại ảnh
+        const who = JSON.stringify([seen.length, mates.map(m => [m.uid, m.displayName, m.emoji, m.photoURL])]);
+        if (box.querySelector(':scope > .rm-mates')?.__who !== who) {
+            setHtml(box, `<ul class="rm-mates${seen.length > 8 ? ' is-many' : ''}" aria-label="Cả nhóm">${mates.map(m =>
+                `<li><span aria-hidden="true">${avatarHtml(m, 'sm')}<b></b></span><em>${escapeHtml(nameOf(m))}</em><span class="rm-vh"></span></li>`).join('')}${
+                seen.length > 24 ? `<li><em>+${seen.length - 24}</em></li>` : ''}</ul><p class="rm-mates-line"></p>`);
+            box.firstElementChild.__who = who;
+        }
+        const list = box.firstElementChild;
+        mates.forEach((m, n) => {
+            const k = answerOf(m, i)?.i;
+            const has = typeof k === 'number';
+            const off = has && announced && !isAccepted(i, k);
+            const tag = !has ? '' : canSee ? L(k) : '✓';
+            const li = list.children[n];
+            if (li.__s === tag + off) return;
+            li.__s = tag + off;
+            li.classList.toggle('is-wait', !has);
+            const what = !has ? 'chưa chọn' : canSee ? `chọn ${tag}` : 'đã chọn';
+            li.title = `${nameOf(m)} ${what}`;
+            li.lastElementChild.textContent = what;
+            const b = li.querySelector('b');
+            b.textContent = tag;
+            b.classList.toggle('is-off', off);
+        });
+        return void setHtml(list.nextElementSibling, line.filter(Boolean).map(t => `<span>${t}</span>`).join(''));
+    }
+
     setHtml(box, `
         <div class="rm-vprog" title="${answered}/${totalMembers} người đã chọn"><span style="width:${Math.round(100 * answered / totalMembers)}%"></span></div>
         <div class="rm-vote-head">
             <span><b>${answered}</b>/${totalMembers} đã chọn</span>
-            ${(() => {
-                // Chỉ nói điều Ô ĐÁP ÁN chưa nói: "đang nghiêng về B 75%" thì ô B đã tô sẵn "3 · 75%",
-                // "nhóm chốt B" thì chip trạng thái + ô xanh + kết luận đã nói -> bỏ, tránh lặp.
-                const note = isBlind(i) ? '🙈 Đang giấu phiếu — chờ chủ trì lật bài'
-                    : !answered ? ''
-                    : announced ? `<b>${Math.round(100 * stats.correctCount / answered)}%</b> chọn trúng${fileNote()}`
-                    : isSplit(i) ? `🤝 Nhóm <b>chưa thống nhất</b> — không tính điểm, mọi quan điểm được ghi nhận${fileNote()}`
-                    : unanimous ? `Cả nhóm cùng chọn <b>${L(top)}</b>`
-                    : tied.length > 1 ? `Đang hoà <b>${tied.map(L).join(' / ')}</b>` : '';
-                return note ? `<span>·</span><span>${note}</span>` : '';
-            })()}
+            ${note ? `<span>·</span><span>${note}</span>` : ''}
             <div class="flex-1"></div>
             ${answered >= 2 && answered === totalMembers && !announced ? '<span class="rm-chip ok">🎉 Đủ cả nhóm</span>' : ''}
             ${ready ? `<span class="rm-chip ok"><i class="fas fa-check"></i>${ready} báo xong</span>` : ''}
@@ -1365,6 +1403,7 @@ const pinDismissed = () => { try { return sessionStorage.getItem(pinKey()) || ''
 export function initStage() {
     initAnswerHub();
     initScrollHold();
+    window.addEventListener('room:minimal', () => { if (hasSession() && !el('quiz-live')?.classList.contains('hidden')) repaintOptions(); });
     el('pinned-note-x')?.addEventListener('click', () => {
         try { sessionStorage.setItem(pinKey(), room.session?.pinnedNote || ''); } catch (e) {}
         el('pinned-note')?.classList.add('hidden');

@@ -96,15 +96,16 @@ export const BAI_GOP = { 'nhi-cd32-tieu-chay-cap': 'tiep-can-tieu-chay' };
  * Phim dựng lại theo kịch bản mới (một phim một ca, một câu hỏi, tối đa ba ý). Xóa dòng nào thì tập đó về phim cũ.
  * `at`: id câu hỏi -> giây có đáp án trong phim mới. Câu phim mới không dạy thì không liệt kê, và không hỏi nữa.
  */
-const PHIM_MOI = {
+export const PHIM_MOI = {
     'ho-tap01': { file: 'ho2-tap01-acc09f27.mp4', durationSec: 48.4, at: { 'ho1-2': 5, 'ho1-3': 15, 'ho1-6': 25, 'ho1-1': 33 } },
     'ho-tap02': { file: 'ho2-tap02-566795bc.mp4', durationSec: 46.5, at: { 'ho2-3': 15, 'ho2-4': 22, hoq2: 25, 'ho2-2': 29, 'ho2-7': 31 } },
 };
+export const PHIM_MOI_DIR = 'https://github.com/zitthenkne/webhoctap2/releases/download/study-videos-seek-v1/';
 function remake(v) {
     const m = PHIM_MOI[v.id];
     if (!m) return v;
     const bank = (v.questionBank || []).filter((q) => q.id in m.at).map((q) => ({ ...q, at: m.at[q.id] })).sort((a, b) => a.at - b.at);
-    return { ...v, videoUrl: `https://github.com/zitthenkne/webhoctap2/releases/download/study-videos-seek-v1/${m.file}`, durationSec: m.durationSec, questionBank: bank.length ? bank : v.questionBank };
+    return { ...v, videoUrl: PHIM_MOI_DIR + m.file, durationSec: m.durationSec, questionBank: bank.length ? bank : v.questionBank };
 }
 
 /** "Y4 · Nhi · Hô hấp" hay "Nhi khoa Y4" -> { nam, mon, trai }. Không ghi năm thì coi là Y4 */

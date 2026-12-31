@@ -1,8 +1,9 @@
 /* study-room-min.css — "Giao diện tinh gọn" (viết lại lần 4, 2026-10-19). Menu ⋮ → Hiển thị → "Giao diện tinh gọn" (điện thoại: Thêm → Tinh gọn),
-   Thanh trượt Tắt → Vừa → Tối đa → Cốt lõi; nhớ theo máy ở localStorage roomMinimal = '0' | '1' | '2' | '3'.
+   Thanh trượt Tắt → Vừa → Tối đa → Cốt lõi → Cực hạn; nhớ theo máy ở localStorage roomMinimal = '0' … '4'.
      · html.ui-min                 = mức VỪA: gọn mắt nhưng còn đủ công cụ phụ (cược ×2/×3, dải tiến độ nhóm, "việc của bạn", bảng phiếu, mục lục sổ tay…).
      · html.ui-min.ui-min-max      = mức TỐI ĐA: chỉ giữ thứ cần để làm bài + bàn; công cụ phụ ẩn (mục 4b).
      · html.ui-min.ui-min-max.ui-min-core = CỐT LÕI: một luồng đọc, chỉ cất phần trống và công cụ phụ; giữ nội dung đã viết.
+     · thêm .ui-min-mono           = CỰC HẠN: chỉ đề, phương án, đáp án; bố cục riêng (mục 16).
    Lịch sử: bản 1 xám/vuông bị bác -> bản 2 pastel + ẩn -> bản 3 hệ thống trung tính + lớp pastel đè lên (khối nào cũng viền màu riêng = rối, và ẩn mất nhiều tính năng).
    Lần 4 = MỘT hệ thống, không chồng lớp:
      · Hai mặt phẳng: bàn hồng phấn phẳng · tờ trắng bo 22px, bóng hồng rất mềm, KHÔNG viền. Trong tờ: không hộp lồng hộp, ngăn mục bằng một đường kẻ hồng nhạt.
@@ -273,7 +274,7 @@ html.ui-min .rm-fd-msg.me .rm-fd-text { border-radius: 14px; }
 html.ui-min :is(.wb-dock, .wb-empty-card, .wb-tplc) { box-shadow: var(--m-card-sh); border: 0; }
 html.ui-min .wb-empty-card { background: var(--rm-surface); }
 
-/* ───────── 12. Thanh trượt bốn mức — hiện ở MỌI chế độ ───────── */
+/* ───────── 12. Thanh trượt năm mức — hiện ở MỌI chế độ ───────── */
 .rm-minslide { display: grid; gap: .35rem; padding: .5rem .75rem .45rem; }
 .rm-minslide-hd { display: flex; align-items: center; gap: .55rem; font-size: .84rem; font-weight: 600; color: var(--rm-ink); }
 .rm-minslide-hd i { width: 1.1rem; text-align: center; color: var(--rm-accent-deep); }
@@ -292,8 +293,8 @@ html.ui-min .wb-empty-card { background: var(--rm-surface); }
 }
 .rm-minrange::-moz-range-thumb { width: 1.15rem; height: 1.15rem; border: 0; border-radius: 50%; background: var(--rm-surface); box-shadow: 0 0 0 3px var(--rm-accent), 0 2px 6px rgba(196, 110, 145, .45); }
 .rm-minrange:focus-visible { outline: 2px solid var(--rm-pick); outline-offset: 3px; border-radius: 999px; }
-.rm-minticks { display: grid; grid-template-columns: repeat(4, 1fr); gap: .2rem; margin-top: -.15rem; }
-.rm-minticks button { min-height: 32px; font-size: .68rem; font-weight: 500; color: var(--rm-muted, #8a7a80); padding: .1rem .2rem; border-radius: 8px; background: none; border: 0; }
+.rm-minticks { display: grid; grid-template-columns: repeat(5, 1fr); gap: .1rem; margin-top: -.15rem; }
+.rm-minticks button { white-space: nowrap; min-height: 32px; font-size: .68rem; font-weight: 500; color: var(--rm-muted, #8a7a80); padding: .1rem .2rem; border-radius: 8px; background: none; border: 0; }
 .rm-minhelp { font-size: .72rem; line-height: 1.5; color: var(--rm-muted); }
 .rm-minticks button.on { color: var(--rm-accent-deep); font-weight: 700; }
 .rm-minticks button:hover { color: var(--rm-ink); }
@@ -479,3 +480,285 @@ html.ui-min-core .rm-lobby .rm-panel { padding: 1rem; }
     html.ui-min-core .rm-opts .rm-ocard > .rm-option { padding: .6rem; }
     .rm-minslide.is-sheet .rm-minticks button { min-height: 44px; }
 }
+
+/* ═════════ 16. CỰC HẠN (nấc 5): chỉ còn thứ cần để đánh đề, bố cục RIÊNG (bản 2, 2026-12-31) ═════════
+   Trên : một hàng  ←   ‹ Câu 21/60 ›  (đồng hồ)   ⋯   — mọi thứ phụ nằm trong ⋯ (điện thoại: nút Thêm).
+   Giữa : ca lâm sàng · đề · phương án · "n/m đã chọn". Lộ đáp án thì thêm giải thích từng ô + Giải thích chung.
+   Dưới : chủ trì có thanh  Hiện đáp án · Chốt · Câu tiếp  (điện thoại: một hàng ngay trên dock, bấm một chạm khỏi mở khay).
+   Đúng = nền đen chữ trắng · mình chọn = viền đậm + chữ cái đen · mình sai = gạch ngang (đọc bằng HÌNH, không bằng màu).
+   "Hiện bàn luận" (⋯ hoặc phím D) = body.mono-talk: bàn luận, sổ tay, ghi chú, Cần bàn, Đánh dấu hiện lại dưới đề.
+   NHẸ: phần cất đi KHÔNG được dựng (isBare trong room-ui.js), chữ hệ thống; chỉ phương án / nút có chuyển động 120ms.
+   Màu: KHUNG giao diện trung tính ấm (token --k-*); HÌNH giữ màu — ảnh trong đề, mặt người, emoji.
+   Bo góc 3 bậc: --k-r1 10 (nút nhỏ) · --k-r2 16 (phương án, thẻ) · --k-r3 22 (thanh, khay, menu). */
+.rm-mono-only { display: none !important; }
+html.ui-min-mono .rm-mono-only { display: block !important; }
+html.ui-min-mono .rm-more-grid > .rm-mono-only { display: grid !important; }
+html.ui-min.ui-min-mono {
+    --k: #1C1B1A; --k-2: #6B6864; --k-3: #E5E3DF; --k-4: #F2F1EE; --k-0: #FFFFFF; --k-bg: #FAF9F7;
+    --k-r1: 10px; --k-r2: 16px; --k-r3: 22px;
+    --k-lift: 0 0 0 1px var(--k-3), 0 12px 32px -18px rgba(28, 27, 26, .28);
+    --rm-r-sm: var(--k-r1); --rm-r: var(--k-r2); --rm-r-lg: var(--k-r3);
+}
+html.ui-min.ui-min-mono.theme-dark { --k: #F1EFEB; --k-2: #A9A5A0; --k-3: #393735; --k-4: #2A2927; --k-0: #1F1E1D; --k-bg: #161514; --k-lift: 0 0 0 1px var(--k-3); }
+html.ui-min.ui-min-mono, html.ui-min.ui-min-mono.theme-dark {
+    --rm-ink: var(--k); --rm-muted: var(--k-2); --rm-letter-ink: var(--k); --m-dim: var(--k-2); --m-faint: var(--k-2);
+    --rm-surface: var(--k-0); --rm-paper: var(--k-0); --rm-desk: var(--k-bg); --rm-surface-2: var(--k-4); --rm-letter-bg: var(--k-4);
+    --rm-line: var(--k-3); --rm-line-soft: var(--k-3); --m-line: var(--k-3); --rm-stitch: var(--k-3); --rm-opt-line: var(--k-3); --rm-fill: var(--k-3);
+    --m-fill: var(--k-4); --m-fill-2: var(--k-4); --m-card-sh: none; --rm-shadow: var(--k-lift); --rm-shadow-sm: none; --rm-shadow-lg: var(--k-lift);
+    --rm-accent: var(--k); --rm-accent-deep: var(--k); --rm-accent-soft: var(--k-4);
+    --rm-lav: var(--k-2); --rm-mint: var(--k-2); --rm-peach: var(--k-2); --rm-coral: var(--k-2); --rm-powder: var(--k-2);
+    --rm-lav-soft: var(--k-4); --rm-mint-soft: var(--k-4); --rm-peach-soft: var(--k-4); --rm-coral-soft: var(--k-4); --rm-coral-mid: var(--k-3); --rm-powder-soft: var(--k-4); --rm-powder-mid: var(--k-3); --rm-butter-soft: var(--k-4); --rm-note-y: var(--k-4);
+    --rm-coral-ink: var(--k); --rm-powder-ink: var(--k); --rm-butter-ink: var(--k);
+    --mt-lav: var(--k-4); --mt-mint: var(--k-4); --mt-peach: var(--k-4); --mt-sky: var(--k-4); --mt-butter: var(--k-4);
+    --rm-ok: var(--k); --rm-ok-ink: var(--k); --rm-ok-bg: var(--k-4); --rm-bad: var(--k); --rm-bad-bg: var(--k-4); --rm-warn: var(--k); --rm-warn-bg: var(--k-4);
+    --rm-pick: var(--k); --rm-pick-ink: var(--k); --rm-pick-bg: var(--k-4); --rm-pick-soft: var(--k-4);
+    --rm-o0: var(--k-2); --rm-o1: var(--k-2); --rm-o2: var(--k-2); --rm-o3: var(--k-2); --rm-o0-soft: var(--k-4); --rm-o1-soft: var(--k-4); --rm-o2-soft: var(--k-4); --rm-o3-soft: var(--k-4);
+    --rm-oa: var(--k-2); --rm-ob: var(--k-2); --rm-oc: var(--k-2); --rm-od: var(--k-2); --rm-oa-ink: var(--k); --rm-ob-ink: var(--k); --rm-oc-ink: var(--k); --rm-od-ink: var(--k);
+    --tb-1: var(--k-3); --tb-2: var(--k-3); --tb-3: var(--k-3); --tb-4: var(--k-3); --tb-5: var(--k-3); --tb-6: var(--k-3); --tb-1i: var(--k); --tb-2i: var(--k); --tb-3i: var(--k); --tb-4i: var(--k); --tb-5i: var(--k); --tb-6i: var(--k);
+    --hue-blossom: var(--k-2); --hue-peach: var(--k-2); --hue-butter: var(--k-2); --hue-mint: var(--k-2); --hue-sky: var(--k-2); --hue-lav: var(--k-2); --hue-latte: var(--k-2);
+    --ink-blossom: var(--k); --ink-peach: var(--k); --ink-butter: var(--k); --ink-mint: var(--k); --ink-sky: var(--k); --ink-lav: var(--k); --ink-latte: var(--k);
+    --ok-bg: var(--k-4); --ok-line: var(--k-3); --ok-solid: var(--k); --ok-ink: var(--k); --bad-bg: var(--k-4); --bad-line: var(--k-3); --bad-solid: var(--k); --bad-ink: var(--k);
+}
+html.ui-min-mono :is(body, #question-text, .rm-case, .rm-option .rm-otext, .rm-md, .rm-cmt-t) { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+html.ui-min-mono :where(*):not(.rm-autobar), html.ui-min-mono *::before, html.ui-min-mono *::after { transition: none !important; }
+html.ui-min-mono :is(#options-area .rm-option, #host-bar .rm-host-btn, .rm-dock-arrow, .rm-dock-btn, .rm-more-grid button) { transition: background-color .12s, box-shadow .12s, transform .12s !important; }
+html.ui-min-mono :is(#options-area .rm-option:not(.rm-locked), #host-bar .rm-host-btn:not(:disabled), .rm-dock-arrow, .rm-dock-btn, .rm-more-grid button):active { transform: scale(.985) !important; }
+html.ui-min-mono :is(.rm-cta, .rm-solid-btn):not(#quiz-lobby *) { background: var(--k) !important; color: var(--k-0) !important; }
+
+/* ── cất ── */
+html.ui-min-mono :is(#reaction-layer, .rm-next-wait, [data-tool="p:meme"], [data-more="p:meme"], [data-tool="race"], [data-more="race"], [data-tool="zen"], [data-more="zen"]),
+html.ui-min-mono .rm-coach,
+html.ui-min-mono .toast-notification:is(.bg-blue-500, .bg-green-500),
+html.ui-min-mono body.has-quiz :is(#room-id-display, .rm-brand-logo, #session-badge, #online-pill, #share-room-btn, #presence, #split-side, #mobile-quiz-banner),
+html.ui-min-mono body.has-quiz:not(.on-board) :is(#stage-tabs, [data-more="quiz"]),
+html.ui-min-mono #quiz-live :is(#q-meta, .rm-qtools, #race, .rm-vprog, .rm-vote-team, .rm-vote-badges, .rm-diffbar, .rm-oside .rm-pct, .rm-tags, .rm-opt-edit, .rm-quiz-footer, .rm-case-ic),
+html.ui-min-mono body:not(.mono-talk) #quiz-live .rm-col-side,
+html.ui-min-mono .rm-topbar :is(.rm-hudchips > :not(#timer-ring, #focus-chip), #pinned-note),
+html.ui-min-mono .rm-hudbub:not(.has-timer, .has-focus),
+html.ui-min-mono body.has-quiz .rm-dock-btn[data-m="chat"], html.ui-min-mono body.has-quiz:not(.mono-talk) .rm-dock-btn[data-m="tools"],
+html.ui-min-mono #host-bar > .rm-host-sep { display: none !important; }
+html.ui-min-mono #quiz-live .rm-question[data-qno]::before, html.ui-min-mono .rm-hudbub.has-pin::before, html.ui-min-mono .rm-hudbub.has-talk .rm-hudbub-n::after { display: none !important; }
+@media (min-width: 768px) { html.ui-min-mono body.has-quiz.side-rail:not(.on-board) #side-panel { display: none !important; } }
+
+/* ── hàng trên: đầu trang nổi đè lên hàng số câu, không chiếm chỗ ── */
+html.ui-min-mono body.has-quiz:not(.on-board) header.rm-bar { position: absolute; inset: 0 0 auto 0; height: 56px; padding-block: 0; border: 0 !important; box-shadow: none !important; background: none !important; pointer-events: none; }
+html.ui-min-mono body.has-quiz:not(.on-board) header.rm-bar > * { pointer-events: auto; }
+html.ui-min-mono body.has-quiz:not(.on-board) header.rm-bar > .flex-1 { pointer-events: none; }
+html.ui-min-mono body.has-quiz :is(.rm-brand, #room-menu-btn) { display: grid; place-items: center; width: 40px; height: 40px; min-width: 40px; padding: 0; border-radius: 50%; color: var(--k-2); background: none !important; box-shadow: none !important; }
+html.ui-min-mono body.has-quiz :is(.rm-brand, #room-menu-btn):is(:hover, [aria-expanded="true"]) { color: var(--k); background: var(--k-4) !important; }
+html.ui-min-mono body.has-unread #room-menu-btn::after, html.ui-min-mono body.has-unread .rm-dock-btn[data-m="more"]::after { content: ""; position: absolute; top: 8px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--k); }
+html.ui-min-mono .rm-live { max-width: 46rem; padding-top: 0; }
+html.ui-min-mono .rm-topbar { background: var(--k-bg) !important; box-shadow: none !important; border: 0 !important; margin: 0; padding: 0; }
+html.ui-min-mono .rm-topbar-row { justify-content: center; min-height: 56px; padding: 0; }
+html.ui-min-mono .rm-qnav { gap: .25rem; }
+html.ui-min-mono .rm-qnav .rm-icon-btn { width: 40px; height: 40px; border-radius: 50%; color: var(--k-2); background: none !important; box-shadow: none !important; }
+html.ui-min-mono .rm-qnav .rm-icon-btn:hover { background: var(--k-4) !important; color: var(--k); }
+html.ui-min-mono #question-pill { min-width: 7rem; justify-content: center; padding: .4rem .5rem; font-size: .84rem; background: none !important; box-shadow: none !important; font-variant-numeric: tabular-nums; }
+html.ui-min-mono .rm-dropdown, html.ui-min-mono .rm-host-more, html.ui-min-mono .rm-menu, html.ui-min-mono .rm-qmap { border: 0; border-radius: var(--k-r3); box-shadow: var(--k-lift) !important; }
+html.ui-min-mono .rm-menu-item { border-radius: var(--k-r1); }
+html.ui-min-mono .rm-kbd, html.ui-min.ui-min-mono .rm-host-btn:not(#_) { box-shadow: none !important; }
+html.ui-min-mono #toast-container { pointer-events: none; }
+html.ui-min-mono #toast-container > * { pointer-events: auto; }
+
+/* ── giữa ── */
+html.ui-min.ui-min-mono .rm-col-main { background: none; padding: clamp(1.25rem, 6vh, 4rem) 0 1.5rem; }
+html.ui-min-mono #question-text { margin-inline: 0; padding-inline: .15rem; font-size: calc(clamp(1.18rem, 1.7vw, 1.42rem) * var(--rm-scale)); font-weight: 600; line-height: 1.5; letter-spacing: -.005em; text-wrap: pretty; }
+html.ui-min-mono #question-text:is([data-len="lg"], [data-len="xl"]) { font-size: calc(1.12rem * var(--rm-scale)); line-height: 1.6; }
+html.ui-min-mono .rm-case { background: var(--k-0) !important; border: 0 !important; border-radius: var(--k-r2) !important; box-shadow: 0 0 0 1px var(--k-3) !important; padding: 1rem 1.1rem; }
+html.ui-min-mono .rm-page .cute-table { width: fit-content; max-width: 100%; border: 1px solid var(--k-3) !important; border-radius: 12px !important; box-shadow: none !important; }
+html.ui-min-mono :is(#question-text, .rm-otext, .rm-md) { color: var(--k); }
+html.ui-min-mono :is(#question-text, .rm-otext, .rm-md) :is(span, b, strong, em, i, u, a, font, li, code, h4):not(.katex *) { color: inherit !important; text-decoration-color: var(--k-2) !important; }
+/* ghi chú cụm từ: gạch chấm dưới chữ, ghi chú là chữ xám nằm cạnh */
+html.ui-min-mono [data-note]:not(#_) { background: none !important; box-shadow: none !important; text-decoration: underline dotted var(--k-2) !important; text-underline-offset: 3px; }
+html.ui-min-mono [data-note]:not(#_)::after { background-color: var(--k-4) !important; box-shadow: none !important; border: 0 !important; color: var(--k-2) !important; filter: grayscale(1); }
+html.ui-min-mono :is(#question-text, .rm-otext, .rm-md) mark { background: var(--k-3) !important; color: var(--k) !important; }
+
+html.ui-min-mono #options-area.rm-opts { display: grid; grid-template-columns: minmax(0, 1fr) !important; gap: .6rem; margin-top: 1.5rem; }
+html.ui-min-mono #options-area.hidden { display: none; }
+html.ui-min-mono .rm-opts .rm-ocard { opacity: 1; margin: 0; }
+html.ui-min-mono #options-area .rm-ocard > .rm-option { display: flex; align-items: flex-start; gap: .8rem; min-height: 56px; padding: .8rem 1rem .8rem .8rem; border-radius: var(--k-r2) !important; background: var(--k-0) !important; color: var(--k); opacity: 1; box-shadow: inset 0 0 0 1px var(--k-3) !important; }
+html.ui-min-mono #options-area .rm-option .rm-letter { flex: 0 0 2rem; display: grid; place-items: center; width: 2rem; height: 2rem; min-width: 2rem; margin: 0; border: 0; border-radius: 50%; background: var(--k-4) !important; color: var(--k-2) !important; box-shadow: none !important; font-size: .84rem; font-weight: 700; }
+html.ui-min-mono .rm-ocard .rm-letter::before, html.ui-min-mono .rm-ocard .rm-letter::after { display: none !important; }
+html.ui-min-mono #options-area .rm-option .rm-otext { padding: .22rem 0 0; min-width: 0; }
+html.ui-min-mono .rm-option .rm-otext, html.ui-min-mono .rm-option .rm-otext .rm-md { color: inherit !important; font-weight: 500; line-height: 1.5; }
+@media (hover: hover) { html.ui-min-mono #options-area .rm-ocard > .rm-option:not(.rm-locked, .correct, .picked):hover { box-shadow: inset 0 0 0 1px var(--k-2) !important; } }
+html.ui-min-mono #options-area .rm-ocard > .rm-option:is(.picked, .wrong) { box-shadow: inset 0 0 0 2px var(--k) !important; }
+html.ui-min-mono #options-area .rm-option:is(.picked, .wrong) .rm-letter { background: var(--k) !important; color: var(--k-0) !important; }
+html.ui-min-mono #options-area .rm-ocard > .rm-option.correct { background: var(--k) !important; color: var(--k-0); box-shadow: none !important; }
+html.ui-min-mono #options-area .rm-option.correct .rm-letter { background: var(--k-0) !important; color: var(--k) !important; }
+html.ui-min-mono #options-area .rm-ocard.is-dim > .rm-option { color: var(--k-2); background: none !important; }
+html.ui-min-mono .rm-option.wrong .rm-otext > .rm-md { text-decoration: line-through; text-decoration-thickness: 1px; }
+html.ui-min-mono .rm-option:is(.shown-ref, .wrong) .rm-otext::after, html.ui-min-mono .is-mine > .rm-option.correct .rm-otext::after { display: block; margin-top: .15rem; font-size: .78rem; font-weight: 500; opacity: .75; }
+html.ui-min-mono .rm-option.shown-ref .rm-otext::after { content: "Đáp án trong file"; }
+html.ui-min-mono .rm-option.wrong .rm-otext::after { content: "Bạn chọn"; }
+html.ui-min-mono .is-mine > .rm-option.correct .rm-otext::after { content: "Bạn chọn đúng"; }
+html.ui-min-mono .rm-opts .rm-ocard > .rm-odisc { margin: .5rem .5rem .6rem 3.6rem; padding: 0; border: 0; background: none; }
+html.ui-min-mono body:not(.mono-talk) .rm-odisc .rm-hub-mini { box-shadow: none !important; padding: 0; min-height: 0; color: var(--k-2); line-height: 1.6; }
+
+html.ui-min-mono .rm-statuscard { border: 0 !important; box-shadow: none !important; background: none !important; margin-top: 1.1rem; padding: 0; }
+html.ui-min-mono #consensus-bar { padding: 0; border: 0; }
+/* cả nhóm: mặt từng người + chữ cái họ chọn; ai còn nghĩ thì mờ. Trong ô: mặt người chọn nằm ở cột phải chừa sẵn -> phiếu đổi mà chữ không nhảy */
+html.ui-min-mono .rm-mates { contain: layout style; display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem .35rem; margin: 0; padding: 0; list-style: none; }
+html.ui-min-mono #consensus-bar:not(.hidden) { display: block; }
+html.ui-min-mono .rm-mates li { display: grid; justify-items: center; align-content: start; gap: .3rem; width: 3.6rem; min-width: 0; }
+html.ui-min-mono .rm-mates.is-many li { width: 3.1rem; }
+html.ui-min-mono .rm-mates li > span:first-child { position: relative; display: block; }
+html.ui-min-mono .rm-mates .rm-avatar { width: 34px; height: 34px; margin: 0; box-shadow: none; }
+html.ui-min-mono .rm-mates li b { position: absolute; right: -7px; bottom: -4px; display: grid; place-items: center; min-width: 18px; height: 18px; border-radius: 9px; background: var(--k); color: var(--k-0); box-shadow: 0 0 0 2px var(--k-bg); font-size: .66rem; font-weight: 700; line-height: 1; }
+html.ui-min-mono .rm-mates li b:empty { display: none; }
+html.ui-min-mono .rm-mates li b.is-off { background: var(--k-3); color: var(--k); }
+html.ui-min-mono .rm-mates em { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; font-size: .72rem; color: var(--k-2); }
+html.ui-min-mono .rm-mates .is-wait .rm-avatar { opacity: .4; }
+html.ui-min-mono .rm-mates-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .2rem .9rem; margin: .8rem 0 0; color: var(--k-2); font-size: .82rem; font-variant-numeric: tabular-nums; }
+html.ui-min-mono .rm-mates-line b { color: var(--k); }
+html.ui-min-mono .rm-mates-nudge { min-height: 32px; padding: 0 .8rem; border: 0; border-radius: 999px; background: var(--k-4); color: var(--k); font: inherit; font-weight: 600; cursor: pointer; }
+html.ui-min-mono #options-area .rm-ocard > .rm-option { position: relative; }
+html.ui-min-mono #options-area.has-votes .rm-ocard > .rm-option { padding-right: 8.2rem; }
+html.ui-min-mono #options-area .rm-oside { position: absolute; top: 0; right: 1rem; height: 56px; display: flex; flex-direction: row; align-items: center; }
+html.ui-min-mono #options-area .rm-oside .rm-voters { display: block !important; margin: 0; }
+html.ui-min-mono #options-area .rm-oside .rm-stack { display: flex; }
+html.ui-min-mono #options-area .rm-oside .rm-avatar { width: 26px; height: 26px; margin: 0 0 0 -7px; border: 0; background-color: var(--k-0) !important; box-shadow: 0 0 0 2px var(--k-0); }
+html.ui-min-mono #options-area .rm-oside .rm-avatar:first-child { margin-left: 0; }
+html.ui-min-mono #options-area .rm-oside .rm-more { background: var(--k-4) !important; color: var(--k); font-size: .66rem; font-weight: 700; }
+@media (max-width: 767px) {
+    html.ui-min-mono #options-area.has-votes .rm-ocard > .rm-option { padding-right: 5.2rem; }
+    html.ui-min-mono #options-area .rm-oside { right: .75rem; }
+    html.ui-min-mono #options-area .rm-oside .rm-avatar { width: 24px; height: 24px; }
+    html.ui-min-mono .rm-mates.is-many em { display: none; }
+    html.ui-min-mono .rm-mates.is-many li { width: 2.7rem; }
+}
+html.ui-min-mono :is(#notebook, #answer-block):empty { display: none !important; }
+html.ui-min-mono .rm-flow-next > button { min-height: 48px; padding: 0 1.5rem; border: 0; border-radius: var(--k-r2); background: var(--k); color: var(--k-0); box-shadow: none; font-weight: 600; }
+
+/* giải thích chung: một thẻ trắng cùng họ với phương án */
+html.ui-min-mono body:not(.mono-talk) #quiz-live #notebook :is(.rm-nb-head, .rm-nb-mini, .rm-hub-boxhead > :not(.rm-xlabel), .rm-xic, .rm-why-tools, .rm-filexp),
+html.ui-min-mono body:not(.mono-talk) #quiz-live #notebook > :not([data-nb-sec="exp"]:not(.is-empty), [data-nb-sec="model"], [data-nb-sec="modelexp"]) { display: none !important; }
+html.ui-min-mono #quiz-live #notebook { display: grid; gap: .6rem; background: none !important; border: 0 !important; box-shadow: none !important; padding: 0; margin-top: 1.25rem; }
+html.ui-min.ui-min-mono #notebook :is(.rm-hub-exp, .rm-xbox) { margin: 0; padding: 1rem 1.1rem !important; border-radius: var(--k-r2); background: var(--k-4) !important; box-shadow: none !important; }
+html.ui-min.ui-min-mono #notebook .rm-xlabel { background: none; padding: 0; font-size: .8rem !important; font-weight: 600; color: var(--k-2) !important; }
+html.ui-min.ui-min-mono #notebook .rm-md { box-shadow: none !important; padding: 0; line-height: 1.7; }
+
+/* ── dưới: thanh chủ trì (máy tính, tablet) ── */
+html.ui-min.ui-min-mono #host-bar .rm-host-btn i, html.ui-min-mono .rm-host-btn i { color: inherit; }
+html.ui-min-mono .rm-chot-def { position: static; background: none !important; color: inherit !important; border: 0; box-shadow: none !important; width: auto; height: auto; min-width: 0; font-size: inherit; font-weight: 700; }
+@media (min-width: 768px) {
+    html.ui-min-mono body.is-host .rm-live { padding: 0 1.25rem 7rem; }
+    html.ui-min-mono #host-bar.rm-hostbar { left: 50% !important; right: auto; top: auto; bottom: calc(1rem + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 2rem) !important; flex-direction: row; align-items: center; gap: .25rem; padding: .4rem; border-radius: var(--k-r3); background: var(--k-0); box-shadow: var(--k-lift); }
+    html.ui-min.ui-min-mono #host-bar :is(.rm-host-btn, .rm-host-chip) { box-shadow: none !important; }
+    html.ui-min.ui-min-mono #host-bar > .rm-host-btn { background: none !important; flex-direction: row; color: var(--k); width: auto; height: 44px; min-height: 44px; padding: 0 1.1rem; border-radius: 15px; display: inline-flex; align-items: center; gap: .4rem; font-size: .86rem; }
+    html.ui-min.ui-min-mono #host-bar > .rm-host-btn:not(.rm-host-morebtn) i { display: none; }
+    html.ui-min.ui-min-mono #host-bar > .rm-host-btn:not(.rm-host-morebtn) > span:not(#_) { display: inline !important; font-size: .86rem; font-weight: 600; color: inherit; }
+    html.ui-min.ui-min-mono #host-bar > .rm-host-btn:hover:not(:disabled) { background: var(--k-4) !important; }
+    html.ui-min.ui-min-mono #host-bar > .rm-host-btn.is-suggest { background: var(--k) !important; color: var(--k-0); }
+    html.ui-min.ui-min-mono #host-bar > .rm-host-morebtn { width: 44px; padding: 0; justify-content: center; }
+    html.ui-min-mono #host-bar .rm-host-more { left: auto; right: 0; top: auto; bottom: calc(100% + .6rem); max-height: calc(100dvh - 8rem); overflow-y: auto; }
+    html.ui-min-mono #host-more :is(.rm-host-btn, .rm-host-chip):not(.hidden) { display: grid; grid-template-columns: 1.7rem minmax(0, 1fr); column-gap: .45rem; justify-items: start; background: none; align-items: center; text-align: left; width: 100%; padding: .45rem .6rem; border-radius: var(--k-r1); }
+    html.ui-min-mono #host-more :is(.rm-host-btn, .rm-host-chip):hover { background: var(--k-4) !important; }
+    html.ui-min-mono #host-more :is(.rm-host-btn, .rm-host-chip) > span:not(#_, .rm-hand) { display: block !important; grid-column: 2; text-align: left; font-size: .8rem; font-weight: 600; }
+    html.ui-min-mono body.has-quiz:not(.on-board) #side-panel { padding-top: 56px; box-shadow: none; border-left: 1px solid var(--k-3); }
+}
+
+/* ── iPad + máy tính, câu có CA LÂM SÀNG: ca bên trái (đứng yên khi cuộn), đề + phương án bên phải — khỏi cuộn lên xuống để dò dữ kiện ── */
+@media (min-width: 1000px) {
+    html.ui-min-mono .rm-live.has-case { max-width: 78rem; }
+    html.ui-min-mono .has-case .rm-col-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 2rem; align-items: start; padding-top: 1.25rem; }
+    html.ui-min-mono .has-case .rm-col-main > * { grid-column: 2; min-width: 0; }
+    html.ui-min-mono .has-case .rm-col-main > #case-box { grid-column: 1; grid-row: 1 / span 20; position: sticky; top: 68px; margin: 0; }
+}
+/* iPad (ngón tay): nút và chữ to hơn một bậc, dùng hết bề ngang khi cầm dọc */
+@media (min-width: 768px) and (pointer: coarse) {
+    html.ui-min-mono .rm-live { max-width: 50rem; }
+    html.ui-min-mono #question-text { font-size: calc(1.4rem * var(--rm-scale)); }
+    html.ui-min-mono #question-text:is([data-len="lg"], [data-len="xl"]) { font-size: calc(1.2rem * var(--rm-scale)); }
+    html.ui-min-mono #options-area .rm-ocard > .rm-option { min-height: 64px; padding-block: 1rem; }
+    html.ui-min-mono .rm-option .rm-otext, html.ui-min-mono .rm-option .rm-otext .rm-md { font-size: calc(1.08rem * var(--rm-scale)); }
+    html.ui-min-mono .rm-odisc .rm-hub-mini, html.ui-min-mono #notebook .rm-md { font-size: calc(1rem * var(--rm-scale)); }
+    html.ui-min-mono body.has-quiz :is(.rm-brand, #room-menu-btn), html.ui-min-mono .rm-qnav .rm-icon-btn { width: 48px; height: 48px; min-width: 48px; }
+    html.ui-min-mono #question-pill { min-height: 44px; font-size: .95rem; }
+    html.ui-min.ui-min-mono #host-bar > .rm-host-btn { height: 52px; min-height: 52px; padding: 0 1.4rem; }
+    html.ui-min.ui-min-mono #host-bar > .rm-host-btn > span:not(#_) { font-size: .95rem; }
+    html.ui-min.ui-min-mono #host-bar > .rm-host-morebtn { width: 52px; padding: 0; }
+    html.ui-min-mono .rm-menu-item, html.ui-min-mono #host-more :is(.rm-host-btn, .rm-host-chip) { min-height: 44px; }
+}
+/* màn lớn: chữ to thêm, cột rộng thêm cho đỡ lọt thỏm */
+@media (min-width: 1600px) and (pointer: fine) {
+    html.ui-min-mono .rm-live { max-width: 52rem; }
+    html.ui-min-mono #question-text { font-size: calc(1.55rem * var(--rm-scale)); }
+    html.ui-min-mono .rm-option .rm-otext, html.ui-min-mono .rm-option .rm-otext .rm-md { font-size: calc(1.08rem * var(--rm-scale)); }
+}
+
+/* ── điện thoại: không đầu trang; đáy là MỘT tấm bo góc gồm hàng chủ trì + dock, mọi nút ≥ 44px ở tầm ngón cái ── */
+@media (max-width: 767px) {
+    html.ui-min-mono body.has-quiz:not(.on-board) header.rm-bar { height: auto; padding: 0; }
+    html.ui-min-mono body.has-quiz:not(.on-board) header.rm-bar > .rm-brand { display: none !important; }
+    html.ui-min-mono .rm-live { padding-inline: .75rem; }
+    html.ui-min.ui-min-mono .rm-col-main { padding: max(1.25rem, env(safe-area-inset-top)) 0 1.5rem; }
+    html.ui-min-mono #question-text { font-size: calc(1.14rem * var(--rm-scale)); }
+    html.ui-min-mono #question-text:is([data-len="lg"], [data-len="xl"]) { font-size: calc(1.04rem * var(--rm-scale)); }
+    html.ui-min-mono #options-area.rm-opts { gap: .5rem; margin-top: 1.1rem; }
+    html.ui-min-mono #options-area .rm-ocard > .rm-option { gap: .7rem; padding: .75rem .85rem .75rem .7rem; }
+    html.ui-min-mono .rm-opts .rm-ocard > .rm-odisc { margin: .45rem .35rem .5rem 3.4rem; }
+
+    html.ui-min-mono .rm-dock { align-items: center; gap: .25rem; padding: .4rem .6rem calc(.4rem + env(safe-area-inset-bottom)); background: var(--k-0) !important; border: 0; border-radius: var(--k-r3) var(--k-r3) 0 0; box-shadow: 0 -1px 0 var(--k-3) !important; }
+    html.ui-min-mono .rm-dock-ind { display: none !important; }
+    html.ui-min-mono .rm-dock-nav { flex: 1 1 auto; justify-content: space-between; background: none !important; padding: 0; }
+    html.ui-min-mono .rm-dock-arrow { width: 48px; height: 44px; border-radius: 15px; color: var(--k) !important; background: var(--k-4) !important; box-shadow: none; }
+    html.ui-min-mono .rm-dock-count { flex: 1; color: var(--k); font-size: .88rem; font-variant-numeric: tabular-nums; }
+    html.ui-min-mono .rm-dock-count::before { background: var(--k-3); }
+    html.ui-min-mono .rm-dock-count::after { background: var(--k); }
+    html.ui-min-mono .rm-dock-btn { position: relative; flex: 0 0 52px; min-height: 44px; border-radius: 15px; color: var(--k-2) !important; background: none; box-shadow: none !important; opacity: 1; }
+    html.ui-min-mono .rm-dock-btn i { color: inherit !important; }
+    html.ui-min-mono .rm-dock-btn.is-on { color: var(--k) !important; background: var(--k-4) !important; }
+
+    /* hàng chủ trì: nằm trong luồng nên không che đề */
+    html.ui-min-mono body.has-quiz:not(.sheet-host, .on-board) #host-bar.rm-hostbar:not(.hidden) { position: static; display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; width: 100%; max-width: none; margin: 0; padding: .6rem .6rem .2rem; transform: none; border: 0; border-radius: var(--k-r3) var(--k-r3) 0 0; background: var(--k-0); box-shadow: 0 -1px 0 var(--k-3) !important; overflow: visible; }
+    html.ui-min-mono body:not(.sheet-host) #host-bar > :not(#host-show, #host-lock-answer, #host-next) { display: none !important; }
+    html.ui-min-mono body:not(.sheet-host) #host-bar > .rm-host-btn { flex-direction: row; justify-content: center; gap: .3rem; min-width: 0; min-height: 44px; padding: 0 .3rem; border-radius: 15px; background: var(--k-4) !important; color: var(--k); box-shadow: none !important; font-size: .8rem; font-weight: 600; }
+    html.ui-min-mono body:not(.sheet-host) #host-bar > .rm-host-btn i { display: none; }
+    html.ui-min-mono body:not(.sheet-host) #host-bar > .rm-host-btn span { display: inline !important; white-space: nowrap; }
+    html.ui-min-mono body:not(.sheet-host) #host-bar > .rm-host-btn.is-suggest { background: var(--k) !important; color: var(--k-0); }
+    html.ui-min-mono body.has-quiz.is-host:not(.sheet-host, .on-board) .rm-dock { border-radius: 0; box-shadow: none !important; }
+
+    /* khay: hàng gọn 2 cột (biểu tượng · chữ · công tắc) thay cho ô vuông 3 cột kèm chú thích */
+    html.ui-min-mono :is(.rm-msheet, body.sheet-host #host-bar, #side-panel, body.sheet-tools .rm-col-side) { border-radius: var(--k-r3) var(--k-r3) 0 0; box-shadow: none !important; }
+    html.ui-min-mono .rm-more-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; }
+    html.ui-min-mono .rm-more-grid button, html.ui-min-mono .rm-more-grid > .rm-mono-only { display: grid !important; grid-template-columns: 1.4rem minmax(0, 1fr) auto; align-items: center; justify-items: start; gap: .5rem; min-height: 48px; padding: .3rem .7rem; border: 0; outline: 0; border-radius: 14px; background: var(--k-4); box-shadow: none !important; }
+    html.ui-min-mono .rm-more-grid button i { margin: 0; justify-self: center; font-size: .95rem; color: var(--k-2); }
+    html.ui-min-mono .rm-more-grid button b { font-size: .8rem; text-align: left; line-height: 1.25; }
+    html.ui-min-mono .rm-more-grid button small { display: none; }
+    html.ui-min-mono .rm-more-grid button .rm-sw { position: relative; inset: auto; margin: 0; }
+    html.ui-min-mono .rm-more-cap { padding: .9rem .3rem .4rem; font-size: .74rem; letter-spacing: 0; text-transform: none; }
+    html.ui-min-mono .rm-minslide.is-sheet { background: var(--k-4); border-radius: var(--k-r2); }
+}
+
+/* ── sảnh: giữ mặt thú + emoji màu, khung chuyển sang trung tính ấm ── */
+html.ui-min.ui-min-mono #quiz-lobby { --lb-card: var(--k-0); --lb-line: var(--k-3); --lb-shadow: 0 0 0 1px var(--k-3); --lb-soft: var(--k-4); --lb-mint: var(--k); --lb-mint-2: var(--k-2); }
+html.ui-min-mono #quiz-lobby::before, html.ui-min-mono #quiz-lobby .rm-lt-table::before { display: none !important; }
+html.ui-min.ui-min-mono #quiz-lobby .rm-lt-top { background: linear-gradient(var(--k-0), var(--k-0)) padding-box, conic-gradient(from -2deg, var(--k) calc(var(--pct) * 1%), var(--k-3) 0) border-box !important; box-shadow: none !important; }
+html.ui-min.ui-min-mono #quiz-lobby .rm-lt-ring .rm-seat .rm-avatar.lg { box-shadow: 0 0 0 3px var(--k-0) !important; }
+html.ui-min.ui-min-mono #quiz-lobby .rm-lt-ring .rm-seat.is-ready .rm-avatar.lg { box-shadow: 0 0 0 3px var(--k-0), 0 0 0 5px var(--k) !important; }
+html.ui-min-mono #quiz-lobby :is(.rm-seat-name, .rm-src, .rm-lt-invite button) { box-shadow: 0 0 0 1px var(--k-3); }
+html.ui-min-mono #quiz-lobby .rm-seat-dot { background: var(--k-3); }
+html.ui-min.ui-min-mono #quiz-lobby .rm-lt-acts #start-quiz-collaboration-btn:not(#_), html.ui-min.ui-min-mono #quiz-lobby .rm-lt-acts #lobby-ready-btn:not(#_), html.ui-min-mono #rollcall .rm-cta { background: var(--k) !important; color: var(--k-0) !important; border-radius: var(--k-r2); box-shadow: none !important; }
+html.ui-min.ui-min-mono #quiz-lobby .rm-lt-acts :is(#start-quiz-collaboration-btn:disabled, #lobby-ready-btn.is-off):not(#_) { background: var(--k-4) !important; color: var(--k-2) !important; }
+html.ui-min.ui-min-mono #quiz-lobby .rm-lt-acts :is(#start-quiz-collaboration-btn, #lobby-ready-btn) i { color: inherit !important; }
+html.ui-min.ui-min-mono #quiz-lobby .rm-lt-tabs :is(.on, .is-on, .active, [aria-selected="true"], .rm-lt-ink) { background: var(--k-4) !important; box-shadow: none !important; }
+html.ui-min.ui-min-mono #quiz-lobby .rm-lt-tabs.has-ink::before { background: var(--k-4) !important; box-shadow: none !important; }
+html.ui-min.ui-min-mono #quiz-lobby .rm-step-no { background: var(--k) !important; color: var(--k-0) !important; }
+html.ui-min.ui-min-mono #quiz-lobby .rm-lib-launch { background: var(--k-0) !important; border: 1px solid var(--k-3) !important; box-shadow: none !important; }
+html.ui-min.ui-min-mono #quiz-lobby .rm-lib-launch-ic { background: var(--k) !important; color: var(--k-0) !important; box-shadow: none !important; }
+html.ui-min.ui-min-mono #quiz-lobby .rm-preset.on::before { background: var(--k); color: var(--k-0); }
+html.ui-min-mono #quiz-result .rm-pod-bar, html.ui-min-mono #quiz-result .rm-pod-bar * { color: var(--k); }
+
+/* ── phần còn lại: chat, thông báo ── */
+html.ui-min-mono .rm-msg.me .rm-bubble { background: var(--k); color: var(--k-0); }
+html.ui-min-mono :is(.rm-rc-layer, .rm-case-head, .cute-table, .rm-mm-tools, .mermaid-container svg) { filter: grayscale(1); }
+html.ui-min-mono :is(.rm-doc-link, .rm-doc-link i, .fa-book-medical) { color: var(--k); }
+html.ui-min-mono .rm-scrim { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(28, 27, 26, .34); }        /* làm mờ nền là thứ nặng nhất lúc mở khay trên điện thoại */
+html.ui-min-mono .rm-undo { top: auto; bottom: calc(5.5rem + env(safe-area-inset-bottom)); box-shadow: var(--k-lift) !important; }        /* đứng trên thanh dưới, không đè lên đề */
+@media (max-width: 767px) {
+    html.ui-min-mono .rm-undo { bottom: calc(8.5rem + env(safe-area-inset-bottom)); }
+    html.ui-min-mono body.has-quiz.is-host #m-scrim.hidden ~ #toast-container { bottom: calc(8rem + env(safe-area-inset-bottom)) !important; }
+}
+html.ui-min-mono .toast-notification { border-radius: var(--k-r2) !important; background: var(--k) !important; color: var(--k-0) !important; box-shadow: none !important; }
+html.ui-min-mono .toast-notification * { color: inherit !important; }

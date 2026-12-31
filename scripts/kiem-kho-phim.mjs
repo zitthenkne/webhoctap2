@@ -2,7 +2,7 @@
 //   GitHub Releases: Android, máy tính. GitHub Pages (phim-hoc-1..3): iPhone, iPad, Safari và dự phòng.
 //   node scripts/kiem-kho-phim.mjs [--cho]     --cho = đợi Pages đăng xong, tối đa 5 phút
 import { phimPages } from '../features/video-hoc/video-feed-core.js';
-import { SEEK_FILES, SEEK_TAG } from '../features/video-hoc/video-seek.js';
+import { GON_FILES, GON_TAG, SEEK_FILES, SEEK_TAG } from '../features/video-hoc/video-seek.js';
 
 const TOI_DA_MB = 900; // GitHub Pages cho mỗi kho 1 GB
 const res = await fetch('https://firestore.googleapis.com/v1/projects/zitthenkne/databases/(default)/documents:runQuery', {
@@ -35,8 +35,10 @@ async function hong(ds, canMp4) {
     return con;
 }
 const nhe = phim.filter((u) => !chuaNen.includes(u)).map((u) => u.replace(/\/download\/[^/]+\//, `/download/${SEEK_TAG}/`));
+const gon = [...GON_FILES].map((t) => `https://github.com/zitthenkne/webhoctap2/releases/download/${GON_TAG}/${t}-av1.mp4`);
+if (GON_FILES.size) phim.map((u) => u.split('/').pop().replace('.mp4', '')).filter((t) => !GON_FILES.has(t)).forEach((t) => loi.push(`chưa có bản gọn: ${t} (chạy: cbl.sh tua)`));
 const han = Date.now() + (process.argv.includes('--cho') ? 300_000 : 0);
-let [releases, pages] = await Promise.all([hong(nhe, false), hong(nhe.map(phimPages), true)]);
+let [releases, pages] = await Promise.all([hong([...nhe, ...gon], false), hong([...nhe, ...gon].map(phimPages), true)]);
 while (pages.length && Date.now() < han) {
     await new Promise((r) => setTimeout(r, 15000));
     pages = await hong(pages.map(([u]) => u), true);

@@ -206,7 +206,7 @@ export function initMobile() {
         if (k === 'members' || k === 'rank') return void openPanelSheet(k);
         if (k === 'invite') return void el('share-room-btn')?.click();
         if (k.startsWith('p:')) return void window.dispatchEvent(new CustomEvent('room:tool', { detail: k }));
-        if (k === 'find' || k === 'sound' || k === 'minutes' || k === 'follow' || k === 'notes' || k === 'speak' || k === 'zen' || k === 'autonext' || k === 'help') return void window.dispatchEvent(new CustomEvent('room:tool', { detail: k }));
+        if (k === 'find' || k === 'sound' || k === 'minutes' || k === 'follow' || k === 'notes' || k === 'speak' || k === 'zen' || k === 'autonext' || k === 'help' || k === 'monotalk' || k === 'leave') return void window.dispatchEvent(new CustomEvent('room:tool', { detail: k }));
         if (k === 'text') return void el('text-size-btn')?.click();
         if (k === 'theme') return void el('theme-btn')?.click();
         if (k === 'race') return void window.dispatchEvent(new CustomEvent('room:tool', { detail: 'race' }));
