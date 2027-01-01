@@ -15,7 +15,7 @@ import {
     writePresence, studyQuizId,
 } from './room-state.js';
 import { showToast, showConfirm } from '../../core/utils.js';
-import { escapeHtml, shortName, toggle, avatarStack, avatarHtml, forget, setText, setHtml, setVar, isMono, isBare } from './room-ui.js';
+import { escapeHtml, shortName, toggle, avatarStack, avatarHtml, forget, setText, setHtml, setVar, isMono, isBare, sourceHtml } from './room-ui.js';
 import { renderRankPanel, renderResults, questionStats, toggleAllStats } from './room-scoreboard.js';
 import { MARK_REASONS, getNote, setNote, getMark, setMark } from './room-study.js';
 import { renderRich, currentEditKey, renderRichMath, sanitizeHtml, isBlank } from './room-editor.js';
@@ -471,13 +471,7 @@ function renderLive() {
     if (Number(q.maxScore) > 0) addChip('', `${String(q.maxScore).replace('.', ',')} điểm`);
     // (Viên "📖 mở rộng" / "📌 ghi nhớ" đã bỏ: sổ tay bên cạnh có sẵn mục lục + đèn báo.)
     let metaHtml = chips.length ? `<span class="rm-qchips">${chips.join('')}</span>` : '';
-    if (q.source) {
-        // Nguồn hiện ĐẦY ĐỦ đường dẫn; dài thì chữ nhỏ hơn (class is-long) thay vì cắt đuôi
-        const full = String(q.source).trim();
-        metaHtml += `<span class="rm-qsrc${full.length > 70 ? ' is-long' : ''}" title="${escapeHtml(full)}">`
-            + `<i class="fas fa-book-open"></i>`
-            + `<span class="rm-qsrc-full">${escapeHtml(full)}</span></span>`;
-    }
+    metaHtml += sourceHtml(q);
     setHtml(meta, metaHtml);
     meta.classList.toggle('hidden', !metaHtml);
 

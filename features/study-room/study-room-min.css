@@ -323,7 +323,7 @@ html.ui-min-max {
 html.ui-min-max.theme-dark { --rm-desk: color-mix(in srgb, var(--rm-accent) 3%, var(--rm-surface)); --m-line: color-mix(in srgb, #fff 10%, transparent); --m-card-sh: none; }
 
 /* cất thêm */
-html.ui-min-max :is(#session-badge, #phase-chip, .rm-qsrc, .rm-otalk-me, .rm-conf, .rm-touch-edit, .rm-selfchips [data-slow], .rm-selfchips [data-explain-me], #share-room-btn span, .rm-nb-mini-sub) { display: none !important; }
+html.ui-min-max :is(#session-badge, #phase-chip, .rm-otalk-me, .rm-conf, .rm-touch-edit, .rm-selfchips [data-slow], .rm-selfchips [data-explain-me], #share-room-btn span, .rm-nb-mini-sub) { display: none !important; }
 
 /* mặt phẳng: tờ bỏ nền + bóng + bo; cột sổ tay ngăn bằng 1 đường kẻ */
 html.ui-min.ui-min-max :is(.rm-col-main, .rm-panel, .rm-hero, .rm-setup, .rm-goal-panel, .rm-log-panel) { background-color: transparent; box-shadow: none !important; border-radius: 12px !important; }
@@ -419,7 +419,6 @@ html.ui-min.ui-min-core .rm-col-main { background-color: var(--rm-surface); padd
 html.ui-min-core #question-text { font-size: calc(clamp(1.12rem, 1.4vw, 1.3rem) * var(--rm-scale)); line-height: 1.65; }
 html.ui-min-core :is(#q-track, #q-rail, #hud-opts, #presence, .rm-nb-qtext, .rm-voters, .rm-fill) { display: none !important; }
 html.ui-min.ui-min-core #phase-chip { display: inline-flex !important; color: var(--rm-ink); background: var(--mt-lav); border-radius: 8px; }
-html.ui-min.ui-min-core #q-meta .rm-qsrc { display: flex !important; }
 html.ui-min.ui-min-core .rm-qchip { display: inline-flex; }
 html.ui-min-core .rm-qchips { flex-wrap: wrap; overflow: visible; mask: none; -webkit-mask: none; padding-right: 0; gap: .2rem .65rem; }
 html.ui-min-core .rm-qsrc-full { overflow-wrap: anywhere; }
@@ -638,8 +637,8 @@ html.ui-min-mono :is(#notebook, #answer-block):empty { display: none !important;
 html.ui-min-mono .rm-flow-next > button { min-height: 48px; padding: 0 1.5rem; border: 0; border-radius: var(--k-r2); background: var(--k); color: var(--k-0); box-shadow: none; font-weight: 600; }
 
 /* giải thích chung: một thẻ trắng cùng họ với phương án */
-html.ui-min-mono body:not(.mono-talk) #quiz-live #notebook :is(.rm-nb-head, .rm-nb-mini, .rm-hub-boxhead > :not(.rm-xlabel, .rm-xdel, .flex-1), .rm-xic, .rm-why-tools),
-html.ui-min-mono body:not(.mono-talk) #quiz-live #notebook > :not([data-nb-sec="exp"]:not(.is-empty), .is-writing > [data-nb-sec="exp"], [data-nb-sec="model"], [data-nb-sec="modelexp"], [data-nb-sec="reason"]) { display: none !important; }
+html.ui-min-mono body:not(.mono-talk) #quiz-live #notebook :is(.rm-nb-head, .rm-nb-mini, .rm-hub-boxhead > :not(.rm-xlabel, .rm-xdel, .rm-bm-score, .flex-1), .rm-xic, .rm-why-tools),
+html.ui-min-mono body:not(.mono-talk) #quiz-live #notebook > :not([data-nb-sec="exp"]:not(.is-empty), .is-writing > [data-nb-sec="exp"], [data-nb-sec="model"], [data-nb-sec="modelexp"], [data-nb-sec="barem"], [data-nb-sec="reason"], [data-nb-sec="expanded"], [data-nb-sec="note"], [data-nb-sec="src"]) { display: none !important; }
 html.ui-min-mono #quiz-live #notebook { display: grid; gap: .6rem; background: none !important; border: 0 !important; box-shadow: none !important; padding: 0; margin-top: 1.25rem; }
 html.ui-min.ui-min-mono #notebook :is(.rm-hub-exp, .rm-xbox) { margin: 0; padding: 1rem 1.1rem !important; border-radius: var(--k-r2); background: var(--k-4) !important; box-shadow: none !important; }
 html.ui-min.ui-min-mono #notebook .rm-xlabel { background: none; padding: 0; font-size: .8rem !important; font-weight: 600; color: var(--k-2) !important; }
@@ -653,6 +652,9 @@ html.ui-min-mono body #quiz-live #notebook #reason-area.is-open .rm-hub-boxhead 
 html.ui-min-mono body #quiz-live #notebook #reason-area .rm-qr-tg.on { background: var(--k); color: var(--k-0); }
 html.ui-min-mono #reason-area .rm-hub-boxhead { flex-wrap: wrap; }
 html.ui-min-mono .rm-xdel { opacity: .38; }
+/* nguồn: dòng cuối dưới lời giải, để đối chiếu */
+html.ui-min-mono .rm-nb-src .rm-qsrc { margin: 0; padding: 0 1.1rem; font-size: .84rem !important; color: var(--k-2) !important; }
+html.ui-min-mono .rm-nb-src .rm-qsrc-full { font-size: inherit !important; color: inherit !important; }
 
 /* ── dưới: thanh chủ trì (máy tính, tablet) ── */
 html.ui-min.ui-min-mono #host-bar .rm-host-btn i, html.ui-min-mono .rm-host-btn i { color: inherit; }

@@ -21,7 +21,7 @@ import {
     noteOf, noteAuthorOf, optNoteOf, editorOf, extraOf, extraByOf, talkOpen, caseKeyAt, isMultiSlot, partsOf, fileQuestionAt,
 } from './room-state.js';
 import { reasonToolsHtml, reasonSig, initReason, elimListHtml, elimsOf, myElimSet, badgesHtml, expAt, storedExp } from './room-reason.js';
-import { escapeHtml, shortName, avatarHtml, avatarStack, changed, agoText, isBare, setMonoTalk, showUndo, plain, fold } from './room-ui.js';
+import { escapeHtml, shortName, avatarHtml, avatarStack, changed, agoText, isMono, isBare, setMonoTalk, showUndo, plain, fold, sourceHtml } from './room-ui.js';
 import { sessionWrite, memberWrite } from './room-texts.js';
 import { effectiveIndex, repaintOptions, answerCurrent, canAnswer, qStateOf } from './room-quiz-stage.js';
 import { renderRich, currentEditKey, isBlank, insertImagesInto, sanitizeHtml } from './room-editor.js';
@@ -362,7 +362,7 @@ export function renderNotebook(i, force = false) {
     if (inline) placeInline(nb, st.essay);
     const mineOn = hasRich(getNote(q.question));
     if (!force && !changed('nb', [i, inline, st.revealed, fresh, st.essay, s.notes?.[key], s.notesBy?.[key], s.extra?.[key], s.extraBy?.[key],
-        adding[`${i}:expanded`], adding[`${i}:note`], nbPref[i], s.parts?.[key], q.question, q.explanation, q.modelAnswer, q.expanded, q.note,
+        adding[`${i}:expanded`], adding[`${i}:note`], nbPref[i], s.parts?.[key], q.question, q.explanation, q.modelAnswer, q.expanded, q.note, q.source,
         s.fileExpOff, !!q.reasoning, mineOn, Math.floor(Date.now() / 60000),
         Object.keys(nbPref).filter(k => k.startsWith(i + ':')), reasonSig(i), st.essay ? baremSig(i) : 0])) return;
     nb.dataset.qi = String(i);
@@ -447,7 +447,8 @@ export function renderNotebook(i, force = false) {
         ${hasRich(st.modelExp) ? `<div class="rm-xbox is-file" data-nb-sec="modelexp"><div class="rm-hub-boxhead"><span class="rm-xlabel"><span class="rm-xic">💡</span>Giải thích trong file</span></div><div class="rm-md">${renderRich(st.modelExp)}</div>${more('modelexp')}</div>` : ''}
         ${expBox}
         ${st.reason === 'on' ? thinkingBoxHtml(q, fresh) : ''}
-        ${Object.keys(XF).filter(f => st.x[f].shown).map(xBox).join('')}`;
+        ${Object.keys(XF).filter(f => st.x[f].shown).map(xBox).join('')}
+        ${st.revealed && isMono() && q.source ? `<div class="rm-nb-src" data-nb-sec="src">${sourceHtml(q)}</div>` : ''}`;      // nấc khác: nguồn đã có ngay dưới đề
     nb.querySelectorAll('[data-live-edit]').forEach(n2 => { n2.dataset.empty = isBlank(n2) ? '1' : '0'; });
     renderMath(nb);
     paintThinking(q, st.revealed);          // thẻ / ghi chú trong sổ vừa vẽ lại -> nối lại dây, mũi tên, dữ kiện khoanh trong đề

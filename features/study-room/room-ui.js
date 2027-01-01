@@ -143,6 +143,14 @@ export function showUndo(text, onUndo, ms = 5500) {
     undoTimer = setTimeout(hide, ms);
 }
 
+/** Dòng nguồn của câu (đề lẫn sổ tay): hiện ĐẦY ĐỦ, đường link bấm được để đối chiếu */
+export function sourceHtml(q) {
+    const full = String(q?.source || '').trim();
+    if (!full) return '';
+    const txt = escapeHtml(full).replace(/https?:\/\/(?:[^\s<>"'&]|&amp;)+/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+    return `<span class="rm-qsrc${full.length > 70 ? ' is-long' : ''}" title="Nguồn"><i class="fas fa-book-open"></i><span class="rm-qsrc-full">${txt}</span></span>`;
+}
+
 // ---------- Gỡ thẻ HTML / bỏ dấu để tìm: một bản cho cả phòng ----------
 const stripHtml = (s) => s.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
 // Nhớ kết quả cho chuỗi dài: giải thích / ghi nhớ của cả đề được gỡ thẻ lặp đi lặp lại ở MỖI lần vẽ (đo: top 1 trong hồ sơ CPU khi cả phòng hoạt động)

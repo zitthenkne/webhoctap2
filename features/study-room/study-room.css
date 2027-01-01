@@ -385,6 +385,7 @@ textarea.rm-input { line-height: 1.6; resize: vertical; }
 .rm-qsrc.is-long { font-size: calc(.58rem * var(--rm-scale)); font-weight: 500; }
 .rm-qsrc i { flex: 0 0 auto; margin-top: .22em; opacity: .5; }
 .rm-qsrc-full { display: block; min-width: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.rm-qsrc-full a { text-decoration: underline; text-underline-offset: 2px; color: inherit; }
 
 /* ---- Cỡ chữ đề tự co theo độ dài ----
    `data-len` do `renderQuestion` đặt theo số ký tự (sm/md/lg/xl). Đề 300-400 chữ mà giữ
