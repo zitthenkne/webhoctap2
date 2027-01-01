@@ -23,9 +23,9 @@ import { computeScores, questionStats } from './room-scoreboard.js';
 import { renderRich, sanitizeHtml } from './room-editor.js';
 import { mermaidSvg, fixMermaidCode } from '../quiz/quiz-helpers.js';
 import { chatMessages } from './room-chat.js';
-import { escapeHtml } from './room-ui.js';
+import { escapeHtml, plain } from './room-ui.js';
 import { safeImgUrl } from './room-media.js';
-import { optExpFull } from './room-reason.js';
+import { optExpFull, storedExp } from './room-reason.js';
 import { gradeOf } from './room-barem.js';
 import { reasoningLines } from '../quiz/quiz-reasoning-core.js';
 
@@ -35,7 +35,6 @@ const nm = (m) => m?.displayName || 'Khách';
 const pad = (n) => String(n).padStart(2, '0');
 const hm = (ms) => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const dmy = (ms) => { const d = new Date(ms); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`; };
-const plain = (v) => String(v ?? '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
 const safeLink = (u) => /^https?:\/\/[^\s"'<>]+$/i.test(u || '') ? u : '';
 const msTime = (m) => m.createdAt?.toMillis?.() || m.createdAt?.toDate?.()?.getTime?.() || 0;
 const DIFF = { easy: '😌 dễ', ok: '😐 vừa', hard: '😵 khó' };
@@ -96,7 +95,7 @@ function collect(msgs, opt) {
             unclear: by(m => m.unclear?.['q' + i]),
             explainer: explainerOf(i), thanks: thanksOf(i).length,
             issue: issueOf(i), edited: !!editOf(i), prev: prevVoteOf(i),
-            note: noteOf(i) || (chosen !== null || s.shown?.['q' + i] ? (q.explanation || q.explain || '') : ''),
+            note: storedExp(i) || (essay && s.shown?.['q' + i] ? (q.explanation || q.explain || '') : ''),
             noteBy: noteOf(i) ? noteAuthorOf(i)?.name || '' : (q.explanation || q.explain ? 'theo file' : ''),
             optNotes: opts.map((_, k) => optExpFull(i, k, q.optionExplanations?.[k] || '')),
             chats: talkers.filter(m => m.type === 'chat' && m.qIdx === i),

@@ -11,14 +11,13 @@ import {
     room, subscribe, hasSession, questionAt, optsOf, isEssay, answerOf, myMember, isAnnounced, isAccepted,
     isShown, isBlind, refIdxOf, currentIndex, flagOf, acceptedText, argsOf,
 } from './room-state.js';
-import { escapeHtml, shortName } from './room-ui.js';
+import { escapeHtml, shortName, plain } from './room-ui.js';
 import { effectiveIndex, setViewIndex, answerCurrent, canAnswer } from './room-quiz-stage.js';
 import { questionStats } from './room-scoreboard.js';
 import { chatMessages, chatCountFor } from './room-chat.js';
 
 const el = (id) => document.getElementById(id);
 const L = (k) => String.fromCharCode(65 + k);
-const plain = (v) => String(v ?? '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
 const live = () => hasSession() && !room.session.ended;
 
 // ───────────── 1. Viên A B C D mini trên HUD ─────────────

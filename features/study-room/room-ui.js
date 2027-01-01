@@ -142,3 +142,20 @@ export function showUndo(text, onUndo, ms = 5500) {
     clearTimeout(undoTimer);
     undoTimer = setTimeout(hide, ms);
 }
+
+// ---------- Gỡ thẻ HTML / bỏ dấu để tìm: một bản cho cả phòng ----------
+const stripHtml = (s) => s.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+// Nhớ kết quả cho chuỗi dài: giải thích / ghi nhớ của cả đề được gỡ thẻ lặp đi lặp lại ở MỖI lần vẽ (đo: top 1 trong hồ sơ CPU khi cả phòng hoạt động)
+const plainMemo = new Map();
+export const plain = (v) => {
+    const s = String(v ?? '');
+    if (s.length < 48) return stripHtml(s);
+    let r = plainMemo.get(s);
+    if (r === undefined) {
+        if (plainMemo.size > 1200) plainMemo.clear();
+        r = stripHtml(s);
+        plainMemo.set(s, r);
+    }
+    return r;
+};
+export const fold = (v) => plain(v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');

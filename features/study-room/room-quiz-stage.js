@@ -8,7 +8,7 @@ import { updateDoc } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-f
 import { parseMarkdown, renderMath, stripOptionLabels, triggerConfetti } from '../quiz/quiz-helpers.js';
 import {
     room, refs, uid, canControl, hasSession, optsOf, refIdxOf, chosenOf, isAnnounced, isShown, isBlind, setState,
-    noteOf, optNoteOf, answerOf, flagOf, readyOf, unclearOf, currentIndex, isCoop, canRoam,
+    answerOf, flagOf, readyOf, unclearOf, currentIndex, isCoop, canRoam,
     questionAt, editOf, issueOf, editorOf, noteAuthorOf, whyOf, dissentOf, talkUntil, prevVoteOf,
     isEssay, doneOf, doneCount, isAccepted, isSplit, acceptedText, acceptedOf, argsOf,
     caseKeyAt, caseEditAt, caseByAt, talkOpen, partsOf,
@@ -22,7 +22,7 @@ import { renderRich, currentEditKey, renderRichMath, sanitizeHtml, isBlank } fro
 import { chatCountFor, openDiscussion, questionMsgs } from './room-chat.js';
 import { beep, haptic, jumpToUnanswered, autoNextOn, ensureConfetti, followOn } from './room-boost.js';
 import { isOnline } from './room-members.js';
-import { elimsOf } from './room-reason.js';
+import { elimsOf, saveExp, storedExp } from './room-reason.js';
 import { renderGameBar, downloadMyNotes } from './room-game.js';
 import { sessionWrite, memberWrite } from './room-texts.js';
 import { sidOf } from './room-texts-core.js';
@@ -348,7 +348,7 @@ function renderLive() {
         s.caseEdits, s.caseBy,                                        // ca lâm sàng nhóm sửa (chung cả chùm)
         allOpen ? [s.notes, s.notesBy, s.optNotes, s.issues, s.extra, s.extraBy, s.grades, s.parts]
             : [at(s.notes), at(s.notesBy), at(s.optNotes), at(s.issues), at(s.extra), at(s.extraBy), at(s.grades), at(s.parts)],
-        s.quizTitle, s.hostId, s.hostName, s.cohosts, s.questions.length, s.ended, timeUp(),
+        s.quizTitle, s.hostId, s.hostName, s.cohosts, s.questions.length, s.ended, s.fileExpOff, timeUp(),
         s.questions.map((q, k) => (isEssay(q) && doneOf(null, k) ? 1 : 0)).join(''),     // tự luận câu KHÁC vừa có bài chung -> dải câu / bản đồ / đường đua đổi màu
         editorOf(i) ? Math.floor(Date.now() / 2000) : 0,
         Object.entries(optimistic).map(([k, v]) => k + ':' + v.i),
@@ -759,11 +759,16 @@ function renderOptions(i, q, opts, mine, chosen, announced, shown, refIdx, stats
         if (picked) card.push('is-mine');          // ô mình chọn (kể cả khi đã thành xanh / đỏ) -> dấu ✓ / ✗ ở chữ cái
         if (justAnn && (isCorrect || isWrong)) card.push('is-stamp');
         if (justPick && picked) card.push('is-justpicked');
-        return `<div class="${card.join(' ')}" data-card="${idx}"${tst ? ` data-st="${tst}"` : ''}>${tagHtml}<button type="button" data-opt="${idx}" class="${cls.join(' ')}" title="${canAnswer(i) ? `Chọn ${L(idx)} (phím ${L(idx)})` : ''}">
+        // Cực hạn: một dòng chữ nhỏ dưới phương án thay cho nhãn màu — máy đáp gì · nhóm chốt gì · mình chọn gì
+        const ref = shown && refIdx === idx;
+        const cap = !shown && !announced ? '' : [
+            isCorrect ? (idx === chosen ? 'Nhóm chốt' : 'Cũng đúng') + (ref ? ', khớp đáp án của máy' : '') : ref ? 'Đáp án của máy' : '',
+            !picked ? '' : isCorrect || isRef ? 'Bạn chọn đúng' : 'Bạn chọn'].filter(Boolean).join(' · ');
+        return `<div class="${card.join(' ')}" data-card="${idx}"${ref ? ' data-ref' : ''}${tst ? ` data-st="${tst}"` : ''}>${tagHtml}<button type="button" data-opt="${idx}" class="${cls.join(' ')}" title="${canAnswer(i) ? `Chọn ${L(idx)} (phím ${L(idx)})` : ''}">
             ${showStats ? `<span class="rm-fill ${wasPct !== pct ? 'is-grow' : ''}" style="--p:${pct / 100};--from:${wasPct / 100}"></span>` : ''}
             <span class="rm-opt-edit" data-edit-opt-text="${idx}" title="Sửa nội dung phương án ${L(idx)}"><i class="fas fa-pen"></i></span>
             <span class="rm-letter">${L(idx)}</span>
-            <span class="rm-otext">
+            <span class="rm-otext"${cap ? ` data-cap="${cap}"` : ''}>
                 ${textHtml}
                 ${vh}
             </span>
@@ -1207,6 +1212,7 @@ function renderConsensus(i, stats, mine, chosen, announced) {
         const canSee = showWho && !isBlind(i);
         const seen = room.members.filter(m => isOnline(m) || typeof answerOf(m, i)?.i === 'number');
         const line = [`<b>${answered}</b>/${totalMembers} đã chọn`, note,
+            isShown(i) && !announced && refIdxOf(questionAt(i)) === null ? 'Máy chưa có đáp án câu này' : '',
             !announced && slow.length ? `⏳ ${names(slow.slice(0, 2))} xin đợi` : '',
             missing.length && missing.length < online.length && canControl() ? `<button type="button" class="rm-mates-nudge" data-nudge title="Gửi lời nhắc tới: ${names(missing)}">Nhắc ${missing.length} bạn</button>` : ''];
         const mates = seen.slice(0, 24);
@@ -1556,16 +1562,12 @@ export function initStage() {
     try { raceOff = localStorage.getItem('roomRaceOff') === '1'; } catch (e) {}
 
     // --- Sửa tại chỗ: nhận nội dung từ room-editor rồi ghi lên Firestore ---
-    const saveNote = (i, v) => sessionWrite({
-        [`notes.q${i}`]: v,
-        [`notesBy.q${i}`]: { name: myMember()?.displayName || 'Ai đó', at: Date.now() },
-    }).catch(() => {});
 
     // Nội dung ĐANG LƯU của một ô sửa ở câu i — để nối ảnh vào cuối khi ô đó không còn trên màn
     const storedOf = (key, i) => {
         const q = questionAt(i);
         if (key === 'goal') return room.roomDoc?.goal || '';
-        if (key === 'explain') return noteOf(i);
+        if (key === 'explain') return storedExp(i);
         if (key.startsWith('part:')) return partsOf(i)?.['p' + key.slice(5)] || '';
         if (key === 'note') return q ? getNote(q.question) : '';
         if (key === 'issue') return issueOf(i);
@@ -1573,12 +1575,12 @@ export function initStage() {
         if (key.startsWith('extra:')) return q?.[key.slice(6)] || '';
         if (key === 'question') return q?.question || '';
         if (key === 'case') return q?.caseText || q?.case || '';
-        if (key.startsWith('optexp:')) return optNoteOf(i, Number(key.split(':')[1]));
+        if (key.startsWith('optexp:')) return storedExp(i, Number(key.split(':')[1]));
         return null;                                   // chữ phương án: không nối ảnh kiểu này
     };
 
     window.addEventListener('room:edit', (e) => {
-        let { key, html, qi, appendHtml } = e.detail || {};
+        let { key, html, qi, appendHtml, full } = e.detail || {};
         const i = typeof qi === 'number' ? qi : effectiveIndex();
         if (appendHtml) {
             const cur = storedOf(key, i);
@@ -1593,7 +1595,7 @@ export function initStage() {
             if (!myAnswer(i)) return;
             return void memberWrite({ [`answers.q${i}.why`]: html }).catch(() => {});
         }
-        if (key === 'explain') return void saveNote(i, html);
+        if (key === 'explain') return void saveExp(i, null, html, full).catch(() => {});
         // Bài làm chung nhiều ô (answerFormat): mỗi ô một field — hai người gõ hai ô không đè nhau
         if (key.startsWith('part:')) return void sessionWrite({
             [`parts.q${i}.p${key.slice(5)}`]: html,
@@ -1620,8 +1622,7 @@ export function initStage() {
             }).catch(() => {});
         }
         if (key.startsWith('optexp:')) {
-            const k = key.split(':')[1];
-            return void sessionWrite({ [`optNotes.q${i}.o${k}`]: html }).catch(() => {});
+            return void saveExp(i, Number(key.split(':')[1]), html, full).catch(() => {});
         }
         if (key.startsWith('opttext:')) {
             const k = Number(key.split(':')[1]);

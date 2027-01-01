@@ -13,28 +13,8 @@ import { syncQuizNavPanel } from '../quiz-ui.js';
 import { applyMark, renderMarkControl, setupMarkControl, refreshMarkedPanel } from './quiz-marks.js';
 import { SR, toggleDictation, stopDictation } from './quiz-dictation.js';
 import { arrowize } from './quiz-note-md.js';
-
-// Nhãn chèn nhanh + biểu thức nhận ra nhãn ở đầu dòng (để lọc theo nhãn ở sổ ghi chú)
-export const NOTE_TAGS = [
-    { label: 'Quan trọng', snip: '⭐ ', icon: 'fa-star', re: /^⭐/ },
-    { label: 'Nhớ', snip: 'Nhớ: ', icon: 'fa-lightbulb', re: /^nhớ\s*:/ },
-    { label: 'Dễ nhầm', snip: 'Dễ nhầm với: ', icon: 'fa-triangle-exclamation', re: /^dễ nhầm(?: với)?\s*:/ },
-    { label: 'Hỏi lại', snip: 'Hỏi lại: ', icon: 'fa-circle-question', re: /^hỏi lại\s*:/ },
-    { label: 'Nguồn', snip: 'Nguồn: ', icon: 'fa-book-bookmark', re: /^nguồn\s*:/ },
-    { label: 'Cơ chế', snip: 'Cơ chế: ', icon: 'fa-brain', re: /^cơ chế\s*:/ },
-    { label: 'Chẩn đoán', snip: 'Chẩn đoán: ', icon: 'fa-magnifying-glass', re: /^chẩn đoán\s*:/ },
-    { label: 'Điều trị', snip: 'Điều trị: ', icon: 'fa-notes-medical', re: /^điều trị\s*:/ },
-    { label: 'Việc cần làm', snip: '☐ ', icon: 'fa-list-check', re: /^☐/ }
-];
-// Nhãn có trong một ghi chú (mỗi nhãn tính một lần, không phân biệt hoa thường / dấu đầu dòng)
-export function noteTagsOf(text) {
-    const found = new Set();
-    String(text || '').normalize('NFC').split('\n').forEach((raw) => {
-        const line = raw.trim().replace(/^[-•*]\s*/, '').toLowerCase();
-        NOTE_TAGS.forEach(t => { if (t.re.test(line)) found.add(t.label); });
-    });
-    return found;
-}
+import { NOTE_TAGS, noteTagsOf } from '../note-lines.js';
+export { NOTE_TAGS, noteTagsOf };
 
 // Một ghi chú → HTML (dùng ở sổ ghi chú + màn kết quả): nhãn đầu dòng in đậm, ☐/☑ thành ô tích; mọi chữ đều được thoát HTML
 const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

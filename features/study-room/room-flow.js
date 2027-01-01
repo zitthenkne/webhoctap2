@@ -1,5 +1,6 @@
 import { setSideTab, currentSideTab, renderAnswerHub } from './room-answer.js';
 import { canRoam, canControl } from './room-state.js';
+import { isMono } from './room-ui.js';
 
 let key = null;
 let lastIndex = null;
@@ -126,7 +127,8 @@ function ensureBub() {
 function bounds() {
     const size = bub.offsetWidth || 48;
     const top = Math.round(document.querySelector('header.rm-bar')?.getBoundingClientRect().bottom || 0) + 8;
-    const bottom = Math.round(byId('mobile-nav')?.getBoundingClientRect().top || innerHeight) - size - 10;
+    const host = byId('host-bar')?.getBoundingClientRect();      // Cực hạn: thanh chủ trì nằm sát trên dock — nút tròn đậu trên nó
+    const bottom = Math.round(Math.min(byId('mobile-nav')?.getBoundingClientRect().top || innerHeight, isMono() && host?.height ? host.top : Infinity)) - size - 10;
     return { size, top, bottom: Math.max(top, bottom), right: innerWidth - size - 8 };
 }
 function readPos() { try { return JSON.parse(localStorage.getItem(BUB_KEY)) || null; } catch (e) { return null; } }

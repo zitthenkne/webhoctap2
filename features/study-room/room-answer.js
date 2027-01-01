@@ -18,10 +18,10 @@ import { renderMath } from '../quiz/quiz-helpers.js';
 import {
     room, refs, uid, hasSession, questionAt, answerOf, whyOf, dissentOf, qKey, canControl, memberOf,
     isAccepted, isAnnounced, isShown, isBlind, isEssay, argsOf, myMember, betOf,
-    noteOf, noteAuthorOf, optNoteOf, editorOf, extraOf, extraByOf, talkOpen, caseKeyAt, isMultiSlot, partsOf,
+    noteOf, noteAuthorOf, optNoteOf, editorOf, extraOf, extraByOf, talkOpen, caseKeyAt, isMultiSlot, partsOf, fileQuestionAt,
 } from './room-state.js';
-import { reasonToolsHtml, reasonSig, initReason, elimListHtml, elimsOf, myElimSet, badgesHtml, fileLost } from './room-reason.js';
-import { escapeHtml, shortName, avatarHtml, avatarStack, changed, agoText, isBare, setMonoTalk } from './room-ui.js';
+import { reasonToolsHtml, reasonSig, initReason, elimListHtml, elimsOf, myElimSet, badgesHtml, expAt, storedExp } from './room-reason.js';
+import { escapeHtml, shortName, avatarHtml, avatarStack, changed, agoText, isBare, setMonoTalk, showUndo, plain, fold } from './room-ui.js';
 import { sessionWrite, memberWrite } from './room-texts.js';
 import { effectiveIndex, repaintOptions, answerCurrent, canAnswer, qStateOf } from './room-quiz-stage.js';
 import { renderRich, currentEditKey, isBlank, insertImagesInto, sanitizeHtml } from './room-editor.js';
@@ -32,24 +32,11 @@ import { baremHtml, baremSig, initBarem, gradeOf } from './room-barem.js';
 import { formatOf, remapFields } from '../quiz/quiz-essay-core.js';
 import { formatEditorHtml, wireFormatEditor, readFormatEditor } from '../quiz/essay-format-editor.js';
 import { hasThinking, thinkingBoxHtml, thinkingPlainHtml, paintThinking } from './room-thinking.js';
+import { decorate } from './room-deco.js';
 const num2 = (n) => String(Math.round(n * 100) / 100).replace('.', ',');       // điểm kiểu Việt: 1,5
 
 const el = (id) => document.getElementById(id);
 const L = (k) => String.fromCharCode(65 + k);
-const stripHtml = (s) => s.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
-// Nhớ kết quả cho chuỗi dài: giải thích / ghi nhớ của cả đề được gỡ thẻ lặp đi lặp lại ở MỖI lần vẽ (đo: top 1 trong hồ sơ CPU khi cả phòng hoạt động)
-const plainMemo = new Map();
-const plain = (v) => {
-    const s = String(v ?? '');
-    if (s.length < 48) return stripHtml(s);
-    let r = plainMemo.get(s);
-    if (r === undefined) {
-        if (plainMemo.size > 1200) plainMemo.clear();
-        r = stripHtml(s);
-        plainMemo.set(s, r);
-    }
-    return r;
-};
 // Có nội dung = có chữ HOẶC có ảnh (lý do chỉ là một tấm ảnh chụp sách vẫn là lý do)
 const hasRich = (v) => !!plain(v) || /<img/i.test(String(v || ''));
 const nameOf = (m, n = 14) => escapeHtml(shortName(m?.displayName || 'Khách', n));
@@ -204,11 +191,35 @@ function slotsHtml(i, q) {
 // LUỒNG BÀN LUẬN CỦA CÂU (#answer-block, cột chính): "💬 n ý kiến về câu này" xổ ra luồng nhận xét +
 // tin chat/ảnh/tài liệu gắn câu, ô gõ có 🖼 📚. Câu tự luận: BÀI LÀM CHUNG nằm ở đây (là phần làm bài).
 // Giải thích · Mở rộng · Ghi nhớ (bản 27) nằm ở SỔ TAY (#notebook, renderNotebook) — cột phải khi màn rộng.
+/** Cực hạn: MỘT hàng để viết giải thích chung của câu / của từng phương án. Có chấm = đã có người viết. */
+function explainRow(box, i, q) {
+    const n = (q.options || []).length;
+    let row = box.querySelector(':scope > .rm-xrow');
+    if (row?.dataset.n !== String(n)) {
+        delete box.dataset.qi;
+        box.innerHTML = `<div class="rm-xrow" data-n="${n}" role="group" aria-label="Ghi giải thích"><span><i class="fas fa-pen" aria-hidden="true"></i>Ghi giải thích</span>
+            <button type="button" data-oexp-q title="Giải thích chung cho câu này (phím E)">Cả câu</button>${Array.from({ length: n }, (_, k) =>
+            `<button type="button" data-oexp-add="${k}" title="Vì sao ${L(k)} đúng / sai">${L(k)}</button>`).join('')}</div>`;
+        row = box.firstElementChild;
+    }
+    // Chỉ bật / tắt dấu chấm: dựng lại nút giữa lúc ngón tay đang chạm là mất cú bấm
+    row.querySelectorAll('button').forEach((b, k) => b.classList.toggle('has', hasRich(storedExp(i, k ? k - 1 : null))));
+}
+/** Mở ô giải thích chung của câu ngay dưới phương án rồi đặt con trỏ vào. */
+export function writeExplain(i) {
+    if (isEssay(questionAt(i))) return focusHub();
+    expOpen[`${i}:q`] = true;
+    renderNotebook(i, true);
+    const n = document.querySelector('#notebook [data-live-edit="explain"]');
+    n?.focus({ preventScroll: true });
+    n?.scrollIntoView({ block: 'center' });
+}
+
 export function renderAnswerHub(i, force = false) {
     const box = el('answer-block');
     const q = questionAt(i);
     if (!box || !q) return;
-    if (isBare() && !isEssay(q)) return void box.replaceChildren();      // Cực hạn: bàn luận đang cất -> khỏi dựng
+    if (isBare() && !isEssay(q)) return void explainRow(box, i, q);      // Cực hạn: bàn luận đang cất -> chỉ còn hàng "Ghi giải thích"
     markSeen(i);
     const ek = currentEditKey() || '';
     const typingHere = box.contains(document.activeElement)
@@ -275,6 +286,19 @@ export function renderAnswerHub(i, force = false) {
     renderMath(box);
 }
 
+// Xoá nhanh một phần lời giải (ai cũng sửa được thì ai cũng xoá được) — xoá ngay, có thanh Hoàn tác. sec = exp | oexp<k> | expanded | note | reason
+const delBtn = (sec) => `<button type="button" class="rm-xdel" data-exp-del="${sec}" title="Xoá phần này" aria-label="Xoá phần này"><i class="fas fa-trash-can"></i></button>`;
+function deleteExp(i, sec) {
+    const s = room.session, k = /^oexp(\d+)$/.exec(sec)?.[1], ex = extraOf(i) || {};
+    const twin = sec === 'exp' ? `notes.q${i}` : k ? `optNotes.q${i}.o${k}` : '';            // phần nhóm viết trước khi lộ đáp án nằm chung khối
+    const had = sec === 'exp' ? s.notes?.[qKey(i)] : k ? optNoteOf(i, k) : '';
+    if (k) delete expOpen[`${i}:${k}`];
+    if (document.activeElement?.closest?.('[data-live-edit]')) document.activeElement.blur();
+    const put = (v, t) => sessionWrite({ [`extra.q${i}.${sec}`]: v, ...(twin ? { [twin]: t } : {}) }).catch(() => showToast('Chưa xoá được — thử lại nhé.', 'error'));
+    put(sec === 'reason' ? false : '', '');
+    showUndo('Đã xoá', () => put(ex[sec] ?? null, had || ''));
+}
+
 // ---------- SỔ TAY CÂU NÀY (bản 27) ----------
 // Giải thích · 📖 Mở rộng · 📌 Ghi nhớ (+ 📝 ghi chú của tôi ngay dưới). Máy tính rộng: cột phải, DÍNH theo
 // khi cuộn và tự cuộn riêng -> vừa làm bài vừa đọc giải thích, khỏi kéo lên kéo xuống. Màn hẹp: nằm trong
@@ -291,7 +315,7 @@ const NB_SEC = { exp: { ic: '💡', label: 'Giải thích' }, reason: { ic: '�
 function nbState(i) {
     const q = questionAt(i);
     const s = room.session;
-    const fileQ = s.questions?.[i] || {};
+    const fileQ = fileQuestionAt(i) || {};
     const essay = isEssay(q);
     const revealed = isAnnounced(i) || isShown(i);
     const note = noteOf(i);
@@ -303,10 +327,10 @@ function nbState(i) {
         const shown = adding[`${i}:${f}`] || (own(f) ? hasRich(ex[f]) : revealed && hasRich(fileQ[f]));
         x[f] = { shown, own: own(f), lock: !shown && !own(f) && hasRich(fileQ[f]), html: q[f] || '' };
     });
-    const expHtml = essay ? '' : (hasRich(note) ? note : (revealed ? fileExp : ''));
+    const expHtml = essay ? '' : revealed ? expAt(i) : note;
     return {
         q, essay, revealed, x,
-        exp: { html: expHtml, fromFile: !essay && !hasRich(note) && revealed && hasRich(fileExp), lock: !essay && !revealed && !hasRich(note) && hasRich(fileExp) },
+        exp: { html: expHtml, fromFile: !essay && !hasRich(note) && revealed && hasRich(fileExp) && !own('exp'), lock: !essay && !revealed && !hasRich(note) && hasRich(fileExp) },
         model: essay && isShown(i) ? (q.modelAnswer || q.explanation || '') : '',
         // Tự luận có cả đáp án mẫu lẫn giải thích: giải thích từng bị nuốt mất (chỉ hiện 1 trong 2)
         modelExp: essay && isShown(i) && q.modelAnswer ? (q.explanation || '') : '',
@@ -320,7 +344,9 @@ export function renderNotebook(i, force = false) {
     const nb = el('notebook');
     const q = questionAt(i);
     if (!nb || !q) return;
-    if (isBare() && !isShown(i)) return void nb.replaceChildren();
+    const writing = isBare() && !!expOpen[`${i}:q`];                        // Cực hạn: vừa bấm "Cả câu" ở hàng Ghi giải thích
+    nb.classList.toggle('is-writing', writing);
+    if (isBare() && !isShown(i) && !writing) return void nb.replaceChildren();
     initBarem(effectiveIndex);
     renderAllNotes();                       // số trên thẻ "Cả đề" (+ danh sách nếu đang mở) — câu khác đổi cũng cập nhật
     const ek = currentEditKey() || '';
@@ -337,7 +363,7 @@ export function renderNotebook(i, force = false) {
     const mineOn = hasRich(getNote(q.question));
     if (!force && !changed('nb', [i, inline, st.revealed, fresh, st.essay, s.notes?.[key], s.notesBy?.[key], s.extra?.[key], s.extraBy?.[key],
         adding[`${i}:expanded`], adding[`${i}:note`], nbPref[i], s.parts?.[key], q.question, q.explanation, q.modelAnswer, q.expanded, q.note,
-        s.questions?.[i]?.expanded, s.questions?.[i]?.note, mineOn, Math.floor(Date.now() / 60000),
+        s.fileExpOff, !!q.reasoning, mineOn, Math.floor(Date.now() / 60000),
         Object.keys(nbPref).filter(k => k.startsWith(i + ':')), reasonSig(i), st.essay ? baremSig(i) : 0])) return;
     nb.dataset.qi = String(i);
     if (fresh) setTimeout(() => renderNotebook(effectiveIndex()), Math.max(0, freshUntil[i] - Date.now()) + 60);
@@ -345,7 +371,7 @@ export function renderNotebook(i, force = false) {
     const has = !!hasRich(st.exp.html) || Object.values(st.x).some(v => v.shown) || !!hasRich(st.model) || st.barem || st.reason === 'on';
     const locks = [st.exp.lock, ...Object.values(st.x).map(v => v.lock), st.reason === 'lock'].filter(Boolean).length;
     // Màn hẹp, chưa có gì để đọc: gập thành 1 dòng (khỏi chèn một khung trống giữa đề và bàn luận)
-    if (inline && !has && !nbPref[i]) {
+    if (inline && !has && !nbPref[i] && !writing) {
         nb.classList.add('is-mini');
         nb.innerHTML = `<button type="button" class="rm-nb-mini" data-nb-open>
             <span class="rm-xic">📒</span><b>Sổ tay câu này</b><span class="rm-nb-mini-sub">giải thích · mở rộng · ghi nhớ</span>
@@ -371,13 +397,6 @@ export function renderNotebook(i, force = false) {
 
     const author = noteAuthorOf(i);
     const more = (sec) => `<button type="button" class="rm-nb-more hidden" data-nb-more="${sec}">Xem thêm <i class="fas fa-chevron-down"></i></button>`;
-    // Nhóm viết giải thích TRƯỚC khi lộ đáp án -> lời giải trong file từng bị che mất. Nay hiện riêng + gộp 1 chạm.
-    const fileExp = q.explanation || q.explain || '';
-    const lostFile = !st.essay && st.revealed && fileLost(noteOf(i), fileExp) ? `<details class="rm-filexp">
-        <summary>📄 Lời giải trong file <span>chưa có trong giải thích nhóm</span></summary>
-        <div class="rm-md">${renderRich(fileExp)}</div>
-        <button type="button" class="rm-rf-add" data-rf-merge>⤵ Gộp vào giải thích</button>
-    </details>` : '';
     const expBox = st.essay ? '' : `<div class="rm-hub-exp ${hasRich(st.exp.html) ? '' : 'is-empty'} ${fresh && st.exp.fromFile ? 'is-fresh' : ''}" data-live-wrap data-nb-sec="exp">
         <div class="rm-hub-boxhead">
             <span class="rm-xlabel"><span class="rm-xic">💡</span>Giải thích</span>
@@ -385,12 +404,12 @@ export function renderNotebook(i, force = false) {
             <span class="flex-1"></span>
             ${st.exp.fromFile ? '<span class="rm-hint">theo file · bấm đúp để sửa</span>'
                 : author ? `<span class="rm-hint">${escapeHtml(shortName(author.name || '', 14))} · ${agoText(author.at)}</span>` : ''}
+            ${st.revealed && hasRich(st.exp.html) ? delBtn('exp') : ''}
         </div>
         ${st.exp.lock ? '<p class="rm-nb-lock">🔒 Lời giải của file mở khi chủ trì bấm <b>Hiện đáp án</b> — cả nhóm cứ viết trước.</p>' : ''}
-        <div class="rm-md rm-hub-editor" contenteditable="true" data-live-edit="explain"
+        <div class="rm-md rm-hub-editor" contenteditable="true" data-live-edit="explain" data-full="${st.revealed ? 1 : 0}"
              data-placeholder="Cả nhóm cùng viết: suy luận, mẹo nhớ, dẫn chứng…">${renderRich(st.exp.html)}</div>
         ${reasonToolsHtml(i, 'explain', st.exp.html)}
-        ${lostFile}
         ${more('exp')}
     </div>`;
     const xBox = (f) => {
@@ -402,6 +421,7 @@ export function renderNotebook(i, force = false) {
                 <span data-live-status></span>
                 <span class="flex-1"></span>
                 <span class="rm-hint">${!v.own ? 'theo file · bấm đúp để sửa' : by ? `${escapeHtml(shortName(by.name || '', 14))} · ${agoText(by.at)}` : ''}</span>
+                ${st.revealed && hasRich(v.html) ? delBtn(f) : ''}
             </div>
             <div class="rm-md rm-xedit" contenteditable="true" data-live-edit="extra:${f}" data-placeholder="${XF[f].ph}">${renderRich(v.html)}</div>
             ${more(f)}
@@ -430,7 +450,7 @@ export function renderNotebook(i, force = false) {
         ${Object.keys(XF).filter(f => st.x[f].shown).map(xBox).join('')}`;
     nb.querySelectorAll('[data-live-edit]').forEach(n2 => { n2.dataset.empty = isBlank(n2) ? '1' : '0'; });
     renderMath(nb);
-    if (st.reason) paintThinking(q, st.revealed);      // đánh dấu vé dữ kiện không tìm thấy trong đề (thẻ vừa vẽ lại)
+    paintThinking(q, st.revealed);          // thẻ / ghi chú trong sổ vừa vẽ lại -> nối lại dây, mũi tên, dữ kiện khoanh trong đề
     // Nội dung dài: gập bớt kèm "Xem thêm" (đỡ phải cuộn cả cột) — bấm vào ô để sửa thì tự bung
     requestAnimationFrame(() => nb.querySelectorAll('[data-nb-sec]').forEach(sec => {
         const body = sec.querySelector('.rm-md');
@@ -510,6 +530,7 @@ export function gotoNotebook(sec = 'exp', focus = true) {
     const q = questionAt(i);
     const nb = el('notebook');
     if (!nb || !q) return;
+    if (isBare() && sec === 'exp' && focus && !isEssay(q)) return void writeExplain(i);
     if (isBare()) setMonoTalk(true);
     if (document.body.classList.contains('nb-rail')) toggleNotebookRail(false);
     if (sec === 'exp' && isEssay(q)) {
@@ -611,9 +632,10 @@ function placeNotebook() {
     if (sideH) side.style.setProperty('--rm-side-h', `${sideH}px`);
     if (hb) {
         if (or) {
-            hb.style.left = `${mr.left + mr.width / 2 - or.left}px`;
-            hb.style.maxWidth = `${mr.width - 16}px`;
-        } else { hb.style.left = ''; hb.style.maxWidth = ''; }
+            const x = `${mr.left + mr.width / 2 - or.left}px`, w = `${mr.width - 16}px`;
+            hb.style.left = x; hb.style.maxWidth = w;
+            hb.style.setProperty('--hb-x', x); hb.style.setProperty('--hb-w', w);      // bản đầy đủ ≥1024px: thanh ngang (study-room-layout.css)
+        } else ['left', 'max-width', '--hb-x', '--hb-w'].forEach(k => hb.style.removeProperty(k));
     }
     if (was !== wide && hasSession()) renderNotebook(effectiveIndex(), true);
 }
@@ -624,7 +646,6 @@ function placeNotebook() {
 let sideTab = 'q';
 let allFilter = 'all';
 let allQuery = '';
-const fold = (v) => plain(v).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
 const ALL_FILTERS = [['all', 'Tất cả'], ['pick', '○ Chưa chọn'], ['wrong', '✗ Chọn trật'], ['group', '👥 Nhóm đã viết'],
     ['mine', '📝 Ghi chú của tôi'], ['todo', '✏ Chưa có giải thích']];
 const ALL_TEST = {
@@ -904,6 +925,7 @@ export function renderOptionTalk(i, force = false) {
     area.querySelectorAll('[data-live-edit]').forEach(n => { if (n.closest('[data-odisc]')) n.dataset.empty = isBlank(n) ? '1' : '0'; });
     area.querySelectorAll('[data-cinput]').forEach(n => { n.value = drafts[`${i}:${n.dataset.cinput}`] || ''; paintStance(n); });
     slots.forEach(slot => { if (slot.innerHTML) renderMath(slot); });
+    decorate();
 }
 
 function talkHtml(i, q, k, people, args, open, revealed, mineA, t) {
@@ -911,7 +933,7 @@ function talkHtml(i, q, k, people, args, open, revealed, mineA, t) {
     const cm = args.filter(a => a.o === k && visible(i, a));
     const hidden = open ? 0 : args.filter(a => a.o === k && a.uid !== uid()).length;
     const note = optNoteOf(i, k);
-    const exp = note || (revealed && q.optionExplanations?.[k]) || '';
+    const exp = revealed ? expAt(i, k) : note;
     const ok = isAccepted(i, k);
     const mine = mineA?.i === k;
     const said = (m) => { const a = answerOf(m, i); return hasRich(whyOf(m, i)) || (typeof a.from === 'number' && a.from !== a.i) || dissentOf(m, i); };
@@ -934,12 +956,13 @@ function talkHtml(i, q, k, people, args, open, revealed, mineA, t) {
         ? `<button type="button" class="rm-oexp-add" data-oexp-add="${k}" title="Ai cũng viết được — cả nhóm cùng thấy">✏️ Viết giải thích ${L(k)}</button>`
         : `<div class="rm-otalk-exp ${inline ? 'is-inline' : ''}" data-live-wrap>
         ${inline ? '' : `<span class="rm-label">Giải thích ${L(k)}</span>`}<span data-live-status></span>
-        <div class="rm-md rm-hub-mini" contenteditable="true" data-live-edit="optexp:${k}"
+        ${revealed && hasRich(exp) ? delBtn('oexp' + k) : ''}
+        <div class="rm-md rm-hub-mini" contenteditable="true" data-live-edit="optexp:${k}" data-full="${revealed ? 1 : 0}"
              data-placeholder="${inline ? `✏ Vì sao ${L(k)} đúng / sai — ai cũng sửa được` : `Vì sao ${L(k)} đúng / sai — ai cũng sửa được`}">${renderRich(exp)}</div>
     </div>`;
     const from = mine && typeof mineA.from === 'number' && mineA.from !== mineA.i ? mineA.from : null;
     const differ = mine && isAnnounced(i) && !ok;
-    if (isBare()) return revealed && hasRich(exp) ? expBox(true) : '';       // Cực hạn: chỉ lời giải thích đã viết
+    if (isBare()) return (revealed && hasRich(exp)) || expOpen[`${i}:${k}`] ? expBox(true) : '';       // Cực hạn: lời giải thích đã viết, hoặc ô đang mở để viết
     // Độ chắc: gộp "Chắc chắn / Chỉ đoán" (thanh cá nhân cũ) + "cược ×1 ×2 ×3" (thanh trò chơi cũ)
     // thành MỘT dãy ngay trên ô mình chọn — hai nút cũ cùng nói một chuyện: mình tự tin tới đâu.
     const bet = mine ? betOf(myMember(), i) : 1;
@@ -1287,10 +1310,16 @@ export function initAnswerHub() {
     // Khay dưới ô đáp án: vẽ lại CẢ ô (số phiếu có thể đã đổi trong lúc gõ — xem chốt chặn ở renderOptions).
     on('focusout', (e) => {
         const root = e.currentTarget;
+        // Cực hạn: viết xong ô "Cả câu" mà đáp án chưa lộ (hoặc bỏ trống) -> cất lại, hàng Ghi giải thích giữ dấu chấm
+        if (e.target.dataset?.liveEdit === 'explain' && isBare()) {
+            const n = effectiveIndex();
+            delete expOpen[`${n}:q`];
+            return void setTimeout(() => { if (!root.contains(document.activeElement)) { renderNotebook(n, true); renderAnswerHub(n); } }, 150);
+        }
         if (!e.target.closest?.('[data-cinput]') && !e.target.closest?.('[data-odisc] [data-live-edit]')) return;
         // Bấm ✏️ rồi bỏ đó không viết gì -> về lại nút gọn
         const ox = /^optexp:(\d+)$/.exec(e.target.dataset?.liveEdit || '');
-        if (ox && isBlank(e.target)) delete expOpen[`${effectiveIndex()}:${ox[1]}`];
+        if (ox && (isBlank(e.target) || (isBare() && !isShown(effectiveIndex())))) delete expOpen[`${effectiveIndex()}:${ox[1]}`];
         setTimeout(() => {
             if (root.contains(document.activeElement)) return;
             if (root === box) renderAnswerHub(effectiveIndex(), true);
@@ -1336,11 +1365,14 @@ export function initAnswerHub() {
             paintTray(i, slot);
             return void inputOf(slot)?.focus({ preventScroll: true });
         }
+        if (b('[data-oexp-q]')) return void writeExplain(i);
         if ((x = b('[data-oexp-add]'))) {
             const k = Number(x.dataset.oexpAdd);
             expOpen[`${i}:${k}`] = true;
             renderOptionTalk(i, true);
-            return void document.querySelector(`#options-area [data-live-edit="optexp:${k}"]`)?.focus();
+            const n = document.querySelector(`#options-area [data-live-edit="optexp:${k}"]`);
+            n?.focus({ preventScroll: !!isBare() });
+            return void (isBare() && n?.scrollIntoView({ block: 'center' }));
         }
         // --- Sổ tay ---
         if ((x = b('[data-nb-go]'))) return void gotoNotebook(x.dataset.nbGo);
@@ -1357,10 +1389,15 @@ export function initAnswerHub() {
         }
         if ((x = b('[data-xadd]'))) return void gotoNotebook(x.dataset.xadd);
         if (b('[data-hub-doc]')) return void el('chat-doc-btn')?.click();
-        if (b('[data-rf-merge]')) {
-            const q = questionAt(i);
-            return void window.dispatchEvent(new CustomEvent('room:edit', { detail: { key: 'explain', qi: i, appendHtml: '<hr>' + renderRich(q.explanation || q.explain || '') } }));
-        }   // hộp trích tài liệu, gắn vào câu đang xem
+        if ((x = b('[data-qr-open]'))) {
+            try { localStorage.setItem('quiz_reason_folded', x.getAttribute('aria-expanded') === 'true' ? '1' : '0'); } catch (err) {}
+            return void renderNotebook(i, true);
+        }
+        if ((x = b('[data-qr-pref]'))) {                        // công tắc thẻ Hướng tư duy, nhớ chung với trang làm bài
+            try { localStorage.setItem('quiz_reason_' + x.dataset.qrPref, x.classList.contains('on') ? '0' : '1'); } catch (err) {}
+            return void renderNotebook(i, true);
+        }
+        if ((x = b('[data-exp-del]'))) return void deleteExp(i, x.dataset.expDel);
         if (b('[data-like], [data-toexp]') && chatMsgAction(e)) return;
         if ((x = b('[data-otalk]'))) {
             const k = slotKey(x.dataset.otalk);

@@ -96,6 +96,19 @@
         nhan();
     });
 
+    // Lướt Video Học: bấm từ trang chủ / thanh bên thì phải có tài khoản. Trang video KHÔNG chặn — ai được gửi link vẫn xem thử được.
+    function chanVideo(e) {
+        var a = e.target.closest && e.target.closest('a[href*="video-hoc/video-hoc.html"]');
+        if (!a || e.button > 1) return;
+        try { if (localStorage.getItem('lastAuthUser')) return; } catch (err) {}      // đã đăng nhập (core/auth-session.js): mở ngay
+        e.preventDefault();
+        if (!onIndex) { location.href = root + 'index.html?next=' + encodeURIComponent(a.href); return; }      // đăng nhập xong tự vào video
+        import(root + 'core/require-login.js').then(function (m) { return m.requireLogin('Lướt Video Học'); })
+            .then(function (ok) { if (ok) location.href = a.href; }).catch(function () {});
+    }
+    document.addEventListener('click', chanVideo, true);
+    document.addEventListener('auxclick', chanVideo, true);      // bấm chuột giữa mở tab mới
+
     // Ổ khoá nhỏ ở lối vào tính năng tài khoản chưa được admin mở (core/features.js) — việc phụ, nạp sau khi trang tải xong
     function khoa() { import(root + 'core/features.js').then(function (m) { m.watchNav(); }).catch(function () {}); }
     if (document.readyState === 'complete') setTimeout(khoa, 300);

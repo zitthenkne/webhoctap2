@@ -7,16 +7,14 @@ import { createRequire } from 'node:module';
 
 const playwright = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const browserType = playwright[process.env.ANNOTATION_BROWSER || 'chromium'];
-const source = (await readFile(new URL('../page/quiz-annotations.js', import.meta.url), 'utf8'))
-    .replace(/^import .*;\r?$/gm, '').replace(/^export /gm, '');
-const css = (await readFile(new URL('../md-chung.css', import.meta.url), 'utf8')) + (await readFile(new URL('../quiz-stationery.css', import.meta.url), 'utf8'));
+const strip = async (f) => (await readFile(new URL(f, import.meta.url), 'utf8')).replace(/^import .*;\r?$/gm, '').replace(/^export /gm, '');
+const source = await strip('../note-lines.js') + '\n' + await strip('../page/quiz-annotations.js');
+const css = (await readFile(new URL('../md-chung.css', import.meta.url), 'utf8')) + (await readFile(new URL('../quiz-stationery.css', import.meta.url), 'utf8')) + (await readFile(new URL('../note-lines.css', import.meta.url), 'utf8'));
 const mdSource = (await readFile(new URL('../page/quiz-note-md.js', import.meta.url), 'utf8')).replace(/^export /gm, '');
-const notesSource = await readFile(new URL('../page/quiz-notes-panel.js', import.meta.url), 'utf8');
-const noteTags = notesSource.slice(notesSource.indexOf('export const NOTE_TAGS'), notesSource.indexOf('// Một ghi chú → HTML')).replace(/^export /gm, '');
 const stub = `const state={questions:[{question:'fixture'}],currentIndex:0,quizData:{id:'test'}};
 const studyKeys=()=>({annot:'test-annotations',annotDel:'test-del'}),pushStudyToCloud=()=>{};
 const noteTextHtml=v=>v.replaceAll('<','&lt;');
-const noteCount=()=>0,syncQuizNavPanel=()=>{},showQuestion=()=>{};` + noteTags + mdSource;
+const noteCount=()=>0,syncQuizNavPanel=()=>{},showQuestion=()=>{};` + mdSource;
 const toastStub = `const showToast=(...args)=>(window.annotationErrors ||= []).push(args);`;
 const phrase = (id, text, note, grp) => `<span class="quiz-annot annot-note" data-annot-id="${id}" data-note="${note}"${grp ? ` data-annot-grp="${grp}"` : ''}>${text}</span>`;
 const balancedNote = 'cái này dùng để hạ huyết áp nhưng vô tình làm lượng máu đến bánh nhau giảm -> nếu dùng thì dùng loại uống phóng thích nhanh để hạ áp từ từ kiểm soát được tốc độ';

@@ -13,8 +13,8 @@
 import { addDoc, updateDoc, onSnapshot, query, orderBy, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { showToast } from '../../core/utils.js';
 import { renderMath } from '../quiz/quiz-helpers.js';
-import { sessionWrite } from './room-texts.js';
-import { room, refs, uid, canControl, hasSession, myMember, answerOf, chosenOf, noteOf, questionAt, isAccepted } from './room-state.js';
+import { saveExp, storedExp } from './room-reason.js';
+import { room, refs, uid, canControl, hasSession, myMember, answerOf, chosenOf, questionAt, isAccepted } from './room-state.js';
 // Mỗi người đang ở một câu khác nhau -> gắn thẻ theo câu NGƯỜI GỬI đang xem
 import { effectiveIndex, renderQuiz } from './room-quiz-stage.js';
 import { avatarHtml, escapeHtml, shortName, changed, agoText } from './room-ui.js';
@@ -312,12 +312,8 @@ function targetIndex(m) { return typeof m.qIdx === 'number' ? m.qIdx : effective
 
 /** Nối một đoạn HTML vào GIẢI THÍCH CHUNG của câu i (dùng cả ở bàn tròn, bài tự luận). */
 export async function appendToExplain(i, html) {
-    const cur = noteOf(i);
-    const next = sanitizeHtml((cur ? renderRich(cur) : '') + html);
-    await sessionWrite({
-        [`notes.q${i}`]: next,
-        [`notesBy.q${i}`]: { name: myName(), at: Date.now() },
-    });
+    const cur = storedExp(i);
+    await saveExp(i, null, sanitizeHtml((cur ? renderRich(cur) : '') + html));
 }
 
 async function toExplain(m) {

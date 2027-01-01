@@ -8,8 +8,9 @@ import { isSpeaking } from '../quiz/page/quiz-voice.js';
 import { showToast } from '../../core/utils.js';
 import { effectiveIndex, setViewIndex, toggleRace, raceHidden } from './room-quiz-stage.js';
 import { focusHub, gotoNotebook, toggleNotebookRail } from './room-answer.js';
-import { escapeHtml, isMono, isBare, setMonoTalk } from './room-ui.js';
+import { escapeHtml, isMono, isBare, setMonoTalk, plain, fold } from './room-ui.js';
 import { runPersonalTool } from './room-personal.js';
+import { decorate } from './room-deco.js';
 
 const el = (id) => document.getElementById(id);
 const isTyping = (t) => !!(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable));
@@ -120,6 +121,7 @@ export const notesInlineOn = () => { try { return localStorage.getItem(NOTES_KEY
 function paintNotes() {
     const on = notesInlineOn();
     document.body.classList.toggle('rm-notes-off', !on);
+    decorate();
     const m = el('notes-sub');
     if (m) m.textContent = on ? 'hiện cạnh chữ' : 'chỉ còn bong bóng';
     paintToolStates();
@@ -365,8 +367,7 @@ function openHelp(tab) {
 
 // ---------------- Tìm nhanh câu hỏi (Ctrl+K) ----------------
 let findPick = 0;
-const plain = (s) => String(s || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-export const fold = (s) => plain(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+export { fold };
 
 // Bản 63: tìm cả trong ĐÁP ÁN và tên ca lâm sàng (nhớ cụm trong phương án nhưng quên câu), lọc Chưa chọn / Đã chốt,
 // gõ số câu thì câu đó lên đầu, không còn cắt âm thầm ở 60 câu.

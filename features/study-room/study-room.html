@@ -60,6 +60,7 @@
     <link rel="stylesheet" href="tailwind-phong.css">
     <link rel="stylesheet" href="study-room-layout.css">
     <link rel="stylesheet" href="../quiz/md-chung.css">   <!-- chữ đậm/nghiêng, bảng, sơ đồ: DÙNG CHUNG với trang làm bài riêng -->
+    <link rel="stylesheet" href="../quiz/note-lines.css">   <!-- ghi chú + mũi tên, quét dữ kiện: DÙNG CHUNG với trang làm bài -->
     <link rel="stylesheet" href="study-room-min.css">   <!-- chế độ "Giao diện tinh gọn": mọi luật nằm dưới html.ui-min, không bật thì không có tác dụng -->
     <link rel="stylesheet" href="study-room-flow.css">
     <link rel="stylesheet" href="study-room-lobby.css">
@@ -600,6 +601,7 @@
                 <button id="host-minutes" class="rm-host-btn is-sec" title="Biên bản buổi học — xuất PDF / Markdown"><i class="fas fa-file-arrow-down"></i><span>Biên bản</span><small>xuất PDF / Markdown</small></button>
                 <button id="host-save" class="rm-host-btn is-sec" title="Lưu bộ đề (kèm giải thích cả nhóm vừa viết)"><i class="fas fa-floppy-disk"></i><span>Lưu đề</span><small>bản mới kèm giải thích của nhóm</small></button>
                 <button id="host-autosave" class="rm-host-btn is-sec" aria-pressed="true" title="Tự lưu bộ đề vào thư viện khi đang làm: nhóm chốt đáp án / viết giải thích / bài làm chung tới đâu, bộ đề cập nhật tới đó (bộ đề gốc không bị đụng)"><i class="fas fa-cloud-arrow-up"></i><span>Tự lưu</span><small>bật · nhóm chốt / sửa là bộ đề tự cập nhật</small></button>
+                <button type="button" data-fileexp hidden class="rm-host-btn is-sec" title="Cả đề: bỏ lời giải có sẵn trong file, giữ phần nhóm đã viết hoặc đã sửa"><i class="fas fa-trash-can"></i><span>Xoá lời giải máy</span><small>cả đề · giữ phần nhóm viết</small></button>
                 <button id="host-end" class="rm-host-btn is-sec is-end" title="Kết thúc phiên"><i class="fas fa-flag-checkered"></i><span>Kết thúc</span><small>sang màn tổng kết</small></button>
             </div>
         </div>

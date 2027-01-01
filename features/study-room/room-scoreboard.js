@@ -349,6 +349,7 @@ export function renderResults() {
             ${canControl() ? `
                 <button id="result-review-btn" class="rm-ghost-btn"><i class="fas fa-rotate-left"></i>Tạo đề ôn từ câu sai</button>
                 <button id="result-save-btn" class="rm-cta rm-solid-btn"><i class="fas fa-floppy-disk"></i>Lưu bộ đề vào thư viện</button>
+                <button type="button" data-fileexp hidden class="rm-ghost-btn" title="Cả đề: bỏ lời giải có sẵn trong file, giữ phần nhóm đã viết hoặc đã sửa"><i class="fas fa-trash-can"></i> <span>Xoá lời giải máy</span></button>
                 <button id="result-again-btn" class="rm-ghost-btn"><i class="fas fa-rotate-right"></i>Làm lại từ câu 1</button>
                 <button id="result-close-btn" class="rm-ghost-btn">Đóng phiên</button>
             ` : `<p class="text-xs text-muted">Chờ chủ trì mở phiên tiếp theo.</p>`}

@@ -331,11 +331,13 @@ body:not(.has-quiz) :is(#qt-scratch, #qt-calc) { display: none !important; }
 html .rm-notebook :is(.rm-md, .rm-xedit) { font-size: calc(1rem * var(--rm-scale)); line-height: 1.8; }
 /* bảng HTML dán từ Excel / chèn tay (renderRich gắn .cute-table, không có khung .table-responsive) -> chính <table> làm khung */
 html .rm-page .cute-table:not(.table-responsive > .cute-table) {
-    display: block; width: max-content; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain;
+    display: block; width: max-content !important; min-width: 0; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain;
     margin: .9rem 0 !important; border-radius: 1.1rem !important; background: var(--surface-card) !important;
     border: 2px solid color-mix(in srgb, var(--hue-peach) 38%, transparent) !important;
     box-shadow: 0 3px 0 color-mix(in srgb, var(--hue-peach) 26%, transparent) !important;
 }
+html .rm-page .table-responsive { width: fit-content; max-width: 100%; }        /* khung ôm vừa bảng, không chừa nửa phải trống */
+html .rm-page .table-responsive > .cute-table { display: table; width: auto !important; min-width: 0; }
 html .rm-page .cute-table :is(td, th) p { margin: 0; }
 /* sơ đồ của phòng đã có nút ⤢ / Sửa góc phải -> bỏ nhãn "Phóng to" của trang riêng cho khỏi chồng */
 html .rm-page .mermaid-container.rm-mm:has(> .rm-mm-tools)::after { display: none !important; }

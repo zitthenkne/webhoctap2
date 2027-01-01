@@ -1035,7 +1035,7 @@ const AUTO_KEY = 'roomAutoSave';
 const autoOn = () => { try { return localStorage.getItem(AUTO_KEY) !== '0'; } catch (e) { return true; } };
 const auto = { t: 0, first: 0, sig: '', busy: false, fail: false, sid: '', at: 0 };
 const TOUCH = ['chosen', 'notes', 'parts', 'edits', 'optNotes', 'extra', 'caseEdits', 'issues'];
-const touched = (s) => TOUCH.some(k => Object.values(s[k] || {}).some(v => v != null && v !== ''));
+const touched = (s) => !!s.fileExpOff || TOUCH.some(k => Object.values(s[k] || {}).some(v => v != null && v !== ''));
 function autoMine(s) {
     if (!s?.questions?.length || !loggedIn() || !autoOn() || auto.fail || takeoutBlocked(s)) return false;
     if (s.savedBy) return s.savedBy === uid() && !!s.savedQuizId;
@@ -1073,7 +1073,7 @@ async function autoSaveNow(force = false) {
                 copiedFrom: s.sourceQuizId || null,     // luật copyAllowed
             });
             await updateDoc(refs.session(), { savedQuizId: id, savedBy: uid(), savedTitle: title }).catch(() => {});
-            showToast(`💾 Đang tự lưu vào thư viện: "${title}" — nhóm chốt / sửa tới đâu bộ đề cập nhật tới đó.`, 'success', 4200);
+            showToast('💾 Đang tự lưu vào thư viện của bạn.', 'success', 2600);
         }
         auto.sig = sig;
         auto.at = Date.now();
@@ -1102,6 +1102,21 @@ function paintSaveBtns() {
         if (small) small.textContent = !on ? 'tắt — chỉ lưu khi bấm Lưu đề' : auto.fail ? 'tạm dừng (lỗi) — bấm Lưu đề' : 'bật · nhóm chốt / sửa là bộ đề tự cập nhật';
     }
 }
+// Lời giải của máy (file): xoá hết / lấy lại cho cả đề. Chữ nhóm đã viết hoặc đã sửa vẫn giữ nguyên; bộ đề gốc không bị đụng.
+const hasFileExp = (s) => (s?.questions || []).some(q => q.explanation || q.explain || q.optionExplanations?.some(Boolean) || q.expanded || q.note || q.reasoning);
+function setFileExpOff(off) {
+    updateDoc(refs.session(), { fileExpOff: off }).then(() => off && showUndo('Đã xoá hết lời giải của máy', () => setFileExpOff(false), 8000))
+        .catch(() => showToast('Chưa xoá được — thử lại nhé.', 'error'));
+}
+function paintFileExp() {
+    const s = room.session, off = !!s?.fileExpOff;
+    document.querySelectorAll('[data-fileexp]').forEach(b => {
+        b.hidden = !s || !isHost() || !hasFileExp(s);
+        b.querySelector('span').textContent = off ? 'Lấy lại lời giải máy' : 'Xoá lời giải máy';
+    });
+}
+subscribe(paintFileExp);
+document.addEventListener('click', (e) => { if (e.target.closest('[data-fileexp]')) setFileExpOff(!room.session?.fileExpOff); });
 function toggleAutoSave() {
     const on = !autoOn();
     try { localStorage.setItem(AUTO_KEY, on ? '1' : '0'); } catch (e) {}
@@ -1200,7 +1215,7 @@ function onKey(e) {
     }
     else if (e.key.toLowerCase() === 's') showAnswer();
     else if (e.key.toLowerCase() === 'n') nextQuestion();
-    else if (e.key.toLowerCase() === 'g') setFocusHere();
+    else if (e.key.toLowerCase() === 'g' && !e.defaultPrevented) setFocusHere();       // G đang mở bước suy luận (quiz-reasoning.js) thì thôi
     else if (e.key.toLowerCase() === 'l' && !isCoop()) setLocked(!s.locked);
     else if (e.key.toLowerCase() === 't' && !isCoop()) cycleTimer();
 }
@@ -1483,7 +1498,8 @@ function initHostMore() {
 }
 
 // Bản 46: máy tính ≥1024px thanh chủ trì là CỘT DỌC ở hông trái (CSS) -> bong bóng / menu mở sang PHẢI nút
-export const hostSide = () => window.matchMedia('(min-width: 1024px)').matches && !isMono();     // Cực hạn: thanh nằm đáy -> menu mở lên trên
+// Thanh dọc bên trái chỉ còn ở nấc Vừa / Tối đa / Cốt lõi; bản đầy đủ và Cực hạn: thanh nằm đáy -> menu mở lên trên
+export const hostSide = () => window.matchMedia('(min-width: 1024px)').matches && document.documentElement.classList.contains('ui-min') && !isMono();
 
 let coachKey = '';
 let coachTimer = 0;

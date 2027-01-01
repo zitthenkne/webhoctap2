@@ -7,10 +7,11 @@ import { showToast } from '../../core/utils.js';
 import {
     room, refs, uid, canControl, hasSession, isAnnounced, currentIndex, answerOf,
     teamOn, teamOf, buzzOn, buzzOf, isBlind, spotlightOf, thanksOf, explainerOf,
-    questionAt, optsOf, chosenOf, noteOf, markOf, flagOf, qKey,
+    questionAt, optsOf, chosenOf, markOf, flagOf, qKey,
     isAccepted, isEssay, doneOf,
 } from './room-state.js';
 import { escapeHtml, shortName, avatarHtml, changed, isMono } from './room-ui.js';
+import { storedExp } from './room-reason.js';
 import { linhVatHtml } from '../../core/linh-vat.js';
 import { effectiveIndex } from './room-quiz-stage.js';
 import { beep, haptic, ensureConfetti } from './room-boost.js';
@@ -239,8 +240,8 @@ export function downloadMyNotes() {
         const a = answerOf(my, i);
         lines.push(`## Câu ${i + 1}. ${String(q.question || '').replace(/<[^>]*>/g, ' ').trim()}`);
         opts.forEach((o, k) => lines.push(`- ${L(k)}. ${String(o).replace(/<[^>]*>/g, ' ').trim()}${isAccepted(i, k) ? '  ← nhóm chốt' : ''}${a?.i === k ? '  ← bạn chọn' : ''}`));
-        const note = noteOf(i);
-        if (note) lines.push('', `**Giải thích của nhóm:** ${String(note).replace(/<[^>]*>/g, ' ').trim()}`);
+        const note = storedExp(i);
+        if (note) lines.push('', `**Giải thích:** ${String(note).replace(/<[^>]*>/g, ' ').trim()}`);
         const mine = getNote(q.question);
         if (mine) lines.push('', `**Ghi chú của bạn:** ${String(mine).replace(/<[^>]*>/g, ' ').trim()}`);
         lines.push('');

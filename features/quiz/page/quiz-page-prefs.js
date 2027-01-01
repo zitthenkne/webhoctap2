@@ -4,6 +4,8 @@
 // Tách từ quiz-page.js — logic giữ nguyên.
 
 import { sfx, getSound } from './quiz-sound.js';
+import { scrollBehaviorFor } from '../quiz-reasoning-core.js';
+export { scrollBehaviorFor };
 export { sfx, getSound };   // chỗ gọi cũ vẫn import từ file này
 
 export function getTheme()   { try { return localStorage.getItem('quiz_theme') || 'light'; } catch (e) { return 'light'; } }
@@ -54,14 +56,4 @@ export function scrollQuizTo(y) {
     } catch (e) { try { window.scrollTo(0, y); } catch (_) {} }
 }
 
-// Cuộn mượt CHỈ khi dùng chuột. Trên máy cảm ứng (iPad/iPhone) WebKit khóa luôn thao tác kéo của người dùng trong lúc
-// một hoạt ảnh cuộn đang chạy, và có lúc kẹt nếu nội dung đổi giữa chừng (thẻ giải thích vừa bung ra) -> trang "đứng",
-// nút vẫn bấm được. Cảm ứng nhảy thẳng tới chỗ cần (nhanh hơn và không bao giờ kẹt).
-export function scrollBehaviorFor() {
-    try {
-        const mq = (q) => window.matchMedia && window.matchMedia(q).matches;
-        if (mq('(prefers-reduced-motion: reduce)') || mq('(pointer: coarse)')) return 'auto';
-    } catch (e) { }
-    return 'smooth';
-}
 export function scrollQuizToTop() { scrollQuizTo(0); }

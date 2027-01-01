@@ -10,6 +10,7 @@
 import { showToast } from '../../core/utils.js';
 import { showUndo } from './room-ui.js';
 import { effectiveIndex } from './room-quiz-stage.js';
+import { decorate, undecorate } from './room-deco.js';
 
 const MAX_WORDS = 10;
 const MAX_QUOTE = 160;                         // cụm được ghi chú: chữ, không phải cả đoạn
@@ -26,6 +27,7 @@ export function closeNoteEditor() {
     ed.off();
     ed.box.remove();
     ed = null;
+    decorate();
 }
 
 /** Vị trí (số ký tự) của một điểm (container, offset) tính từ đầu chữ của ô. */
@@ -104,8 +106,11 @@ export function openNoteForSelection(node, range) {
 export function openNoteForSpan(span) {
     const node = span?.closest?.('[data-live-edit]');
     if (!node) return;
+    const rect = span.getBoundingClientRect(), at = offsetIn(node, span, 0);
+    undecorate(node);                          // hàng mũi tên có thể đã cắt đôi cụm từ -> gỡ rồi tìm lại đúng thẻ
+    span = [...node.querySelectorAll('span[data-note]')].find(s => { const a = offsetIn(node, s, 0); return at >= a && at < a + s.textContent.length; }) || span;
     openEditor({ mode: 'edit', node, key: node.dataset.liveEdit, span, text: span.textContent.replace(/\s+/g, ' ').trim(),
-        note: span.getAttribute('data-note') || '', rect: span.getBoundingClientRect() });
+        note: span.getAttribute('data-note') || '', rect });
 }
 
 // Ô đang ghi chú có thể bị vẽ lại: chỉ tìm lại theo khoá khi VẪN ở đúng câu (khoá như "explain" câu nào cũng có)
@@ -193,6 +198,7 @@ function findSpan(ctx) {
 function save() {
     if (!ed) return;
     const { input, ctx } = ed;
+    undecorate(nodeOf(ctx));
     const note = input.value.trim().replace(/\s+/g, ' ');
     if (wordCount(note) > MAX_WORDS) return;       // phải NGẮN: hiện thẳng cạnh chữ
     if (ctx.mode === 'edit') {
@@ -223,6 +229,7 @@ function save() {
 function remove() {
     if (!ed) return;
     const { ctx } = ed;
+    undecorate(nodeOf(ctx));
     if (ctx.mode === 'edit') {
         const sp = findSpan(ctx);
         if (sp) {
@@ -241,6 +248,7 @@ function remove() {
 /** Hoàn tác xóa: bọc lại đúng cụm chữ (dò lại gần chỗ cũ nếu người khác vừa sửa ô). */
 function restore(node, { raw, note, start, key, qi }) {
     const n = nodeOf({ node }, key, qi);
+    undecorate(n);
     if (!n || !raw || !note) return void showToast('Không khôi phục được ghi chú — ô đã đổi.', 'info', 2600);
     const full = n.textContent;
     let at = start;
@@ -249,6 +257,7 @@ function restore(node, { raw, note, start, key, qi }) {
     if (!sp) return void showToast('Không khôi phục được ghi chú — chữ đã bị sửa.', 'info', 2600);
     pulse(sp);
     fireInput(n);
+    decorate();
 }
 
 /** Chip vừa lưu bật ra như dán nhãn (class tự gỡ sau hoạt ảnh). */

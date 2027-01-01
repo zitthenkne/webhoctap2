@@ -253,8 +253,20 @@ export function caseKeyOf(q) {
 export const caseKeyAt = (i) => caseKeyOf(room.session?.questions?.[i]);
 export const caseEditAt = (i) => { const k = caseKeyAt(i); return (k && room.session?.caseEdits?.[k]) || null; };
 export const caseByAt = (i) => { const k = caseKeyAt(i); return (k && room.session?.caseBy?.[k]) || null; };
+// Câu trong FILE. Chủ trì bấm "Xoá lời giải máy" (session.fileExpOff) -> coi như file không có lời giải; tự luận giữ đáp án mẫu.
+const bareMemo = new WeakMap();
+export function fileQuestionAt(i) {
+    const q = room.session?.questions?.[i] || null;
+    if (!q || !room.session.fileExpOff) return q;
+    if (!bareMemo.has(q)) {
+        const { explanation, explain, optionExplanations, expanded, note, reasoning, ...rest } = q;
+        if (isEssay(q) && !q.modelAnswer && explanation) rest.explanation = explanation;     // giải thích đang đóng vai đáp án mẫu
+        bareMemo.set(q, rest);
+    }
+    return bareMemo.get(q);
+}
 export function questionAt(i) {
-    const base = room.session?.questions?.[i] || null;
+    const base = fileQuestionAt(i);
     if (!base) return null;
     const e = editOf(i);
     const x = extraOf(i);
@@ -265,7 +277,17 @@ export function questionAt(i) {
         if (typeof c.text === 'string' && c.text.trim()) merged.caseText = c.text;
         if (typeof c.title === 'string') merged.caseTitle = c.title;
     }
-    if (x) ['expanded', 'note'].forEach(f => { if (typeof x[f] === 'string') merged[f] = x[f]; });
+    if (x) {
+        ['expanded', 'note'].forEach(f => { if (typeof x[f] === 'string') merged[f] = x[f]; });
+        // Đáp án đã lộ thì nhóm sửa THẲNG lời giải của máy: exp = cả câu, oexp<k> = từng phương án ('' = đã xoá), reason false = bỏ hướng tư duy
+        if (typeof x.exp === 'string') { merged.explanation = x.exp; merged.explain = ''; }
+        const own = Object.keys(x).filter(f => /^oexp\d+$/.test(f) && typeof x[f] === 'string');
+        if (own.length) {
+            merged.optionExplanations = optsOf(base).map((_, k) => base.optionExplanations?.[k] || '');
+            own.forEach(f => { merged.optionExplanations[+f.slice(4)] = x[f]; });
+        }
+        if (x.reason === false) merged.reasoning = null;
+    }
     if (!e) return merged;
     if (typeof e.question === 'string' && e.question.trim()) merged.question = e.question;
     if ('answerFormat' in e) merged.answerFormat = e.answerFormat;      // nhóm đặt lại các ô trả lời (room-answer)

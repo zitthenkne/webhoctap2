@@ -6,13 +6,7 @@
 import { studyKeys, scheduleCloudPush, syncPullStudy } from '../quiz/quiz-study-store.js';
 import { room, uid, studyQuizId, subscribe, setState, hasSession } from './room-state.js';
 
-// Bản sao gọn của MARK_REASONS trong features/quiz/quiz-state.js (nguồn gốc ở đó).
-export const MARK_REASONS = {
-    hard: { label: 'Khó, quay lại sau', short: 'Khó', icon: 'fa-dumbbell', color: '#ef4444', bg: '#fee2e2', text: '#b91c1c' },
-    doubt: { label: 'Tranh cãi đáp án', short: 'Tranh cãi', icon: 'fa-scale-balanced', color: '#f59e0b', bg: '#fef3c7', text: '#b45309' },
-    interesting: { label: 'Hay, để dành xem lại', short: 'Hay', icon: 'fa-star', color: '#a855f7', bg: '#f3e8ff', text: '#7e22ce' },
-    review: { label: 'Cần ôn lại', short: 'Ôn lại', icon: 'fa-rotate', color: '#3b82f6', bg: '#dbeafe', text: '#1d4ed8' },
-};
+export { MARK_REASONS } from '../quiz/quiz-study-store.js';
 
 const readMap = (key) => { try { return JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch (e) { return {}; } };
 const writeMap = (key, obj) => { try { localStorage.setItem(key, JSON.stringify(obj || {})); } catch (e) {} };

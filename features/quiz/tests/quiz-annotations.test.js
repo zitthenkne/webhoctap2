@@ -4,11 +4,11 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 // Chạy đúng helper của module trình duyệt, thay các import giao diện / cloud bằng stub.
-const source = readFileSync(new URL('../page/quiz-annotations.js', import.meta.url), 'utf8')
-    .replace(/^import .*;\r?$/gm, '').replace(/^export /gm, '');
+const source = ['../note-lines.js', '../page/quiz-annotations.js'].map(f => readFileSync(new URL(f, import.meta.url), 'utf8')
+    .replace(/^import .*;\r?$/gm, '').replace(/^export /gm, '')).join('\n');
 const storage = new Map();
 const ctx = vm.createContext({
-    NOTE_TAGS: [], state: { quizData: { id: 'test' } },
+    state: { quizData: { id: 'test' } },
     studyKeys: () => ({ annot: 'annotations' }), pushStudyToCloud() {},
     localStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v) }
 });

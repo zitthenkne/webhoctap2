@@ -9,6 +9,7 @@
 // contenteditable. Mỗi lần gõ (chờ 400ms cho êm) file này bắn sự kiện
 // window 'room:edit' kèm {key, html} — sân khấu bắt lấy rồi ghi lên Firestore.
 import { parseMarkdown, renderMath, configureMermaid, svgFigureHtml, SVG_MAX, widgetBoxHtml, WIDGET_MAX } from '../quiz/quiz-helpers.js';
+import { decorate, undecorate, phraseOfRow } from './room-deco.js';
 import { showToast } from '../../core/utils.js';
 import { uploadImage, imageFilesOf, safeImgUrl, warnIfTemp } from './room-media.js';
 import { effectiveIndex } from './room-quiz-stage.js';
@@ -191,6 +192,7 @@ export const diagramHtml = (code) => `<div class="${MM_BOX}"><div class="mermaid
 export function sanitizeHtml(html) {
     const box = document.createElement('div');
     box.innerHTML = String(html || '');
+    undecorate(box);                                    // mũi tên ghi chú + dữ kiện khoanh chỉ là lớp vẽ
     unrenderMath(box);
     unrenderDiagrams(box);
     unrenderSvgs(box);
@@ -377,7 +379,7 @@ function saveNow(node) {
     const html = sanitizeHtml(node.innerHTML);
     if (node.dataset.lastSaved === html) return;
     node.dataset.lastSaved = html;
-    fire(key, html);
+    fire(key, html, { full: node.dataset.full === '1' });      // ô đang hiện cả lời giải của máy -> lưu là sửa thẳng bản đó
     flashSaved(node);
 }
 
@@ -451,6 +453,7 @@ function applyCommand(cmd) {
     if (!sel || sel.rangeCount === 0) return;
     const node = editNodeOf(sel.anchorNode) || editNodeOf(sel.focusNode);
     if (!node) return;
+    undecorate(node);
     if (cmd === 'note') {
         if (!NOTE_OK.test(node.dataset.liveEdit || '')) return;
         const range = sel.getRangeAt(0).cloneRange();
@@ -514,6 +517,7 @@ export function initInlineEdit() {
         const node = e.target.closest?.('[data-live-edit]');
         editingKey = node ? node.dataset.liveEdit : null;
         if (!node) return;
+        undecorate(node);
         node.classList.add('is-editing');                 // tiêu điểm quay lại ô (vd. về từ tab khác) = vẫn đang sửa
         node.dataset.lastSaved = sanitizeHtml(node.innerHTML);
         showMathSource(node);
@@ -527,7 +531,7 @@ export function initInlineEdit() {
         editingKey = null;
         setTimeout(hideToolbar, 120);
         // rời ô: $…$ vẽ lại thành công thức (nếu tiêu điểm chưa quay lại chính ô này — vd. bấm nút thanh công cụ)
-        setTimeout(() => { if (!node.contains(document.activeElement)) renderRichMath(node); }, 0);
+        setTimeout(() => { if (!node.contains(document.activeElement)) renderRichMath(node); decorate(); }, 0);
     });
     initDiagrams();
 
@@ -648,9 +652,10 @@ export function initInlineEdit() {
 
     // Bấm vào chip ghi chú (cạnh cụm từ) -> sửa / xóa ghi chú. Bấm vào CHỮ của cụm từ vẫn là đặt con trỏ gõ như thường.
     document.addEventListener('click', (e) => {
-        const sp = e.target.closest?.('span[data-note]');
+        const row = e.target.closest?.('.an-line');
+        const sp = row ? phraseOfRow(row) : e.target.closest?.('span[data-note]:not(.qr-tip)');
         if (!sp || !sp.closest('[data-live-edit]') || !window.getSelection().isCollapsed) return;
-        if (!onNoteChip(sp, e.clientX, e.clientY)) return;
+        if (!row && !onNoteChip(sp, e.clientX, e.clientY)) return;
         e.preventDefault(); e.stopPropagation();
         loadNotes().then(m => m.openNoteForSpan(sp)).catch(() => showToast('Không mở được khung ghi chú — kiểm tra mạng.', 'error'));
     }, true);
@@ -692,7 +697,7 @@ function initDoubleToEdit() {
         sel.addRange(r);
     }
     function arm(node, x, y) {
-        const was = pointRange(x, y);               // đo TRƯỚC khi ô đổi (công thức hiện lại mã)
+        const was = undecorate(node, pointRange(x, y));   // đo TRƯỚC khi ô đổi (gỡ hàng ghi chú, công thức hiện lại mã)
         node.classList.add('is-editing');
         armedAt = Date.now();
         nativeFocus.call(node, { preventScroll: true });

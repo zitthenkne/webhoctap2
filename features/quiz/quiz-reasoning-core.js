@@ -132,3 +132,32 @@ export function reasoningLines(q) {
         goal: [rs.goal, ans && `đáp án ${ans}`].filter(Boolean).join(' — '),
     };
 }
+
+// Cuộn mượt CHỈ khi dùng chuột. Trên máy cảm ứng (iPad/iPhone) WebKit khóa luôn thao tác kéo của người dùng trong lúc
+// một hoạt ảnh cuộn đang chạy, và có lúc kẹt nếu nội dung đổi giữa chừng (thẻ giải thích vừa bung ra) -> trang "đứng",
+// nút vẫn bấm được. Cảm ứng nhảy thẳng tới chỗ cần (nhanh hơn và không bao giờ kẹt).
+export function scrollBehaviorFor() {
+    try {
+        const mq = (q) => window.matchMedia && window.matchMedia(q).matches;
+        if (mq('(prefers-reduced-motion: reduce)') || mq('(pointer: coarse)')) return 'auto';
+    } catch (e) { }
+    return 'smooth';
+}
+
+// Công tắc nhớ trên máy, chung cho trang làm bài và phòng đánh đề
+export const LS = { marks: 'quiz_reason_marks', notes: 'quiz_reason_notes', step: 'quiz_reason_step', fx: 'quiz_reason_fx', fold: 'quiz_reason_folded' };
+export const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+export const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
+export const reasonPrefs = {
+    marks: () => lsGet(LS.marks) !== '0',    // tô dữ kiện trong đề — mặc định bật
+    notes: () => lsGet(LS.notes) !== '0',    // gợi ý viết tay + mũi tên cạnh dữ kiện đã tô — mặc định bật
+    step: () => lsGet(LS.step) === '1',      // mở chuỗi suy luận từng bước — mặc định tắt
+    fx: () => lsGet(LS.fx) !== '0',          // hiệu ứng quét — mặc định bật
+    folded: () => lsGet(LS.fold) === '1',
+};
+export const STEPPER = `<div class="qr-stepper">
+        <button type="button" class="qr-next" data-qr="next"><i class="fas fa-forward-step"></i> Mở bước tiếp <kbd class="kbd-key">G</kbd></button>
+        <span class="qr-prog" aria-live="polite"></span>
+        <button type="button" class="qr-link" data-qr="all">Hiện hết</button>
+        <button type="button" class="qr-link" data-qr="reset" hidden><i class="fas fa-rotate-left"></i> Tự suy lại từ đầu</button>
+    </div>`;

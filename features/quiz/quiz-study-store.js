@@ -38,6 +38,16 @@ import { doc, getDoc, serverTimestamp, deleteField } from "https://www.gstatic.c
 // Ghi không treo khi mất mạng (xem core/offline-write.js)
 import { setDocQ as setDoc } from "../../core/offline-write.js";
 
+// Các loại lý do đánh dấu câu hỏi (dùng chung: trang làm bài, màn tổng kết, phòng học nhóm).
+// Thứ tự khai báo cũng là thứ tự hiển thị trong menu / bộ lọc.
+export const MARK_REASONS = {
+    // Tông pastel KHÔNG trùng nghĩa đúng/sai/đang chọn (đỏ/xanh lá/xanh dương) của trang làm bài
+    hard:        { label: 'Khó, quay lại làm sau', short: 'Khó',       icon: 'fa-dumbbell',        color: '#F08A4B', bg: '#FFE8D9', text: '#A34A12' },
+    doubt:       { label: 'Tranh cãi đáp án',       short: 'Tranh cãi', icon: 'fa-scale-balanced',  color: '#E0A91A', bg: '#FFF3CC', text: '#8C6500' },
+    interesting: { label: 'Hay, để dành xem lại',   short: 'Hay',       icon: 'fa-star',            color: '#9D7FE8', bg: '#EFE9FD', text: '#6A4FB8' },
+    review:      { label: 'Cần ôn lại',             short: 'Ôn lại',    icon: 'fa-rotate',          color: '#F27BA8', bg: '#FFE3EE', text: '#B23A6C' },
+};
+
 // ----- Khóa localStorage -----
 export function studyKeys(quizId) {
     const id = quizId || 'default_quiz';

@@ -10,19 +10,18 @@
 // Dữ liệu form: members/{uid}.rf.q<i>.<mech|elim|src|tip> (điền sẵn khi mở lại). Khối trong ô gõ là một
 // <div> cấp 1 bắt đầu bằng nhãn "🔬 Cơ chế" … -> tìm đúng khối đó để thay.
 import { updateDoc } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
-import { memberWrite } from './room-texts.js';
+import { memberWrite, sessionWrite } from './room-texts.js';
 import { showToast } from '../../core/utils.js';
 import { stripOptionLabels } from '../quiz/quiz-helpers.js';
 import {
     room, refs, uid, qKey, questionAt, optsOf, myMember, answerOf, whyOf, noteOf, optNoteOf,
-    isShown, isAnnounced, acceptedOf, extraOf, talkOpen,
+    isShown, isAnnounced, acceptedOf, extraOf, talkOpen, isEssay,
 } from './room-state.js';
-import { escapeHtml, shortName, avatarHtml } from './room-ui.js';
+import { escapeHtml, shortName, avatarHtml, plain } from './room-ui.js';
 import { renderRich, sanitizeHtml, renderRichMath, saveNode, isBlank } from './room-editor.js';
 
 const L = (k) => String.fromCharCode(65 + k);
 const esc = escapeHtml;
-const plain = (v) => String(v ?? '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
 const hasText = (v) => !!plain(v) || /<img/i.test(String(v || ''));
 
 export const RF = {
@@ -74,8 +73,20 @@ export function mergeExp(note, file) {
     const head = plain(renderRich(file)).slice(0, 60);
     return plain(renderRich(note)).includes(head) ? note : renderRich(note) + '<hr>' + renderRich(file);
 }
-/** Lời giải trong file có còn nằm trong giải thích nhóm không (để hiện khối "📄 Lời giải trong file"). */
-export const fileLost = (note, file) => hasText(note) && hasText(file) && !plain(renderRich(note)).includes(plain(renderRich(file)).slice(0, 60));
+/** Giải thích MỘT KHỐI khi đáp án đã lộ = nhóm viết trước ⊕ lời giải của máy. k = null: cả câu, số: phương án k. */
+export function expAt(i, k = null) {
+    const q = questionAt(i);
+    return k === null ? mergeExp(noteOf(i), q?.explanation || q?.explain || '') : mergeExp(optNoteOf(i, k), q?.optionExplanations?.[k] || '');
+}
+/** Lưu giải thích. full = ô đang hiện cả khối (đáp án đã lộ) -> ghi đè thẳng lời giải của máy, khỏi giữ hai bản song song. */
+export function saveExp(i, k, html, full = isShown(i) && !isEssay(questionAt(i))) {
+    const by = { name: myMember()?.displayName || 'Ai đó', at: Date.now() };
+    if (k === null) return sessionWrite(full ? { [`extra.q${i}.exp`]: html, [`notes.q${i}`]: '', [`notesBy.q${i}`]: by }
+        : { [`notes.q${i}`]: html, [`notesBy.q${i}`]: by });
+    return sessionWrite(full ? { [`extra.q${i}.oexp${k}`]: html, [`optNotes.q${i}.o${k}`]: '' } : { [`optNotes.q${i}.o${k}`]: html });
+}
+/** Chữ đang lưu trong ô giải thích (đúng thứ người dùng thấy). */
+export const storedExp = (i, k = null) => isShown(i) && !isEssay(questionAt(i)) ? expAt(i, k) : k === null ? noteOf(i) : optNoteOf(i, k);
 /** Giải thích 1 phương án khi LƯU ĐỀ / BIÊN BẢN = giải thích (nhóm ⊕ file) + lý do loại trừ của cả nhóm. */
 export function optExpFull(i, k, file) {
     const base = mergeExp(optNoteOf(i, k), file || '');
@@ -241,9 +252,8 @@ function blockHtml(t, d, i) {
 
 /** Nội dung ĐANG LƯU của ô (khi ô không còn trên màn). */
 function storedOf(key, i) {
-    const q = questionAt(i);
     if (key === 'why') return whyOf(myMember(), i);
-    if (key === 'explain') return noteOf(i) || (isShown(i) ? (q?.explanation || q?.explain || '') : '');
+    if (key === 'explain') return storedExp(i);
     return '';
 }
 const editorOf = (key) => document.querySelector(`${key === 'why' ? '#options-area' : '#notebook'} [data-live-edit="${key}"]`);

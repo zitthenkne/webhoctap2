@@ -1,0 +1,490 @@
+/* ============================================================
+   note-lines.css — GHI CHÚ VIẾT TAY + MŨI TÊN dưới cụm từ (note-lines.js) và QUÉT DỮ KIỆN & HƯỚNG TƯ DUY (page/quiz-reasoning.js).
+   DÙNG CHUNG: trang làm bài (nạp ngay sau quiz-stationery.css) + phòng đánh đề (study-room.html). Màu lấy từ biến của từng trang.
+   ============================================================ */
+:where(:root) { --nt-shade: #291D40; --nt: var(--hue-lav); --nt-ink: color-mix(in srgb, var(--ink-lav) 86%, var(--nt-shade)); }
+:where(html.theme-dark) { --nt-shade: #FFF9F2; }
+
+/* :is(.annot-note, [data-annot] span[data-note]): ghi chú do chính trang này tạo (.annot-note, bấm để sửa) + ghi chú CỦA NHÓM đi theo đề
+   từ phòng đánh đề (Lưu đề mang theo <span data-note>, study-room.css bản 53) — lên hàng ghi chú như thường, chỉ để đọc.
+   text-decoration (không phải background) -> chỉ vẽ dưới CHỮ, nằm SAU nét chữ, không lan sang bong bóng số. */
+:is(.annot-note, [data-annot] span[data-note]) {
+    --nt-a: 56%;
+    text-decoration-line: underline;
+    text-decoration-color: color-mix(in srgb, var(--nt) var(--nt-a), transparent);
+    text-decoration-thickness: .44em;
+    text-underline-offset: -.26em;
+    text-decoration-skip-ink: none;
+    transition: text-decoration-color .2s ease;
+}
+html.theme-dark :is(.annot-note, [data-annot] span[data-note]) { --nt-a: 48%; }
+.annot-note { cursor: pointer; }
+.annot-note:is(:hover, .is-lit) { --nt-a: 78%; }
+html.theme-dark .annot-note:is(:hover, .is-lit) { --nt-a: 62%; }
+/* Chồng lên đoạn đã bôi màu / dữ kiện tô (lớp NỀN): vạch dày trộn với nền thành vệt đục -> lui thành nét mảnh dưới chân chữ,
+   màu nền của lớp kia giữ nguyên, ghi chú vẫn nhận ra nhờ nét + bong bóng số. */
+:is(mark.quiz-hl, mark.qr-hit) :is(.annot-note, span[data-note]),
+:is(.annot-note, [data-annot] span[data-note]):has(mark.quiz-hl, mark.qr-hit) {
+    --nt-a: 90%;
+    text-decoration-thickness: max(2px, .11em);
+    text-underline-offset: .3em;
+}
+
+/* Bong bóng số sau cụm từ (mảnh CUỐI nếu cụm bị định dạng khác cắt đôi) + đầu hàng ghi chú — góc dưới trái nhọn như đuôi bóng
+   thoại, khác hẳn số tròn của "Quét dữ kiện" (mark.qr-hit[data-n]) dù cùng đứng trong đề. */
+body:not(.qz-notes-inline) :is(.annot-note, [data-annot] span[data-note])[data-an]:not(.an-dup)::after {
+    display: inline-grid; place-items: center;
+    min-width: 1.6em; height: 1.6em; padding: 0 .32em;
+    border-radius: .8em .8em .8em .22em;
+    font-size: .6em; font-weight: 800; line-height: 1; font-style: normal; letter-spacing: 0;
+    font-variant-numeric: tabular-nums;
+    color: var(--nt-ink);
+    background: color-mix(in srgb, var(--nt) 24%, var(--surface-card));
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--nt) 62%, transparent);
+}
+body:not(.qz-notes-inline) :is(.annot-note, [data-annot] span[data-note])[data-an]:not(.an-dup)::after { content: attr(data-an); margin-left: .2em; vertical-align: .5em; }
+.annot-note.is-lit::after { background: color-mix(in srgb, var(--nt) 45%, var(--surface-card)); }
+
+/* Chú thích viết tay: nội dung ở ::after để không đổi offset chữ của câu hỏi.
+   JS xếp ghi chú sát cụm từ, vẽ mũi tên SVG cong theo vị trí thực; số chỉ dùng khi phải xếp nhiều tầng. */
+.an-line {
+    box-sizing: border-box;
+    display: flex; align-items: flex-start; gap: .28em;
+    margin: .1em 0 .35em;
+    padding: 0 .3em 0 1.6em;
+    font-family: 'Patrick Hand', Quicksand, cursive; font-size: clamp(15px, .82em, 18px); font-weight: 400; font-style: normal;
+    line-height: 1.28; letter-spacing: .012em;
+    text-transform: none; text-align: left; text-indent: 0; white-space: normal;
+    color: var(--nt-ink);
+    cursor: pointer;
+    -webkit-user-select: none; user-select: none;
+    transition: color .2s ease, translate .3s var(--spring);
+}
+/* Nội dung hàng (2026-11-03): markdown vẽ trong SHADOW DOM (quiz-note-md.js mountNoteRow) thay cho ::after content: attr() —
+   vẫn không phải chữ của đề (offset ghi chú / quét dữ kiện / đọc to không thấy), nhưng có **đậm**, danh sách, xuống dòng, mũi tên.
+   Hàng tự cao theo chữ tới --an-lines dòng (quá thì mờ đuôi, bấm để đọc đủ).
+   contain: inline-size khi CHƯA xếp: hàng đang nằm trong dòng chảy không được nong rộng ô bảng / khối chứa trước khi đo. */
+.an-line { --an-lines: 8; contain: inline-size; }
+.an-band.is-laid > .an-line { contain: none; }
+.an-line:is(:hover, .is-lit) { color: var(--nt-ink); }
+.an-line.is-side { padding-left: 0; }
+.an-line.is-trailing { padding-left: .3em; padding-right: 1.6em; text-align: right; }
+/* ≥ 2 cụm chung một dòng chữ: số nhỏ viết tay NỔI ở cuối cụm (absolute -> không chiếm chỗ, không đổi chỗ xuống dòng) + đầu hàng
+   cùng số; các hàng của dòng đó xếp sát nhau, thẳng hàng dưới cụm đầu -> không còn hàng sau "chỉ" nhầm vào hàng trước. */
+body.qz-notes-inline :is(.annot-note, [data-annot] span[data-note])[data-mk] { position: relative; }
+body.qz-notes-inline :is(.annot-note, [data-annot] span[data-note])[data-mk]::after {
+    content: attr(data-mk);
+    position: absolute; right: -.42em; top: -.58em;
+    font-family: 'Patrick Hand', Quicksand, cursive; font-size: .62em; font-weight: 400; font-style: normal; line-height: 1;
+    color: var(--nt-ink); text-decoration: none; pointer-events: none;
+}
+.an-line[data-mk]::before {
+    content: attr(data-mk);
+    flex: none; background: none;
+    width: .8em; height: auto; margin-top: 0; text-align: center;
+    font-size: .8em; line-height: 1.6; opacity: 1; color: var(--nt-ink);
+}
+/* Dải ghi chú của MỘT dòng chữ (JS layoutBand xếp theo bề ngang thật): ghi chú đặt tuyệt đối dưới cụm của nó, cạnh nhau khi đủ
+   chỗ, chật mới xuống làn dưới (lúc đó mới có số ¹ ²). Chưa xếp được (vùng đang ẩn) thì các hàng xếp chồng bình thường. */
+.an-band { display: block; position: relative; margin: .05em 0 .35em; }
+.an-band.is-flat { margin: 0; }   /* chỉ có ghi chú cùng dòng: dải không chiếm chỗ */
+.an-band.is-laid > .an-line { position: absolute; margin: 0; }
+.an-band.is-laid > .an-line::before { display: none; }
+.an-band.is-laid > .an-line[data-mk]::before { display: block; }
+.an-links { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 1px; overflow: visible; pointer-events: none; }
+.an-links path { fill: none; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; opacity: .95; }
+.an-band:not(.is-laid) > .an-line { margin: .05em 0; }
+.an-line:is(:hover, .is-lit)::before { opacity: 1; }
+.an-line.is-static { cursor: default; }
+.an-line:focus-visible { outline: 2px solid color-mix(in srgb, var(--nt) 80%, transparent); outline-offset: 1px; }
+
+/* ghi chú trong bảng (an-tr) -> md-chung.css */
+
+/* Ghi chú NHÓM (chọn nhiều cụm bằng Ctrl): cụm khác dòng với hàng ghi chú mang dấu ✱ nhỏ; rê chuột / bấm = sáng cả nhóm */
+body.qz-notes-inline .annot-note[data-gmk] { position: relative; }
+body.qz-notes-inline .annot-note[data-gmk]::before {
+    content: attr(data-gmk);
+    position: absolute; left: -.5em; top: -.66em;
+    font-size: .6em; font-weight: 700; font-style: normal; line-height: 1; letter-spacing: 0;
+    color: var(--nt-ink); text-decoration: none; pointer-events: none;
+}
+
+/* Tắt "Hiện ghi chú cụm từ": giấu hàng, chỉ còn bong bóng số; máy có chuột rê vào cụm từ thì hiện lời ghi chú như bóng thoại */
+body:not(.qz-notes-inline) .an-line { display: none; }
+@media (hover: hover) {
+    body:not(.qz-notes-inline) :is(.annot-note, [data-annot] span[data-note]) { position: relative; }
+    body:not(.qz-notes-inline) :is(.annot-note, [data-annot] span[data-note]):hover::before {
+        content: attr(data-note);
+        position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 6;
+        width: max-content; max-width: min(22em, 72vw);
+        padding: .35em .85em; border-radius: 1em 1em 1em .3em;
+        font-size: 12.5px; font-weight: 600; font-style: normal; line-height: 1.45; text-align: left; white-space: pre-line;
+        color: var(--nt-ink); background: var(--surface-card);
+        border: 1.5px solid color-mix(in srgb, var(--nt) 50%, transparent);
+        box-shadow: 0 3px 0 color-mix(in srgb, var(--nt) 30%, transparent), 0 12px 20px -12px rgba(60, 40, 90, .45);
+        pointer-events: none;
+        animation: an-pop .3s var(--spring) both;
+    }
+}
+/* Vừa lưu: bong bóng số + dòng ghi chú bật ra như dán nhãn */
+.annot-note.an-new::after { animation: an-pop .5s var(--spring) both; transform-origin: 0 60%; }
+/* chữ hiện dần như đang được viết, nét mũi tên vẽ trước */
+.an-line.an-new { animation: an-write .75s cubic-bezier(.4, .1, .3, 1) both; }
+@keyframes an-write { from { clip-path: inset(-.3em 100% -.3em 0); } to { clip-path: inset(-.3em -.3em -.3em 0); } }
+@keyframes an-pop { from { opacity: 0; scale: .55; translate: 0 5px; } }
+
+:is(.annot-note, [data-annot] span[data-note], .an-line, .an-links path)[data-tag="star"] { --nt: var(--hue-butter); --nt-ink: color-mix(in srgb, var(--ink-butter) 86%, var(--nt-shade)); }
+:is(.annot-note, [data-annot] span[data-note], .an-line, .an-links path)[data-tag="trap"] { --nt: var(--hue-peach); --nt-ink: color-mix(in srgb, var(--ink-peach) 86%, var(--nt-shade)); }
+:is(.annot-note, [data-annot] span[data-note], .an-line, .an-links path)[data-tag="ask"] { --nt: var(--hue-sky); --nt-ink: color-mix(in srgb, var(--ink-sky) 86%, var(--nt-shade)); }
+
+/* ============================================================
+   37) QUÉT DỮ KIỆN & HƯỚNG TƯ DUY (2026-10-21) — page/quiz-reasoning.js, trường `reasoning` của câu.
+   Bấm ra đáp án: cụm dữ kiện được tô NGAY TRONG ĐỀ (kèm số) + thẻ oải hương riêng: ① dữ kiện ➜ ② chuỗi suy luận ➜ Chốt.
+   Màu theo VAI của dữ kiện (không đụng 3 màu đáp án đúng/sai/đang chọn):
+     bản lề = vàng bơ bút dạ · âm tính có giá trị = trời · mồi nhử = gạch lượn đào (không tô nền, để khỏi nổi như dữ kiện thật).
+   Lớp .qr-* KHÔNG phụ thuộc #quizSection -> màn kết quả (studyExtrasHtml) dùng lại y nguyên.
+   ============================================================ */
+.qr-hit, .qr-cue, .qr-ref, .qr-wire { --qk: var(--hue-butter); --qk-ink: var(--ink-butter); }
+:is(.qr-hit, .qr-cue, .qr-ref, .qr-wire).is-neg  { --qk: var(--hue-sky);   --qk-ink: var(--ink-sky); }
+:is(.qr-hit, .qr-cue, .qr-ref, .qr-wire).is-trap { --qk: var(--hue-peach); --qk-ink: var(--ink-peach); }
+
+/* 37.1 Dữ kiện tô trong đề — bút dạ = 2 lớp nền MỘT màu (thân + vạch đáy; không phải gradient trang trí) để hiệu ứng
+        kéo background-size "tô" từ trái sang phải. --qr-a = độ đậm, đổi theo trạng thái (rê / soi / mờ). */
+mark.qr-hit {
+    --qr-a: 34%;
+    --qr-fill: color-mix(in srgb, var(--qk) var(--qr-a), transparent);
+    --qr-line: color-mix(in srgb, var(--qk) 78%, transparent);
+    color: inherit;
+    padding: 0 0.12em;
+    border-radius: 0.3em;
+    background-color: transparent;
+    background-image: linear-gradient(var(--qr-fill), var(--qr-fill)), linear-gradient(var(--qr-line), var(--qr-line));
+    background-repeat: no-repeat;
+    background-position: 0 0, 0 100%;
+    background-size: 100% 100%, 100% 0.14em;
+    -webkit-box-decoration-break: clone; box-decoration-break: clone;
+    cursor: pointer;
+    transition: opacity .18s;
+}
+mark.qr-hit.is-trap {
+    --qr-a: 12%;
+    background-size: 100% 100%, 0 0;
+    text-decoration: underline wavy color-mix(in srgb, var(--qk) 85%, transparent);
+    text-decoration-thickness: 1.5px; text-underline-offset: 0.22em;
+}
+mark.qr-hit:hover { --qr-a: 50%; }
+mark.qr-hit[data-n]::after {
+    content: attr(data-n);
+    display: inline-grid; place-items: center;
+    min-width: 1.35em; height: 1.35em; margin-left: 0.2em; padding: 0 0.2em;
+    vertical-align: 0.32em;
+    border-radius: 999px;
+    font-size: 0.6em; font-weight: 800; line-height: 1; font-style: normal;
+    color: var(--qk-ink);
+    background: var(--surface-card);
+    box-shadow: inset 0 0 0 1.5px var(--qk);
+}
+/* nằm trong đáp án đã tô xanh/đỏ: giữ nền dịu để chữ đúng/sai vẫn đọc rõ */
+#quizSection .answer-btn:is(.bg-green-200, .bg-red-200) mark.qr-hit:not(.is-trap) { --qr-a: 26%; }
+
+/* nháy khi bấm qua lại giữa thẻ và đề */
+:is(mark.qr-hit, .qr-cue, .qr-step).is-ping { animation: qr-ping 1.6s ease-out; }
+@keyframes qr-ping {
+    0%, 55% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--qk, var(--hue-lav)) 55%, transparent); }
+    100% { box-shadow: 0 0 0 0 transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+    :is(mark.qr-hit, .qr-cue, .qr-step).is-ping { animation: none; outline: 3px solid color-mix(in srgb, var(--qk, var(--hue-lav)) 60%, transparent); outline-offset: 2px; }
+}
+
+/* 37.3 Thân thẻ (dùng chung trang làm bài + màn kết quả) */
+.qr { display: flex; flex-direction: column; gap: 0.85rem; font-size: 0.875rem; line-height: 1.5; }
+#quizSection .kb-reason .kb-body.qr { font-size: 0.875rem; line-height: 1.5; }   /* thắng 1rem / 1.8 chung của .kb-body: người dùng chê chữ thẻ này to quá (2026-10-21) */
+.qr-sec { display: flex; flex-direction: column; gap: 0.4rem; }
+.qr-lb {
+    display: inline-flex; align-items: center; gap: 0.35rem; align-self: flex-start;
+    font-size: 0.68rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+    color: var(--ink-lav);
+}
+.qr-lb span { font-size: 0.85rem; letter-spacing: 0; }
+.qr-lb em { margin-left: 0.25rem; font-style: normal; font-size: 0.66rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ink-muted); }
+
+/* ① Dữ kiện: mỗi cụm một "vé" — số tròn + nguyên văn trong đề + vai + gợi ý nghĩ tới */
+.qr-cues { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+@media (min-width: 720px) { .qr-cues { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.qr-cues > li { min-width: 0; display: flex; }
+.qr-cue {
+    flex: 1; min-width: 0;
+    display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.5rem; row-gap: 0.1rem; align-items: start;
+    padding: 0.42rem 0.65rem;
+    border-radius: 0.95rem;
+    text-align: left; font: inherit; color: var(--ink);
+    background: color-mix(in srgb, var(--qk) 10%, var(--surface-card));
+    border: 1.5px solid color-mix(in srgb, var(--qk) 42%, transparent);
+    box-shadow: 0 2px 0 color-mix(in srgb, var(--qk) 32%, transparent);
+}
+button.qr-cue { cursor: pointer; }
+.qr-cue, .qr-step { transition: transform .2s var(--spring), border-color .2s, box-shadow .2s, opacity .18s; }
+button.qr-cue:hover { transform: translateY(-1px); border-color: var(--qk); }
+button.qr-cue:focus-visible, button.qr-ref:focus-visible { outline: 3px solid color-mix(in srgb, var(--qk, var(--hue-lav)) 60%, transparent); outline-offset: 2px; }
+.qr-cue.is-miss { opacity: 0.7; border-style: dashed; cursor: default; }
+.qr-n {
+    grid-row: span 2;
+    display: grid; place-items: center;
+    width: 1.4rem; height: 1.4rem; margin-top: 0.05rem;
+    border-radius: 999px;
+    font-size: 0.72rem; font-weight: 800;
+    color: var(--qk-ink);
+    background: var(--surface-card);
+    box-shadow: inset 0 0 0 2px var(--qk);
+}
+.qr-cue-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.45rem; min-width: 0; }
+.qr-q { font-weight: 700; overflow-wrap: anywhere; }
+.qr-q::before { content: "“"; color: var(--qk-ink); }
+.qr-q::after { content: "”"; color: var(--qk-ink); }
+.qr-cue.is-trap .qr-q { text-decoration: underline wavy color-mix(in srgb, var(--qk) 80%, transparent); text-decoration-thickness: 1.5px; text-underline-offset: 0.22em; }
+.qr-kind {
+    padding: 0 0.45rem;
+    border-radius: 999px;
+    font-size: 0.62rem; font-weight: 800; line-height: 1.5;
+    color: var(--qk-ink);
+    background: color-mix(in srgb, var(--qk) 22%, var(--surface-card));
+}
+.qr-hint { grid-column: 2; font-size: 0.8rem; color: color-mix(in srgb, var(--ink) 80%, transparent); }
+.qr-hint::before { content: "➜ "; color: var(--qk-ink); font-weight: 800; }
+/* SƠ ĐỒ SUY LUẬN (2026-11-12) — thẻ ở trang làm bài, khung đủ rộng: dữ kiện một cột bên TRÁI, chuỗi suy luận bên PHẢI,
+   dây cong (svg.qr-wires, quiz-reasoning.js drawWires) nối từng dữ kiện tới bước dùng nó -> khỏi dò số ①②. Dây cùng màu vai dữ kiện,
+   tự vẽ dần khi thẻ hiện, sáng theo khi rê. Khung hẹp (điện thoại, màn kết quả): xếp dọc như cũ, không dây. */
+.qr { position: relative; }
+#quizSection .kb-reason { container: qr / inline-size; }
+@container qr (min-width: 760px) {
+    .qr:has(.qr-cues):has(.qr-steps) { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 0.85rem 3.4rem; align-items: start; }
+    .qr:has(.qr-cues):has(.qr-steps) .qr-cues { grid-template-columns: minmax(0, 1fr); }
+    .qr:has(.qr-cues):has(.qr-steps) .qr-goal { grid-column: 1 / -1; }
+}
+/* Khung hẹp (điện thoại) — không có dây nên: (1) chip nguồn ở mỗi bước mang luôn CHỮ của dữ kiện (lấy từ title, cắt … khi dài)
+   -> khỏi cuộn lên dò số; (2) "gạch A B" lên cùng hàng với nguồn, kết luận trọn một hàng bên dưới; (3) đầu thẻ bỏ chữ "Thu gọn". */
+@container qr (max-width: 759.98px) {
+    #reason-area .qr-step-main .qr-from { flex: 1 1 auto; min-width: 0; }
+    #reason-area .qr-step-main .qr-out { order: 1; }
+    #reason-area .qr-step-main .qr-to { order: 2; flex-basis: 100%; }
+    #reason-area .qr-ref[data-cue] { display: inline-flex; align-items: center; max-width: 100%; padding: 0 0.5rem 0 0.4rem; }
+    #reason-area .qr-ref[data-cue]::after {
+        content: "“" attr(title) "”";
+        min-width: 0; max-width: 11em; margin-left: 0.3em;
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        font-weight: 700; color: var(--ink);
+    }
+    #quizSection .kb-reason .kb-fold-txt { display: none; }
+    #quizSection .kb-reason .kb-body { padding-top: 0.7rem; }
+    #reason-area .qr { gap: 0.7rem; }
+}
+.qr-wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.qr-wire {
+    fill: none; stroke: color-mix(in srgb, var(--qk-ink) 62%, var(--qk));
+    stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
+    opacity: 0.85; transition: opacity .18s, stroke-width .18s;
+}
+.qr-focus .qr-wire:not(.is-lit) { opacity: 0.12; }
+.qr-wire.is-lit { stroke-width: 2.6; opacity: 1; }
+#reason-area.qr-pre .qr-wire { opacity: 0; }
+#reason-area.qr-anim .qr-wire { stroke-dasharray: 1; animation: qr-wire .7s cubic-bezier(.4, 0, .2, 1) var(--qr-rail-d, 0s) both; }
+@keyframes qr-wire { from { stroke-dashoffset: 1; } }
+/* rê / chạm một bước loại trừ: phương án bị gạch viền đứt đỏ ngay ở đề */
+#quizSection .answer-btn.qr-struck { outline: 2px dashed var(--bad-line); outline-offset: 2px; }
+
+/* Gợi ý viết tay cạnh dữ kiện trong đề (span.qr-tip[data-note] trong mark.qr-hit — hàng + mũi tên do máy ghi chú cụm từ vẽ, §ghi chú):
+   mark đã tô + có số tròn rồi -> bỏ vạch và bong bóng số của ghi chú; nửa trước của mark bị hàng ghi chú cắt đôi không lặp số. */
+mark.qr-hit span.qr-tip[data-note] { text-decoration-line: none; }
+mark.qr-hit .qr-tip[data-an]::after { display: none !important; }
+mark.qr-hit[data-n]:has(+ .an-band + mark.qr-hit[data-an-split])::after { content: none; }
+
+/* ② Chuỗi suy luận: đường chỉ đứt dọc nối các bước, nút vuông B1 B2… */
+.qr-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.45rem; position: relative; }
+.qr-steps::before {
+    content: ""; position: absolute; left: 0.85rem; top: 0.8rem; bottom: 0.8rem;
+    border-left: 2px dashed color-mix(in srgb, var(--hue-lav) 55%, transparent);
+}
+.qr-step { --st: var(--hue-lav); --st-ink: var(--ink-lav); position: relative; display: flex; gap: 0.55rem; align-items: flex-start; border-radius: 0.95rem; }
+.qr-step.is-out { --st: var(--hue-blossom); --st-ink: var(--ink-blossom); }
+.qr-node {
+    position: relative; z-index: 1; flex-shrink: 0;
+    display: grid; place-items: center;
+    width: 1.7rem; height: 1.7rem;
+    border-radius: 0.5rem;
+    font-size: 0.64rem; font-weight: 800;
+    color: var(--st-ink);
+    background: color-mix(in srgb, var(--st) 18%, var(--surface-card));
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--st) 60%, transparent), 0 2px 0 color-mix(in srgb, var(--st) 40%, transparent);
+}
+.qr-step-main {
+    flex: 1; min-width: 0;
+    padding: 0.35rem 0.65rem 0.45rem;
+    border-radius: 0.85rem;
+    background: color-mix(in srgb, var(--st) 7%, var(--surface-card));
+    border: 1.5px solid color-mix(in srgb, var(--st) 30%, transparent);
+}
+/* Bố cục gọn (2026-11-12): nguồn ➜ kiểu · kết luận · "gạch X" chung MỘT dòng khi đủ chỗ (trước là 3 dòng / bước); hẹp thì tự rớt dòng */
+.qr-step-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.55rem; }
+.qr-step-main .qr-from { flex: none; }
+.qr-step-main .qr-to { flex: 1 1 18rem; min-width: 0; margin-top: 0; }
+.qr-step-main .qr-out { flex: none; margin: 0 0 0 auto; }
+.qr-from { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
+.qr-ref {
+    display: inline-grid; place-items: center;
+    min-width: 1.3rem; height: 1.3rem; padding: 0 0.28rem;
+    border: 0; border-radius: 999px;
+    font: inherit; font-size: 0.68rem; font-weight: 800; line-height: 1;
+    color: var(--qk-ink);
+    background: color-mix(in srgb, var(--qk) 20%, var(--surface-card));
+    box-shadow: inset 0 0 0 1.5px var(--qk);
+}
+.qr-ref.is-step { --qk: var(--hue-lav); --qk-ink: var(--ink-lav); border-radius: 0.45rem; }
+button.qr-ref { cursor: pointer; }
+button.qr-ref:hover { background: color-mix(in srgb, var(--qk) 38%, var(--surface-card)); }
+.qr-plus { font-weight: 800; color: var(--ink-muted); font-size: 0.72rem; }
+.qr-type {
+    margin-left: 0.3rem;
+    font-size: 0.62rem; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase;
+    color: var(--st-ink);
+}
+.qr-type::before { content: "➜ "; }
+.qr-to { margin-top: 0.15rem; font-weight: 600; overflow-wrap: anywhere; }
+.qr-to b, .qr-hint b, .qr-goal b { font-weight: 800; color: var(--st-ink, var(--ink-lav)); }
+.qr-out { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; margin-top: 0.25rem; font-size: 0.72rem; font-weight: 700; color: var(--ink-muted); }
+.qr-opt {
+    display: inline-grid; place-items: center;
+    width: 1.3rem; height: 1.3rem;
+    border-radius: 999px;
+    font-size: 0.7rem; font-weight: 800;
+    color: var(--bad-ink);
+    background: var(--bad-bg);
+    box-shadow: inset 0 0 0 1.5px var(--bad-line);
+    text-decoration: none;
+    position: relative;
+}
+/* gạch CHÉO, không gạch ngang: "D" gạch ngang đọc thành "Đ", "C" thành "€" */
+.qr-opt::after { content: ""; position: absolute; left: 18%; right: 18%; top: 50%; border-top: 2px solid var(--bad-solid); rotate: -45deg; border-radius: 2px; }
+
+/* Chốt: kết luận + ô đáp án đúng (xanh lá = đúng, theo quy ước màu của web) */
+.qr-goal {
+    display: flex; align-items: center; gap: 0.55rem;
+    padding: 0.45rem 0.7rem;
+    border-radius: 0.9rem;
+    background: color-mix(in srgb, var(--hue-mint) 12%, var(--surface-card));
+    border: 2px solid color-mix(in srgb, var(--ok-line) 70%, transparent);
+}
+.qr-goal-k {
+    flex-shrink: 0;
+    padding: 0.1rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.64rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+    color: var(--ok-ink);
+    background: var(--ok-bg);
+}
+.qr-goal-t { flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere; --st-ink: var(--ok-ink); }
+.qr-ans {
+    flex-shrink: 0;
+    display: inline-grid; place-items: center;
+    min-width: 1.7rem; height: 1.7rem; padding: 0 0.4rem;
+    border-radius: 999px;
+    font-weight: 800; font-size: 0.8rem;
+    color: #fff;
+    background: var(--ok-solid);
+    box-shadow: 0 2px 0 var(--ok-line);
+}
+html.theme-dark .qr-ans { color: #1d1819; }
+
+/* 37.5 Điện thoại: thu khoảng, giữ chữ ≥ 14px */
+@media (max-width: 479px) {
+    .qr-cue { padding: 0.4rem 0.55rem; column-gap: 0.45rem; }
+    .qr-step { gap: 0.45rem; }
+    .qr-steps::before { left: 0.775rem; }
+    .qr-node { width: 1.55rem; height: 1.55rem; }
+    .qr-step-main { padding: 0.32rem 0.55rem 0.42rem; }
+}
+
+/* 37.6 BẢN 2 (2026-10-21) — soi liên kết · chế độ từng bước · hiệu ứng quét
+   - Rê chuột (máy tính) / chạm (cảm ứng) một dữ kiện hay một bước: phần liên quan sáng lên ở CẢ thẻ lẫn đề, phần khác mờ đi
+     (.qr-focus trên .quiz-card, .is-lit trên mục sáng).
+   - Từng bước (công tắc qs-reason-step, phím G): bước chưa mở [hidden], mở bước nào thì bước đó trượt vào + dữ kiện nó dùng nháy.
+   - Quét (công tắc qs-reason-fx, mỗi câu một lần, JS tự bỏ khi giảm chuyển động / giao diện tinh gọn): vạch oải hương chạy dọc đề
+     -> bút dạ tô lần lượt theo số -> số bật ra; thẻ chạy khi cuộn tới: vé dữ kiện bật lên -> đường chỉ kéo xuống -> con dấu Chốt.
+     Chỉ dùng transform / opacity / background-size (không 3D, không backdrop-filter — bài học chớp màn hình điện thoại §17). */
+.qr-focus mark.qr-hit:not(.is-lit) { --qr-a: 10%; --qr-line: color-mix(in srgb, var(--qk) 28%, transparent); }
+.qr-focus mark.qr-hit.is-trap:not(.is-lit) { text-decoration-color: color-mix(in srgb, var(--qk) 35%, transparent); }
+mark.qr-hit.is-lit { --qr-a: 58%; outline: 2px solid color-mix(in srgb, var(--qk) 75%, transparent); outline-offset: 1px; }
+.qr-focus #reason-area :is(.qr-cue, .qr-step):not(.is-lit) { opacity: 0.42; }
+.qr-cue.is-lit { border-color: var(--qk); transform: translateY(-1px); box-shadow: 0 0 0 3px color-mix(in srgb, var(--qk) 32%, transparent), 0 2px 0 color-mix(in srgb, var(--qk) 32%, transparent); }
+.qr-step.is-lit .qr-step-main { border-color: color-mix(in srgb, var(--st) 75%, transparent); background: color-mix(in srgb, var(--st) 15%, var(--surface-card)); }
+.qr-step.is-lit .qr-node { transform: scale(1.08); }
+.qr-node { transition: transform .2s var(--spring); }
+#reason-area .qr-step { cursor: default; }
+@media (hover: none) { #reason-area .qr-step { cursor: pointer; } }
+
+/* Từng bước */
+.qr-step[hidden], .qr-goal[hidden], .qr-stepper [hidden] { display: none !important; }
+.qr-stepper { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; padding: 0.1rem 0 0 0.1rem; }
+.qr-next {
+    display: inline-flex; align-items: center; gap: 0.45rem;
+    padding: 0.4rem 0.85rem;
+    border: 0; border-radius: 999px;
+    font: inherit; font-size: 0.8rem; font-weight: 800;
+    color: var(--ink-lav);
+    background: color-mix(in srgb, var(--hue-lav) 22%, var(--surface-card));
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--hue-lav) 55%, transparent), 0 3px 0 color-mix(in srgb, var(--hue-lav) 45%, transparent);
+    cursor: pointer;
+    transition: transform .2s var(--spring), box-shadow .15s;
+}
+.qr-next:hover { transform: translateY(-1px); }
+.qr-next:active { transform: translateY(2px); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--hue-lav) 55%, transparent), 0 1px 0 color-mix(in srgb, var(--hue-lav) 45%, transparent); }
+.qr-next:focus-visible, .qr-link:focus-visible { outline: 3px solid color-mix(in srgb, var(--hue-lav) 60%, transparent); outline-offset: 2px; }
+.qr-next .kbd-key { font-size: 10px; padding: 0 5px; }
+@media (pointer: coarse) { .qr-next .kbd-key { display: none; } }
+.qr-prog { font-size: 0.72rem; font-weight: 800; color: var(--ink-muted); }
+.qr-link {
+    padding: 0.2rem;
+    border: 0; background: none;
+    font: inherit; font-size: 0.74rem; font-weight: 700;
+    color: var(--ink-lav);
+    text-decoration: underline dotted; text-underline-offset: 3px;
+    cursor: pointer;
+}
+.qr-step.is-new { animation: qr-step-in .45s cubic-bezier(.2, .8, .3, 1) both; }
+.qr-goal.is-new { animation: qr-stamp .55s var(--spring) both; }
+
+/* Quét: đề */
+.qr-scan { position: relative; }
+.qr-scan::before {
+    content: "";
+    position: absolute; left: -0.4rem; right: -0.4rem; top: 0; z-index: 2;
+    height: 2px;
+    border-radius: 2px;
+    pointer-events: none;
+    background: var(--hue-lav);
+    box-shadow: 0 0 12px 3px color-mix(in srgb, var(--hue-lav) 55%, transparent);
+    animation: qr-scan .8s cubic-bezier(.45, 0, .55, 1) both;
+}
+@keyframes qr-scan { 0% { top: 0; opacity: 0; } 12%, 85% { opacity: 1; } 100% { top: calc(100% - 2px); opacity: 0; } }
+.qr-anim-text mark.qr-hit { animation: qr-sweep .55s cubic-bezier(.3, .7, .3, 1) var(--qr-d, 0s) both; }
+.qr-anim-text mark.qr-hit.is-trap { animation-name: qr-sweep-trap; }
+.qr-anim-text mark.qr-hit[data-n]::after { animation: qr-badge .42s var(--spring) calc(var(--qr-d, 0s) + .4s) both; }
+@keyframes qr-sweep { from { background-size: 0% 100%, 0% 0.14em; } }
+@keyframes qr-sweep-trap { from { background-size: 0% 100%, 0 0; text-decoration-color: transparent; } }
+@keyframes qr-badge { from { opacity: 0; transform: scale(.2); } }
+
+/* Quét: thẻ (chạy khi cuộn tới) */
+#reason-area.qr-pre :is(.qr-cue, .qr-step:not([hidden]), .qr-goal:not([hidden])) { opacity: 0; }
+#reason-area.qr-anim .qr-cue { animation: qr-pop .45s var(--spring) var(--qr-d, 0s) both; }
+#reason-area.qr-anim .qr-step:not([hidden]) { animation: qr-step-in .45s cubic-bezier(.2, .8, .3, 1) var(--qr-d, 0s) both; }
+#reason-area.qr-anim .qr-steps::before { transform-origin: top; animation: qr-rail var(--qr-rail-t, .6s) ease-out var(--qr-rail-d, 0s) both; }
+#reason-area.qr-anim .qr-goal:not([hidden]) { animation: qr-stamp .55s var(--spring) var(--qr-d, 0s) both; }
+#reason-area.qr-anim .qr-goal:not([hidden]) .qr-ans { animation: qr-badge .45s var(--spring) calc(var(--qr-d, 0s) + .35s) both; }
+@keyframes qr-pop { from { opacity: 0; transform: translateY(10px) scale(.96); } }
+@keyframes qr-step-in { from { opacity: 0; transform: translateX(-12px); } }
+@keyframes qr-rail { from { transform: scaleY(0); } }
+@keyframes qr-stamp { 0% { opacity: 0; transform: scale(1.16) rotate(-2.5deg); } 60% { opacity: 1; transform: scale(.985) rotate(.4deg); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+    .qr-step.is-new, .qr-goal.is-new { animation: none; }
+}
+

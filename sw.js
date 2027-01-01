@@ -4,7 +4,7 @@
 //    có mạng là máy tự lấy bản mới. Chỉ tăng khi thêm / bớt / đổi tên file trong urlsToCache (để nạp sẵn đúng bộ cho offline).
 //  - CDN_CACHE: thư viện + phông từ CDN (URL có phiên bản, gần như bất biến) → GIỮ qua các phiên bản.
 //  - IMG_CACHE: ảnh tải lúc chạy (nền, avatar, ảnh bệnh án) → giữ qua các phiên bản, tối đa IMG_MAX mục.
-const CACHE_NAME = 'zitthenkne-v415';
+const CACHE_NAME = 'zitthenkne-v416';
 const CDN_CACHE = 'zitthenkne-cdn';
 const IMG_CACHE = 'zitthenkne-img';
 const IMG_MAX = 600;
@@ -109,6 +109,8 @@ const urlsToCache = [
   'features/quiz/quiz-editor.js',
   'features/quiz/quiz-enhance.css',
   'features/quiz/quiz-stationery.css',
+  'features/quiz/note-lines.css',
+  'features/quiz/note-lines.js',
   'features/quiz/md-chung.css',
   'features/quiz/tailwind-quiz.css',
   'features/quiz/quiz-min.css',
@@ -198,6 +200,7 @@ const urlsToCache = [
   'features/study-room/room-sparkle.js',
   'features/study-room/room-reason.js',
   'features/study-room/room-thinking.js',
+  'features/study-room/room-deco.js',
   'features/study-room/room-barem.js',
   'features/study-room/room-paste.js',
   'features/study-room/room-polish.js',

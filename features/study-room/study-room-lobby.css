@@ -191,7 +191,6 @@ html.theme-dark #quiz-lobby .rm-lt-tabs.has-ink::before { background: color-mix(
 
 /* ---------- Trong các tab ---------- */
 #quiz-lobby .rm-setup-head { padding-bottom: .9rem; border-bottom: 1px solid var(--lb-line); }
-#quiz-lobby .rm-drop { border-radius: 1.1rem; background: var(--lb-soft); border: 1.5px dashed color-mix(in srgb, var(--rm-accent) 35%, transparent); }
 #quiz-lobby .rm-preset.on::before { background: var(--lb-mint); color: #fff; transform: none; box-shadow: none; }
 #quiz-lobby .rm-wait { align-items: flex-start; }
 

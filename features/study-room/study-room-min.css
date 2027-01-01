@@ -56,8 +56,7 @@ html.ui-min :is(.rm-option, .rm-host-btn, .rm-pip, .rm-cta, .rm-dock-btn, .rm-ta
 html.ui-min .rm-col-main::before, html.ui-min .rm-col-main::after, html.ui-min .rm-question::after, html.ui-min .rm-col-main > .rm-question::after,
 html.ui-min .rm-statuscard::before, html.ui-min .rm-hub::before, html.ui-min .rm-col-main > .rm-statuscard::before, html.ui-min .rm-col-main > .rm-hub::before,
 html.ui-min #my-notes::before, html.ui-min #my-notes::after, html.ui-min .rm-odisc .rm-otalk-mine::before, html.ui-min .rm-odisc .rm-otalk-mine::after,
-html.ui-min .rm-ocard > .rm-option.correct::after, html.ui-min .rm-ocard.is-mine > .rm-option.wrong::after,
-html.ui-min .rm-hero::before, html.ui-min .rm-hero::after, html.ui-min .rm-stp.is-now::before, html.ui-min .rm-next::before, html.ui-min #lobby-recap::before,
+html.ui-min .rm-ocard > .rm-option.correct::after, html.ui-min .rm-ocard.is-mine > .rm-option.wrong::after, html.ui-min .rm-stp.is-now::before, html.ui-min .rm-next::before, html.ui-min #lobby-recap::before,
 html.ui-min .rm-panel::before, html.ui-min .rm-panel::after, html.ui-min .rm-switch .rm-tab.active::after,
 html.ui-min .rm-xbox::before, html.ui-min .rm-xbox::after, html.ui-min .rm-hub-exp::before, html.ui-min .rm-hub-exp::after,
 html.ui-min .rm-notebook::before, html.ui-min .rm-notebook::after, html.ui-min .rm-case::before, html.ui-min .rm-case::after,
@@ -250,23 +249,19 @@ html.ui-min.theme-dark :is(.rm-dropdown, .rm-modal-box, .rm-popover, #host-more,
 html.ui-min .toast-notification { box-shadow: var(--rm-shadow); border-radius: 12px; font-size: .8rem; }
 
 /* ───────── 11. Sảnh chờ + tổng kết + bảng trắng ───────── */
-html.ui-min .rm-hero { padding: .9rem 1.15rem; background-color: color-mix(in srgb, var(--rm-accent) 7%, var(--rm-surface)); }
-html.ui-min .rm-hero-mascot { width: 3.4rem; height: 3.4rem; }
 html.ui-min .rm-hero-title { font-size: 1.2rem; font-weight: 600; }
 html.ui-min :is(.rm-big-btn, .rm-cta) { box-shadow: none; border-radius: 999px; font-size: .88rem; padding-block: .5rem; }
 html.ui-min .rm-stp { background: var(--m-fill) !important; border: 0 !important; border-radius: var(--m-r-row); box-shadow: none; }
 html.ui-min #step-choose.rm-stp, html.ui-min .rm-stp:nth-child(2) { background: var(--mt-lav) !important; }
 html.ui-min #step-start.rm-stp, html.ui-min .rm-stp:nth-child(3) { background: var(--mt-mint) !important; }
 html.ui-min .rm-stp.is-now { box-shadow: inset 0 0 0 1.5px var(--rm-accent) !important; }
-html.ui-min li.rm-stp .rm-stp-no, html.ui-min .rm-step-no { box-shadow: none; outline: 0; }
+html.ui-min .rm-step-no { box-shadow: none; outline: 0; }
 html.ui-min :is(.rm-next, .rm-recap) { background: none; border: 0; border-top: 1px solid var(--m-line); border-radius: 0; box-shadow: none; }
 html.ui-min .rm-setup-foot { background-color: var(--rm-surface); border-top: 1px solid var(--m-line); box-shadow: none; }      /* chân dính phải có nền */
 html.ui-min :is(.rm-quick, .rm-preset, .rm-mini, .rm-check, .rm-step-opt, .rm-mode-tip) { box-shadow: none; }
 html.ui-min :is(.rm-quick, .rm-check) { border-radius: 999px; }
 html.ui-min .rm-preset { background: var(--mt-peach); border: 0; border-radius: var(--m-r-row); }
 html.ui-min .rm-preset.on { background: var(--rm-accent-soft); box-shadow: inset 0 0 0 1.5px var(--rm-accent); }
-html.ui-min .rm-drop { background: var(--mt-lav); border: 1.5px dashed color-mix(in srgb, var(--rm-lav) 55%, transparent); border-radius: var(--m-r-row); }
-html.ui-min .rm-ready-fill { background: color-mix(in srgb, var(--rm-accent) 30%, var(--rm-surface)); }
 html.ui-min :is(li.rm-stp, .rm-setup-crown, .rm-next-ic, .rm-recap-ic, .rm-drop-ic, .rm-award-ic, .rm-pod-bar, .rm-qstat-bar, label.rm-check, .rm-input, #lobby-chat-input, .rm-emoji-btn, .rm-seat-bubble) { box-shadow: none; }
 html.ui-min .rm-award { background: color-mix(in srgb, var(--rm-accent) 7%, var(--rm-surface)); border: 0; border-radius: var(--m-r-row); box-shadow: none; }
 html.ui-min .rm-pod-bar { background: var(--mt-peach) !important; border: 0; border-radius: 14px; }
@@ -456,7 +451,6 @@ html.ui-min-core .rm-notebook .rm-hub-boxhead { flex-wrap: wrap; }
 html.ui-min-core .rm-hub-boxhead .rm-hint { margin-left: auto; }
 html.ui-min-core .rm-notebook.is-inline { padding: .5rem 0; }
 html.ui-min-core .rm-lobby .rm-stp { box-shadow: none !important; padding-inline: .2rem; }
-html.ui-min-core .rm-hero-mascot { width: 2.8rem; height: 2.8rem; }
 html.ui-min-core .rm-lobby .rm-panel { padding: 1rem; }
 
 @media (min-width: 640px) {
@@ -565,7 +559,7 @@ html.ui-min.ui-min-mono .rm-col-main { background: none; padding: clamp(1.25rem,
 html.ui-min-mono #question-text { margin-inline: 0; padding-inline: .15rem; font-size: calc(clamp(1.18rem, 1.7vw, 1.42rem) * var(--rm-scale)); font-weight: 600; line-height: 1.5; letter-spacing: -.005em; text-wrap: pretty; }
 html.ui-min-mono #question-text:is([data-len="lg"], [data-len="xl"]) { font-size: calc(1.12rem * var(--rm-scale)); line-height: 1.6; }
 html.ui-min-mono .rm-case { background: var(--k-0) !important; border: 0 !important; border-radius: var(--k-r2) !important; box-shadow: 0 0 0 1px var(--k-3) !important; padding: 1rem 1.1rem; }
-html.ui-min-mono .rm-page .cute-table { width: fit-content; max-width: 100%; border: 1px solid var(--k-3) !important; border-radius: 12px !important; box-shadow: none !important; }
+html.ui-min-mono .rm-page .cute-table { width: fit-content !important; max-width: 100%; border: 1px solid var(--k-3) !important; border-radius: 12px !important; box-shadow: none !important; }
 html.ui-min-mono :is(#question-text, .rm-otext, .rm-md) { color: var(--k); }
 html.ui-min-mono :is(#question-text, .rm-otext, .rm-md) :is(span, b, strong, em, i, u, a, font, li, code, h4):not(.katex *) { color: inherit !important; text-decoration-color: var(--k-2) !important; }
 /* ghi chú cụm từ: gạch chấm dưới chữ, ghi chú là chữ xám nằm cạnh */
@@ -587,11 +581,24 @@ html.ui-min-mono #options-area .rm-option:is(.picked, .wrong) .rm-letter { backg
 html.ui-min-mono #options-area .rm-ocard > .rm-option.correct { background: var(--k) !important; color: var(--k-0); box-shadow: none !important; }
 html.ui-min-mono #options-area .rm-option.correct .rm-letter { background: var(--k-0) !important; color: var(--k) !important; }
 html.ui-min-mono #options-area .rm-ocard.is-dim > .rm-option { color: var(--k-2); background: none !important; }
-html.ui-min-mono .rm-option.wrong .rm-otext > .rm-md { text-decoration: line-through; text-decoration-thickness: 1px; }
-html.ui-min-mono .rm-option:is(.shown-ref, .wrong) .rm-otext::after, html.ui-min-mono .is-mine > .rm-option.correct .rm-otext::after { display: block; margin-top: .15rem; font-size: .78rem; font-weight: 500; opacity: .75; }
-html.ui-min-mono .rm-option.shown-ref .rm-otext::after { content: "Đáp án trong file"; }
-html.ui-min-mono .rm-option.wrong .rm-otext::after { content: "Bạn chọn"; }
-html.ui-min-mono .is-mine > .rm-option.correct .rm-otext::after { content: "Bạn chọn đúng"; }
+html.ui-min-mono .rm-ocard:not([data-ref]) > .rm-option.wrong .rm-otext > .rm-md { text-decoration: line-through; text-decoration-thickness: 1px; }
+/* đáp án của máy: chưa chốt -> tô như đáp án; nhóm chốt KHÁC máy -> viền nét đứt, không mờ đi. Ghi chú nằm ở data-cap (room-quiz-stage) */
+html.ui-min-mono .rm-option .rm-otext[data-cap]::after { content: attr(data-cap); display: block; margin-top: .15rem; font-size: .78rem; font-weight: 500; opacity: .75; }
+html.ui-min.ui-min-mono #options-area .rm-ocard > .rm-option.shown-ref:not(#_) { background: var(--k) !important; color: var(--k-0); border: 0 !important; outline: 0 !important; box-shadow: none !important; }
+html.ui-min-mono #options-area .rm-option.shown-ref .rm-letter { background: var(--k-0) !important; color: var(--k) !important; }
+html.ui-min-mono #options-area .rm-ocard.is-dim[data-ref] > .rm-option { color: var(--k); background: var(--k-0) !important; box-shadow: none !important; outline: 2px dashed var(--k-2); outline-offset: -2px; }
+
+/* ghi giải thích: một hàng, chạm là gõ; chấm = đã có người viết */
+html.ui-min-mono body:not(.mono-talk) .rm-col-main > #answer-block:has(> .rm-xrow) { margin: 0; padding: 0; border: 0; }
+html.ui-min-mono .rm-col-main > #notebook { order: 1; }
+html.ui-min-mono .rm-xrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4rem; }
+html.ui-min-mono .rm-xrow > span { margin-right: .3rem; color: var(--k-2); font-size: .82rem; }
+html.ui-min-mono .rm-xrow > span i { margin-right: .4rem; font-size: .72rem; }
+html.ui-min-mono .rm-xrow button { position: relative; min-width: 38px; height: 38px; padding: 0 .85rem; border: 0; border-radius: 999px; background: var(--k-4); color: var(--k); font: inherit; font-size: .84rem; font-weight: 600; cursor: pointer; }
+html.ui-min-mono .rm-xrow button:hover { background: var(--k-3); }
+html.ui-min-mono .rm-xrow button.has::after { content: ""; position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--k); box-shadow: 0 0 0 2px var(--k-bg); }
+@media (max-width: 767px) { html.ui-min-mono .rm-xrow > span { flex: 0 0 100%; margin: 0; text-align: center; } html.ui-min-mono .rm-xrow button { min-width: 44px; height: 44px; } }
+html.ui-min-mono body:not(.mono-talk) :is(#options-area .rm-odisc, #notebook) [data-live-edit]:focus { min-height: 5.2rem; padding: .75rem .9rem !important; border-radius: 14px !important; background: var(--k-0) !important; color: var(--k) !important; box-shadow: inset 0 0 0 2px var(--k) !important; outline: 0; }
 html.ui-min-mono .rm-opts .rm-ocard > .rm-odisc { margin: .5rem .5rem .6rem 3.6rem; padding: 0; border: 0; background: none; }
 html.ui-min-mono body:not(.mono-talk) .rm-odisc .rm-hub-mini { box-shadow: none !important; padding: 0; min-height: 0; color: var(--k-2); line-height: 1.6; }
 
@@ -631,12 +638,21 @@ html.ui-min-mono :is(#notebook, #answer-block):empty { display: none !important;
 html.ui-min-mono .rm-flow-next > button { min-height: 48px; padding: 0 1.5rem; border: 0; border-radius: var(--k-r2); background: var(--k); color: var(--k-0); box-shadow: none; font-weight: 600; }
 
 /* giải thích chung: một thẻ trắng cùng họ với phương án */
-html.ui-min-mono body:not(.mono-talk) #quiz-live #notebook :is(.rm-nb-head, .rm-nb-mini, .rm-hub-boxhead > :not(.rm-xlabel), .rm-xic, .rm-why-tools, .rm-filexp),
-html.ui-min-mono body:not(.mono-talk) #quiz-live #notebook > :not([data-nb-sec="exp"]:not(.is-empty), [data-nb-sec="model"], [data-nb-sec="modelexp"]) { display: none !important; }
+html.ui-min-mono body:not(.mono-talk) #quiz-live #notebook :is(.rm-nb-head, .rm-nb-mini, .rm-hub-boxhead > :not(.rm-xlabel, .rm-xdel, .flex-1), .rm-xic, .rm-why-tools),
+html.ui-min-mono body:not(.mono-talk) #quiz-live #notebook > :not([data-nb-sec="exp"]:not(.is-empty), .is-writing > [data-nb-sec="exp"], [data-nb-sec="model"], [data-nb-sec="modelexp"], [data-nb-sec="reason"]) { display: none !important; }
 html.ui-min-mono #quiz-live #notebook { display: grid; gap: .6rem; background: none !important; border: 0 !important; box-shadow: none !important; padding: 0; margin-top: 1.25rem; }
 html.ui-min.ui-min-mono #notebook :is(.rm-hub-exp, .rm-xbox) { margin: 0; padding: 1rem 1.1rem !important; border-radius: var(--k-r2); background: var(--k-4) !important; box-shadow: none !important; }
 html.ui-min.ui-min-mono #notebook .rm-xlabel { background: none; padding: 0; font-size: .8rem !important; font-weight: 600; color: var(--k-2) !important; }
 html.ui-min.ui-min-mono #notebook .rm-md { box-shadow: none !important; padding: 0; line-height: 1.7; }
+/* hướng tư duy: gập sẵn thành một dòng, chạm mới mở; mở rồi mới có công tắc và dữ kiện khoanh trong đề */
+html.ui-min-mono #notebook button.rm-xlabel { display: flex; flex: 1; align-items: center; justify-content: space-between; min-height: 44px; margin: -.65rem 0; border: 0; font: inherit; cursor: pointer; }
+html.ui-min-mono #notebook button.rm-xlabel i { font-size: .7rem; transition: rotate .18s; }
+html.ui-min-mono #notebook .is-open button.rm-xlabel i { rotate: 180deg; }
+html.ui-min-mono #reason-area:not(.is-open) > .qr, html.ui-min-mono #reason-area .rm-xdel, html.ui-min-mono #reason-area .flex-1 { display: none !important; }
+html.ui-min-mono body #quiz-live #notebook #reason-area.is-open .rm-hub-boxhead > .rm-qr-tg { display: inline-flex !important; order: 1; border: 1px solid var(--k-3); min-height: 32px; align-items: center; }
+html.ui-min-mono body #quiz-live #notebook #reason-area .rm-qr-tg.on { background: var(--k); color: var(--k-0); }
+html.ui-min-mono #reason-area .rm-hub-boxhead { flex-wrap: wrap; }
+html.ui-min-mono .rm-xdel { opacity: .38; }
 
 /* ── dưới: thanh chủ trì (máy tính, tablet) ── */
 html.ui-min.ui-min-mono #host-bar .rm-host-btn i, html.ui-min-mono .rm-host-btn i { color: inherit; }
@@ -762,3 +778,7 @@ html.ui-min-mono .rm-undo { top: auto; bottom: calc(5.5rem + env(safe-area-inset
 }
 html.ui-min-mono .toast-notification { border-radius: var(--k-r2) !important; background: var(--k) !important; color: var(--k-0) !important; box-shadow: none !important; }
 html.ui-min-mono .toast-notification * { color: inherit !important; }
+
+/* khung ghi chú cụm từ */
+html.ui-min-mono #room-note-pop { outline: 0; border: 1px solid var(--k-3); border-radius: var(--k-r2); box-shadow: 0 16px 40px -20px rgba(0, 0, 0, .35); }
+html.ui-min-mono #room-note-pop .rnp-tape { display: none; }

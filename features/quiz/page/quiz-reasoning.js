@@ -10,35 +10,35 @@
 // Bản 2: hiệu ứng quét (mỗi câu một lần), rê / chạm để soi liên kết dữ kiện ⇄ bước, chế độ mở từng bước (phím G),
 // gập thẻ, 3 công tắc trong bảng "Ngựa thì chỉnh" (quiz_reason_marks / _step / _fx).
 
-import { readReasoning, reasoningBodyHtml, locateCue } from '../quiz-reasoning-core.js';
-export { readReasoning, cueRegex, reasoningBodyHtml, locateCue } from '../quiz-reasoning-core.js';   // chỗ gọi / test cũ vẫn import từ file này
-import { scrollBehaviorFor } from './quiz-page-prefs.js';
+import { readReasoning, reasoningBodyHtml, locateCue, scrollBehaviorFor, LS, lsGet, lsSet, reasonPrefs, STEPPER } from '../quiz-reasoning-core.js';
+export { readReasoning, cueRegex, reasoningBodyHtml, locateCue, reasonPrefs } from '../quiz-reasoning-core.js';   // chỗ gọi / test cũ vẫn import từ file này
 
 const L = (i) => String.fromCharCode(65 + i);
+const TIP_TAG = { key: 'star', neg: 'ask', trap: 'trap' };   // màu hàng ghi chú: dùng lại bộ nhãn của ghi chú cụm từ (bơ / trời / đào)
 const str = (v) => (v == null ? '' : String(v).trim());
 
-const LS = { marks: 'quiz_reason_marks', notes: 'quiz_reason_notes', step: 'quiz_reason_step', fx: 'quiz_reason_fx', fold: 'quiz_reason_folded' };
-const TIP_TAG = { key: 'star', neg: 'ask', trap: 'trap' };   // màu hàng ghi chú: dùng lại bộ nhãn của ghi chú cụm từ (bơ / trời / đào)
-const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
-const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
-export const reasonPrefs = {
-    marks: () => lsGet(LS.marks) !== '0',    // tô dữ kiện trong đề — mặc định bật
-    notes: () => lsGet(LS.notes) !== '0',    // gợi ý viết tay + mũi tên cạnh dữ kiện đã tô — mặc định bật
-    step: () => lsGet(LS.step) === '1',      // mở chuỗi suy luận từng bước — mặc định tắt
-    fx: () => lsGet(LS.fx) !== '0',          // hiệu ứng quét — mặc định bật
-    folded: () => lsGet(LS.fold) === '1',
+// Trang chứa thẻ: mặc định là trang làm bài; phòng đánh đề (study-room/room-deco.js) khai lại bằng setReasonHost
+const host = {
+    sec: () => document.getElementById('quizSection'),
+    card: () => document.querySelector('#quizSection .quiz-card'),
+    regions: (sec) => [['case', sec.querySelector('[data-annot="case"]')], ['q', sec.querySelector('[data-annot="q"]')],
+        ...[...sec.querySelectorAll('.answer-content[data-annot^="a"]')].map(el => [L(+el.getAttribute('data-annot').slice(1)), el])],
+    option: (card, k) => card.querySelector(`.answer-content[data-annot="a${k}"]`)?.closest('.answer-btn'),
+    scan: (sec) => [sec.querySelector('#case-body:not(.hidden)'), sec.querySelector('.question-text')],
+    openCase(n) {
+        const body = document.getElementById('case-body');
+        if (body && body.classList.contains('hidden') && body.querySelector(`.qr-hit[data-cue="${n}"]`)) document.getElementById('case-toggle-btn')?.click();
+    },
+    // nạp lười: quiz-annotations đụng DOM lúc nạp (test Node); trang làm bài đã nạp sẵn nên không tốn mạng
+    // Chỉ vẽ khi còn gợi ý CHƯA có hàng (data-an): chỗ gọi nào chạy applyAnnotationsAll ngay sau thì nó đã vẽ rồi — không được
+    // gọi relayNoteLines(0) ở đây: nó hủy lượt xếp lại sau 350ms của applyAnnotationsAll (đợi thẻ câu trượt vào xong) -> mũi tên lệch.
+    drawNotes(sec) { import('./quiz-annotations.js').then(m => { if (sec.querySelector('.qr-tip:not([data-an])')) m.applyAnnotationsAll(); }); },
 };
+export const setReasonHost = (o) => Object.assign(host, o);
 const seen = new Set();        // câu đã chạy hiệu ứng quét trong phiên (mỗi câu một lần, vẽ lại không chạy lại)
 const stepShown = new Map();   // câu -> số bước đã mở (chế độ từng bước), giữ qua các lần vẽ lại
 let cur = null;                // { key, rs } câu đang hiện thẻ
 let io = null, litTimer = 0, litKey = '';
-
-const STEPPER = `<div class="qr-stepper">
-        <button type="button" class="qr-next" data-qr="next"><i class="fas fa-forward-step"></i> Mở bước tiếp <kbd class="kbd-key">G</kbd></button>
-        <span class="qr-prog" aria-live="polite"></span>
-        <button type="button" class="qr-link" data-qr="all">Hiện hết</button>
-        <button type="button" class="qr-link" data-qr="reset" hidden><i class="fas fa-rotate-left"></i> Tự suy lại từ đầu</button>
-    </div>`;
 
 export function reasoningCardHtml(q) {
     const rs = readReasoning(q);
@@ -79,10 +79,9 @@ function wrapSpan(nodes, from, to, make) {
 }
 
 function markCues(rs) {
-    const sec = document.getElementById('quizSection');
+    const sec = host.sec();
     if (!sec || sec.querySelector('.qr-hit')) return;
-    const regions = [['case', sec.querySelector('[data-annot="case"]')], ['q', sec.querySelector('[data-annot="q"]')]];
-    sec.querySelectorAll('.answer-content[data-annot^="a"]').forEach(el => regions.push([L(+el.getAttribute('data-annot').slice(1)), el]));
+    const regions = host.regions(sec);
     const tips = reasonPrefs.notes();
     rs.cues.forEach((c, i) => {
         const hit = locateCue(c, regions);      // tìm SAU khi đã bọc dữ kiện trước (bọc làm tách text node)
@@ -138,7 +137,7 @@ function linksOf(el) {
     return { cues, steps };
 }
 function setLit({ cues, steps }) {
-    const card = document.querySelector('#quizSection .quiz-card');
+    const card = host.card();
     const key = [...cues].join() + '|' + [...steps].join();
     if (!card || (key === litKey && card.classList.contains('qr-focus') === (key !== '|'))) return;   // rê trong cùng một mục: khỏi dựng lại
     litKey = key;
@@ -150,7 +149,7 @@ function setLit({ cues, steps }) {
         if (!step) return;
         step.classList.add('is-lit');
         // bước loại trừ: phương án bị gạch sáng viền ngay ở đề (chữ cái = thứ tự đang hiện)
-        step.querySelectorAll('.qr-opt').forEach(o => card.querySelector(`.answer-content[data-annot="a${o.textContent.charCodeAt(0) - 65}"]`)?.closest('.answer-btn')?.classList.add('qr-struck'));
+        step.querySelectorAll('.qr-opt').forEach(o => host.option(card, o.textContent.charCodeAt(0) - 65)?.classList.add('qr-struck'));
     });
     card.querySelectorAll('.qr-wire').forEach(w => { if (cues.has(w.dataset.cue) && steps.has(w.dataset.step)) w.classList.add('is-lit'); });
 }
@@ -254,7 +253,7 @@ function toggleFold(area) {
 let _wired = false;
 function wire() {
     if (_wired) return;
-    const sec = document.getElementById('quizSection');
+    const sec = host.sec();
     if (!sec) return;
     _wired = true;
     sec.addEventListener('click', (e) => {
@@ -273,8 +272,7 @@ function wire() {
             const fromCard = e.target.closest('[data-cue]');
             if (fromCard) {
                 const n = fromCard.getAttribute('data-cue');
-                const caseBody = document.getElementById('case-body');
-                if (caseBody && caseBody.classList.contains('hidden') && caseBody.querySelector(`.qr-hit[data-cue="${n}"]`)) document.getElementById('case-toggle-btn')?.click();
+                host.openCase(n);
                 const marks = [...sec.querySelectorAll(`.qr-hit[data-cue="${n}"]`)];
                 if (!marks.length) return;
                 bring(marks[0]);
@@ -306,7 +304,7 @@ function wire() {
         const t = e.target;
         if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
         if (openStep(e.shiftKey)) e.preventDefault();
-    });
+    }, true);   // capture: phòng đánh đề cũng dùng phím G, bước suy luận được ưu tiên khi còn bước chưa mở
 }
 
 // ---- Hiệu ứng quét (mỗi câu một lần): vạch quét chạy dọc đề -> bút dạ tô lần lượt từng dữ kiện + số bật ra;
@@ -316,10 +314,10 @@ function canFx() {
     try { return !window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return true; }
 }
 function playIntro(sec, area, rs) {
-    const card = sec.querySelector('.quiz-card');
+    const card = host.card();
     const marks = [...sec.querySelectorAll('mark.qr-hit')];
     if (card && marks.length) {
-        const scan = [sec.querySelector('#case-body:not(.hidden)'), sec.querySelector('.question-text')].filter(Boolean);
+        const scan = host.scan(sec).filter(Boolean);
         scan.forEach(el => el.classList.add('qr-scan'));
         marks.forEach(m => m.style.setProperty('--qr-d', (300 + (+m.dataset.cue - 1) * 120) + 'ms'));
         card.classList.add('qr-anim-text');
@@ -351,16 +349,13 @@ export function revealReasoning(q) {
     const area = document.getElementById('reason-area');
     const rs = readReasoning(q);
     if (!area || !rs) return;
-    const sec = document.getElementById('quizSection');
+    const sec = host.sec();
     if (io) { io.disconnect(); io = null; }
     cur = { key: str(q.question), rs };
     area.classList.remove('hidden');
     wire();
     if (reasonPrefs.marks()) markCues(rs);
-    // nạp lười: quiz-annotations đụng DOM lúc nạp (test Node); trang làm bài đã nạp sẵn nên không tốn mạng
-    // Chỉ vẽ khi còn gợi ý CHƯA có hàng (data-an): chỗ gọi nào chạy applyAnnotationsAll ngay sau thì nó đã vẽ rồi — không được
-    // gọi relayNoteLines(0) ở đây: nó hủy lượt xếp lại sau 350ms của applyAnnotationsAll (đợi thẻ câu trượt vào xong) -> mũi tên lệch.
-    if (sec.querySelector('.qr-tip')) import('./quiz-annotations.js').then(m => { if (sec.querySelector('.qr-tip:not([data-an])')) m.applyAnnotationsAll(); });
+    if (sec.querySelector('.qr-tip')) host.drawNotes(sec);
     applySteps(area);
     watchWires(area);
     if (!seen.has(cur.key)) {
