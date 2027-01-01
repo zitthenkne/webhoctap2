@@ -89,6 +89,8 @@ export const SEEK_FILES = new Set([
     "khokhe-tap13-poster-a72710bf.jpg",
     "khokhe-tap14-fd55c3b3.mp4",
     "khokhe-tap14-poster-aa28b7ce.jpg",
+    "ksntt-tap01-e4b8642a.mp4",
+    "ksntt-tap01-poster-fc8ed63a.jpg",
     "nhi-cd32-ep01-poster.jpg",
     "nhi-cd32-ep01.mp4",
     "ntt-tap01-61e5b957.mp4",
