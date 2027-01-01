@@ -71,11 +71,11 @@ export const LO_TRINH = [
     ] },
     { nam: 'Y4', khoa: 'Nhi · Thận, niệu', bai: [
         bai('nhiem-trung-tieu', 'Nhiễm trùng tiểu', 'ntt', [
-            ['Vi khuẩn vào thế nào', [1, 2]],
+            ['Vi khuẩn vào thế nào', [1, 'vannieu-tap01', 2]],
             ['Nghi ngờ, hỏi, khám', [3, 12]],
             ['Lấy và đọc nước tiểu', [11, 5, 6]],
             ['Xếp độ nặng', [4, 8]],
-            ['Chọn thuốc, theo dõi', [13, 9, 14]],
+            ['Chọn thuốc, theo dõi', [13, 9, 14, 'ksntt-tap01']],
             ['Chụp phim, chặn sẹo thận', [7, 10, 15]],
             ['Trọn một ca', [16]],
         ]),
@@ -83,7 +83,7 @@ export const LO_TRINH = [
             ['Vì sao phù', [1, 2, 3, 4]],
             ['Rẽ hai ngả', [5, 6]],
             ['Viêm cầu thận', [7, 8, 9, 10, 11, 12, 13]],
-            ['Thận hư', [14, 15, 16, 17, 18]],
+            ['Thận hư', [14, 15, 16, 17, 18, 'ucmc-tap01']],
             ['Biến chứng, rút nước', [19, 'phu-tap09-loi-tieu-bun', 20]],
         ]),
     ] },
