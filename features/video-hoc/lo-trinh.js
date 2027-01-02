@@ -42,7 +42,7 @@ export const LO_TRINH = [
     ] },
     { nam: 'Y4', khoa: 'Nhi · Tiêu hóa, dinh dưỡng', bai: [
         bai('tiep-can-tieu-chay', 'Tiêu chảy, lỵ, nôn, đau bụng, táo bón', 'tieuchay', [
-            ['Hiểu tiêu chảy', [1, 2, 3]],
+            ['Hiểu tiêu chảy', [1, 2, 3, 'hinh93-tap01']],
             ['Đo mất nước rồi bù', [4, 5, 'nhi-cd32-ep01', 6, 7, 8, 9]],
             ['Lỵ, kháng sinh, kéo dài', [10, 11, 12]],
             ['Nôn, đau bụng, táo bón', [13, 14, 15]],
